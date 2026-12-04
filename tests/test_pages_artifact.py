@@ -77,7 +77,7 @@ class RealArtifact(unittest.TestCase):
         url = "https://sohadot.com/" + image
         self.assertIn(image, self.files)
         raw = (self.out / image).read_bytes()
-        self.assertEqual(raw[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+        self.assertEqual(raw[:8], bytes.fromhex("89504e470d0a1a0a"))
         self.assertEqual(struct.unpack(">II", raw[16:24]), (1200, 630))
         self.assertEqual(re.findall(r'property="og:image" content="([^"]+)"', page), [url])
         self.assertEqual(re.findall(r'name="twitter:image" content="([^"]+)"', page), [url])
@@ -99,7 +99,7 @@ class RealArtifact(unittest.TestCase):
             self.assertIn(name, selected)
             self.assertIn(f'href="{official}"', selected)
         self.assertEqual(selected.count('class="asset-card institutional-asset"'), 7)
-        schemas = [json.loads(s) for s in re.findall(r'<script type="application/ld\\+json">([\\s\\S]*?)</script>', page)]
+        schemas = [json.loads(s) for s in re.findall(r'(?s)<script type="application/ld[+]json">(.*?)</script>', page)]
         collection = next(s for s in schemas if s["@type"] == "CollectionPage")
         items = collection["mainEntity"]["itemListElement"]
         self.assertEqual([x["item"]["url"] for x in items[:7]], [u for _, u in expected])
