@@ -69,6 +69,45 @@ class RealArtifact(unittest.TestCase):
         self.assertIn(".well-known/security.txt", self.files)
         self.assertIn(".nojekyll", self.files)
 
+    def test_developed_assets_portfolio_and_social_card(self):
+        import re
+        import struct
+        page = (self.out / "developed-assets.html").read_text(encoding="utf-8")
+        image = "assets/og/developed-assets-v1.png"
+        url = "https://sohadot.com/" + image
+        self.assertIn(image, self.files)
+        raw = (self.out / image).read_bytes()
+        self.assertEqual(raw[:8], bytes.fromhex("89504e470d0a1a0a"))
+        self.assertEqual(struct.unpack(">II", raw[16:24]), (1200, 630))
+        self.assertEqual(re.findall(r'property="og:image" content="([^"]+)"', page), [url])
+        self.assertEqual(re.findall(r'name="twitter:image" content="([^"]+)"', page), [url])
+        self.assertIn('property="og:image:width" content="1200"', page)
+        self.assertIn('property="og:image:height" content="630"', page)
+        self.assertIn('property="og:url" content="https://sohadot.com/developed-assets.html"', page)
+        self.assertIn('rel="canonical" href="https://sohadot.com/developed-assets.html"', page)
+        selected = page.split('<section aria-labelledby="selected-work"', 1)[1].split("</section>", 1)[0]
+        expected = [
+            ("Evergreen Protocol", "https://evergreenprotocol.com/en/"),
+            ("ConvertCCY", "https://convertccy.com/"),
+            ("Funnelplugs", "https://funnelplugs.com/"),
+            ("AIElectronicChips", "https://aielectronicchips.com/"),
+            ("BISULFID", "https://bisulfid.com/"),
+            ("Space-Based Solar Power", "https://space-based-solar-power.com/"),
+            ("AltisSports.com", "https://altissports.com/"),
+        ]
+        for name, official in expected:
+            self.assertIn(name, selected)
+            self.assertIn(f'href="{official}"', selected)
+        self.assertEqual(selected.count('class="asset-card institutional-asset"'), 7)
+        schemas = [json.loads(s) for s in re.findall(r'(?s)<script type="application/ld[+]json">(.*?)</script>', page)]
+        collection = next(s for s in schemas if s["@type"] == "CollectionPage")
+        items = collection["mainEntity"]["itemListElement"]
+        self.assertEqual([x["item"]["url"] for x in items[:7]], [u for _, u in expected])
+        self.assertEqual([x["position"] for x in items], list(range(1, 13)))
+        self.assertEqual(len(items), 12)
+        for phrase in ("Define before building.", "Structure before scaling.", "Verify before claiming.", "Develop before valuing."):
+            self.assertIn(phrase, page)
+
     def test_published_files_are_byte_identical(self):
         for path in self.files:
             self.assertEqual((self.out / path).read_bytes(), (ROOT / path).read_bytes(), path)
