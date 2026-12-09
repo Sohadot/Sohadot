@@ -146,6 +146,17 @@ export class Lexicon {
     const geo = this.lex.geo.get(word) || null;
     const acronym = this.lex.acronyms.get(word) || null;
     if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) {
+      // A coined name known as a commercial identity (five letters or more) is recognised as a
+      // name, so that it can be found inside a longer label. This is checked before an
+      // inflected foreign form, which is only a low-confidence reading.
+      const id = word.length >= 5 ? this.lex.knownIdentities.get(word)?.[0] : null;
+      const curated = word.length >= 5 && this.lex.famousMarks.has(word);
+      if (id || curated) return {
+        word, lemma: word, wordnet: null, common: false, extended: false, multilingual: false,
+        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0,
+        mark: id ? { label: id.label, qid: id.qid } : { label: word, qid: null },
+        sources: [id ? `known commercial identity (Wikidata ${id.qid})` : 'DIVE famous-marks indicator list'],
+      };
       const form = this.foreignForm(word);
       if (!form) return null;
       const tr = this.lex.translations.get(form) || null;
@@ -191,6 +202,7 @@ export class Lexicon {
     if (word.length <= 2 && !info.common && !info.acronym) return 5;
     if (word.length <= 3 && !info.common && !info.wordnet && !info.acronym) return 4;
     if (info.acronym && !info.common && !info.wordnet) return 1.6;
+    if (info.mark) return 1.7;
     if (info.common) return word.length <= 2 ? 1.3 : 1;
     if (info.wordnet && info.frequency > 0) return 1.15;
     if (info.wordnet) return 1.35;
@@ -385,7 +397,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   const knownLetters = knownWords.reduce((n, s) => n + s.text.length, 0);
   unknown = result.segments.filter(s => s.kind === 'unknown');
   const acronym = lex.acronyms.get(form);
-  const famous = lex.famousMarks.has(form);
+  const famous = lex.famousMarks.has(form) || lex.knownIdentities.has(form);
   if (acronym && !(whole && (whole.common || whole.wordnet?.f > 0))) {
     result.status = 'acronym';
     result.recognised.push({ type: 'acronym', value: form.toUpperCase(), detail: acronym, source: 'DIVE acronym list' });
@@ -457,7 +469,12 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     if (s.geo) result.recognised.push({ type: 'geographic', value: s.text, detail: s.geo, source: 'DIVE geography list' });
     if (s.acronym && result.status !== 'acronym' && s.text.length <= 5) result.recognised.push({ type: 'acronym', value: s.text.toUpperCase(), detail: s.acronym, source: 'DIVE acronym list' });
   }
-  if (famous) result.recognised.push({ type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
+  if (famous) {
+    const id = lex.knownIdentities.get(form)?.[0];
+    result.recognised.push(id
+      ? { type: 'famous_mark', value: form, detail: `matches the commercial identity "${id.label}"`, source: `Wikidata ${id.qid}` }
+      : { type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
+  }
 
   // Ambiguity: alternative full readings or senses across unrelated categories.
   const readings = [result.segments.map(s => s.text).join(' '), ...result.alternatives.map(a => a.join(' '))];
@@ -493,7 +510,7 @@ function describeSegment(s, lex) {
   const reg = registerOf(info, lex);
   return {
     text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
-    common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual,
+    common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
     inflected: !!info.inflected, translation: info.translation || null, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],

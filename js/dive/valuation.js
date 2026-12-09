@@ -24,7 +24,7 @@ export function intrinsicProfile(ctx) {
   const factors = [];
   const f = (name, value, effect, basis) => factors.push({ name, value, effect, basis });
   f('Length', `${identity.length} characters`, identity.length <= 6 ? 'positive' : identity.length <= 12 ? 'neutral' : 'negative', 'character count');
-  f('Lexical status', lexical.status.replace(/_/g, ' '), ['dictionary_word', 'compound', 'acronym', 'geographic', 'numeric'].includes(lexical.status) ? 'positive' : ['unpronounceable_string', 'recognised_mark'].includes(lexical.status) ? 'negative' : 'neutral', 'lexical module');
+  f('Lexical status', lexical.status.replace(/_/g, ' '), ['dictionary_word', 'compound', 'acronym', 'geographic', 'numeric'].includes(lexical.status) ? 'positive' : lexical.status === 'unpronounceable_string' ? 'negative' : 'neutral', lexical.status === 'recognised_mark' ? 'lexical module; a brand indicator is reported under risk and is not scored' : 'lexical module');
   if (lexical.pronounceability) f('Pronunciation', lexical.pronounceability.level.replace('_', ' '), lexical.pronounceability.level === 'pronounceable' ? 'positive' : lexical.pronounceability.level === 'not_applicable' ? 'neutral' : 'negative', 'structural pronounceability test');
   f('Semantic clarity', semantic.clarity.level, semantic.clarity.level === 'clear' ? 'positive' : ['ambiguous', 'obscure'].includes(semantic.clarity.level) ? 'negative' : 'neutral', semantic.clarity.reason);
   f('Memorability', semantic.memorability.level, semantic.memorability.level === 'high' ? 'positive' : semantic.memorability.level === 'low' ? 'negative' : 'neutral', semantic.memorability.reasons.join(', '));

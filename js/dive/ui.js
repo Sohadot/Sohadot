@@ -214,6 +214,32 @@ function renderValuation(r) {
     ${v.crossTldNote ? `<p class="dv-src">${esc(v.crossTldNote)}</p>` : ''}`;
 }
 
+const CONFLICT_TEXT = {
+  none_found: 'none found in the indicator lists (not clearance)',
+  depends_on_use: 'depends on use: an ordinary word that is also a business name',
+  possible: 'possible: contains a distinctive known name',
+  high: 'high: matches a distinctive known name',
+};
+
+function brandHtml(b) {
+  if (!b) return '';
+  const ids = b.identities.map(i => {
+    const u = i.qid ? safeUrl(`https://www.wikidata.org/wiki/${i.qid}`) : null;
+    const name = u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(i.label)}</a>` : esc(i.label);
+    return `${name} <span class="dv-src">${esc(i.match === 'exact' ? 'whole name' : `word "${i.key}"`)}${i.sitelinks ? `, articles in ${i.sitelinks} Wikipedia editions` : ''}</span>`;
+  });
+  return `<div class="dv-label">Brand and trademark indicators</div>
+      <dl class="dv-dl">
+        <dt>Ordinary meaning</dt><dd>${b.ordinaryMeaning ? 'Yes: the name reads as ordinary words' : 'No ordinary dictionary meaning found'}</dd>
+        <dt>Known commercial identity</dt><dd>${ids.length ? ids.join('; ') : (b.curatedMark ? 'Listed as a widely known mark' : (b.identityList.status === 'available' ? 'None found in the indicator lists' : 'None found in the curated list (the wider identity list is unavailable)'))}</dd>
+        <dt>Distinctive mark</dt><dd>${b.distinctive ? esc(b.distinctive.reason) : 'Not indicated'}</dd>
+        <dt>Potential conflict</dt><dd>${esc(CONFLICT_TEXT[b.conflict.level] || b.conflict.level)}</dd>
+        <dt>Documented trademark information</dt><dd>${esc(b.documented.text)}</dd>
+      </dl>
+      <p class="dv-src">${esc(b.identityList.text)}</p>
+      <p class="dv-src">${esc(b.disclaimer)} Sources: ${esc(b.sources.join('; '))}.</p>`;
+}
+
 function renderLiquidityRisk(r) {
   const l = r.liquidity, k = r.risk;
   const links = k.searchLinks.map(s => { const u = safeUrl(s.url); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(s.name)}</a>` : esc(s.name); }).join(' · ');
@@ -225,6 +251,7 @@ function renderLiquidityRisk(r) {
     </div><div>
       <div class="dv-label">Risk indicators</div>
       ${k.items.length ? list(k.items, i => `${level(i.level)} <strong>${esc(i.finding)}</strong> <span class="dv-src">${esc(i.basis)}${i.note ? ' — ' + esc(i.note) : ''}</span>`) : '<p>No automated risk indicator was triggered.</p>'}
+      ${brandHtml(k.brand)}
       <p class="dv-src">Search trademark registers yourself: ${links}</p>
       ${limitations(k.limitations)}
     </div></div>`;

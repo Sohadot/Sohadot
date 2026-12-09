@@ -9,6 +9,7 @@ export const DIVE_VERSION = '3.0.0';
 const PATHS = {
   psl: 'data/dive/psl.json',
   lexicon: 'data/dive/lexicon.json',
+  brands: 'data/dive/brands.json',
   tld: 'data/dive/tld_profiles.json',
   rdap: 'data/dive/rdap_bootstrap.json',
   calibration: 'data/dive/calibration.json',
@@ -33,7 +34,7 @@ export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
   const source = {
     fetchJson,
     psl: () => once('psl:compiled', async () => compilePsl(await load('psl'))),
-    lexicon: () => once('lexicon:compiled', async () => compileLexicon(await load('lexicon'))),
+    lexicon: () => once('lexicon:compiled', async () => compileLexicon(await load('lexicon'), await load('brands').catch(() => null))),
     tld: () => load('tld'),
     rdap: () => load('rdap'),
     calibration: () => load('calibration'),
@@ -79,7 +80,20 @@ export function compilePsl(raw) {
   return { version: raw.version, commit: raw.commit, icann: sets(raw.icann), private: sets(raw.private) };
 }
 
-export function compileLexicon(raw) {
+// Known commercial identities (Wikidata-derived, see scripts/dive/build_brand_indicators.py):
+// key -> entries, most widely known first.
+function compileIdentities(brands) {
+  const index = new Map();
+  for (const e of brands?.entries || []) {
+    for (const k of e.keys) {
+      if (!index.has(k)) index.set(k, []);
+      index.get(k).push(e);
+    }
+  }
+  return index;
+}
+
+export function compileLexicon(raw, brands = null) {
   const industries = raw.industries.map(i => ({ ...i, keywordSet: new Set(i.keywords), topicSet: new Set(i.topics) }));
   const keywordIndex = new Map();
   for (const ind of industries) {
@@ -124,6 +138,10 @@ export function compileLexicon(raw) {
     affixRegisters: raw.affix_registers,
     acronyms: new Map(Object.entries(raw.acronyms.terms)),
     famousMarks: new Set(raw.famous_marks.marks),
+    knownIdentities: compileIdentities(brands?.status === 'built' ? brands : null),
+    // The identity list is optional: a missing file, an unbuilt placeholder or an empty list
+    // leaves only the curated marks in use, and the report says so.
+    identitySource: brands?.status === 'built' && brands.entries?.length ? { source: brands.source, license: brands.license, retrieved: brands.retrieved, criteria: brands.criteria } : null,
     regulated: new Set(raw.regulated_terms.terms),
     trend: new Set(raw.trend_terms.terms),
     geo,

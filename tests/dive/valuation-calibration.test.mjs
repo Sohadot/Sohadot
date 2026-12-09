@@ -81,3 +81,65 @@ test('development stage is never asserted without usage evidence', async () => {
   assert.equal(r.development.stage, 'not_assessed');
   assert.ok(r.development.possibilities.length > 0);
 });
+
+test('brand indicators separate ordinary meaning, known identities, distinctive marks, conflicts and documented trademarks', async () => {
+  // Synthetic identity list (not real Wikidata records) injected in place of data/dive/brands.json.
+  const fixture = {
+    status: 'built', source: 'Wikidata', license: 'CC0 1.0 (Wikidata data)', retrieved: '2026-12-09', criteria: { min_sitelinks: 30 },
+    entries: [
+      { keys: ['zentrovax'], label: 'Zentrovax SE', qid: 'Q9000001', sitelinks: 45, website_host: 'zentrovax.example', classes: ['public company'] },
+      { keys: ['harbor'], label: 'Harbor Inc.', qid: 'Q9000002', sitelinks: 31, website_host: null, classes: ['business'] },
+    ],
+  };
+  const fj = rel => rel === 'data/dive/brands.json' ? Promise.resolve(fixture) : fetchJson(rel);
+  const e = await createEngine(fj);
+  const coined = (await e.analyze('zentrovax.com', { now: NOW })).risk;
+  assert.equal(coined.brand.ordinaryMeaning, false);
+  assert.equal(coined.brand.distinctive.level, 'distinctive');
+  assert.equal(coined.brand.conflict.level, 'high');
+  assert.equal(coined.brand.identities[0].qid, 'Q9000001');
+  assert.ok(coined.items.some(i => i.category === 'trademark' && i.level === 'high' && i.basis === 'Wikidata Q9000001'));
+  // An ordinary word that is also a business name: the conflict depends on use.
+  const word = (await e.analyze('harbor.com', { now: NOW })).risk.brand;
+  assert.equal(word.ordinaryMeaning, true);
+  assert.equal(word.conflict.level, 'depends_on_use');
+  // A distinctive name inside a longer name is a possible conflict; an ordinary-word identity inside one is not flagged.
+  assert.equal((await e.analyze('zentrovaxlabs.com', { now: NOW })).risk.brand.conflict.level, 'possible');
+  assert.equal((await e.analyze('harborview.com', { now: NOW })).risk.brand.conflict.level, 'none_found');
+  // Documented trademark information is never claimed, and absence is never clearance.
+  for (const b of [coined.brand, word]) {
+    assert.equal(b.documented.status, 'not_checked');
+    assert.match(b.disclaimer, /not trademark clearance/);
+  }
+  assert.equal((await e.analyze('quillmeadow.com', { now: NOW })).risk.brand.conflict.level, 'none_found');
+  // No price or score effect: the intrinsic profile treats a recognised mark as neutral.
+  const v = (await e.analyze('zentrovax.com', { now: NOW })).valuation;
+  assert.equal(v.dimensions[0].detail.factors.find(f => f.name === 'Lexical status').effect, 'neutral');
+});
+
+test('brand indicators degrade gracefully when the identity list is missing or not built', async () => {
+  const missing = rel => rel === 'data/dive/brands.json' ? Promise.reject(new Error('404')) : fetchJson(rel);
+  const placeholder = await readJson('data/dive/brands.json');
+  for (const fj of [missing, fetchJson]) {
+    const r = await (await createEngine(fj)).analyze('quillmeadow.com', { now: NOW });
+    assert.equal(r.risk.brand.identityList.status, placeholder.status === 'built' ? 'available' : 'unavailable');
+    assert.equal(r.risk.brand.documented.status, 'not_checked');
+    assert.match(r.risk.brand.disclaimer, /not trademark clearance/);
+  }
+  // The curated list still works without the identity list.
+  const g = (await (await createEngine(missing)).analyze('google.com', { now: NOW })).risk.brand;
+  assert.equal(g.identityList.status, 'unavailable');
+  assert.equal(g.conflict.level, 'high');
+});
+
+test('the production identity list contains no synthetic fixtures and states the notability heuristic', async () => {
+  const b = await readJson('data/dive/brands.json');
+  assert.ok(['built', 'not_built'].includes(b.status));
+  if (b.status === 'not_built') assert.equal(b.entries.length, 0);
+  for (const e of b.entries) {
+    assert.match(e.qid, /^Q\d+$/);
+    assert.ok(!/^Q9\d{6}$/.test(e.qid) && !/\.example$/.test(e.website_host || ''), `synthetic fixture in production data: ${e.qid}`);
+    assert.ok(e.sitelinks >= b.criteria.min_sitelinks);
+  }
+  if (b.status === 'built') assert.match(b.criteria.note, /not evidence of trademark rights, commercial importance or legal risk/);
+});
