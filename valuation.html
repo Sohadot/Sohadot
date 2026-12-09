@@ -33,22 +33,32 @@
       "@type": "WebPage",
       "@id": "https://sohadot.com/valuation.html#webpage",
       "url": "https://sohadot.com/valuation.html",
-      "name": "Domain Valuation Tool & Pricing Framework",
-      "description": "Free domain valuation tool with a fully published methodology covering lexical classification, TLD weights, length adjustments, valuation tiers, wholesale vs retail price bands, and comparable-sales calibration.",
+      "name": "Domain Intelligence & Valuation Engine",
+      "description": "Free domain intelligence and valuation engine with an open methodology: identity and IDN checks, lexical and semantic analysis, opt-in registry records, cross-extension checks, relevance-ranked comparable sales, six separate value dimensions, liquidity, risk, development potential and stated confidence.",
       "inLanguage": "en",
-      "dateModified": "2026-10-08",
-      "isPartOf": { "@id": "https://sohadot.com/#website" },
-      "publisher": { "@id": "https://sohadot.com/#organization" },
-      "about": { "@id": "https://sohadot.com/valuation.html#service" },
-      "mainEntity": { "@id": "https://sohadot.com/valuation.html#app" }
+      "dateModified": "2026-12-09",
+      "isPartOf": {
+        "@id": "https://sohadot.com/#website"
+      },
+      "publisher": {
+        "@id": "https://sohadot.com/#organization"
+      },
+      "about": {
+        "@id": "https://sohadot.com/valuation.html#service"
+      },
+      "mainEntity": {
+        "@id": "https://sohadot.com/valuation.html#app"
+      }
     },
     {
       "@type": "Service",
       "@id": "https://sohadot.com/valuation.html#service",
-      "name": "Sohadot Domain Valuation",
-      "serviceType": "Domain name valuation and appraisal",
-      "description": "Structured domain valuation built on lexical classification, extension and length weighting, and comparable public sales calibration, with the full scoring methodology published as an open reference.",
-      "provider": { "@id": "https://sohadot.com/#organization" },
+      "name": "SOHADOT Domain Intelligence & Valuation Engine",
+      "serviceType": "Domain name analysis and evidence-based valuation",
+      "description": "Evidence-first domain analysis: identity, lexical and semantic analysis, registry records, cross-extension checks, relevance-ranked comparable sales, six separate value dimensions, liquidity, risk and development potential, with an open methodology. Prices are shown only when validated evidence supports them.",
+      "provider": {
+        "@id": "https://sohadot.com/#organization"
+      },
       "areaServed": "Worldwide",
       "audience": {
         "@type": "Audience",
@@ -62,71 +72,88 @@
       "termsOfService": "https://sohadot.com/terms.html"
     },
     {
+      "@type": "WebApplication",
+      "@id": "https://sohadot.com/valuation.html#app",
+      "name": "SOHADOT DIVE",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any (web browser)",
+      "softwareVersion": "3.0.0",
+      "url": "https://sohadot.com/valuation.html",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "publisher": {
+        "@id": "https://sohadot.com/#organization"
+      }
+    },
+    {
       "@type": "FAQPage",
       "@id": "https://sohadot.com/valuation.html#faq",
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "How does the Sohadot domain valuation model work?",
+          "name": "How does the SOHADOT Domain Intelligence & Valuation Engine work?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It scores a domain in three layers: lexical classification of the name (commercial keyword, dictionary word, rare dictionary word, personal name, brandable, or low signal), market weighting for the extension and length, and calibration against reported comparable public sales. The composite 5–100 score is then converted into wholesale and retail price bands using published class multipliers."
+            "text": "It analyses a domain in separate modules: identity (Public Suffix List and internationalised-name rules), lexical analysis (WordNet 3.0 and attested word lists), semantic and commercial analysis, comparable sales ranked by relevance, approved market evidence, liquidity, risk, development potential and six separate valuation dimensions. Each conclusion is reported with its basis, and confidence is reported separately from value."
           }
         },
         {
           "@type": "Question",
-          "name": "What is the difference between wholesale and retail domain value?",
+          "name": "Why is no price shown for my domain?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Wholesale value is what a domain typically fetches in fast, investor-to-investor channels such as auctions and marketplace liquidations. Retail value is what an end user, typically a business acquiring its brand name, pays. In this framework retail runs roughly 2x to 6.4x the model midpoint, while wholesale runs roughly 0.5x to 1.45x."
+            "text": "A wholesale or retail price is shown only when validated comparable evidence supports it. At present no approved transaction is cleared for financial calibration and the independent holdout set is not ready, so the price dimensions report that evidence is insufficient instead of showing an estimate. Price accuracy has not yet been independently validated."
           }
         },
         {
           "@type": "Question",
-          "name": "Which domain extension is most valuable?",
+          "name": "What is the difference between wholesale and retail value?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": ".com carries the highest weight in the framework (+24) because it remains the strongest global resale extension. .ai (+18) and .io (+14) follow, driven by AI and software branding demand, then .co (+10), .org (+8), .dev (+8), and .net (+7). All other extensions receive +4."
+            "text": "Wholesale value is what a domain investor typically pays, in investor-to-investor channels such as auctions and marketplace liquidations. Retail value is what an end user, typically a business acquiring its name, pays. The engine keeps them separate and estimates neither without evidence from the matching market side."
           }
         },
         {
           "@type": "Question",
-          "name": "How does length affect a domain's value?",
+          "name": "How are comparable sales selected?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Shorter is scarcer and more valuable. Two-character names receive the maximum +30 adjustment, declining steadily with each additional character (3 letters +24, 4 letters +18, 5 letters +12) until names of 11 or more characters receive a -3 penalty."
+            "text": "Each approved transaction is classed by relevance to the domain: A (direct: same name or near-identical meaning on the same extension), B (strong: same meaning family and commercial function), C (contextual: related market, shown as context only), D (weak: never used) and E (excluded). Comparables are ranked by relevance, never by price, and unrelated sales are never substituted when relevant evidence is missing. Individual source provenance has not yet been independently verified for every sales record."
           }
         },
         {
           "@type": "Question",
-          "name": "Are automated domain appraisals accurate?",
+          "name": "Does a missing registry record mean the domain is available?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "They are directional, not definitive. This framework publishes its full inputs so every estimate can be audited, but no automated model is a certified appraisal: exceptional short assets, exact-match commercial terms, and buyer-specific strategic matches routinely sell far above any model output."
+            "text": "No. A registry may return no record for names that are reserved, blocked, premium or restricted by policy, and DNS returning no address says nothing about registration. The engine reports these states as observed and never as availability."
           }
         },
         {
           "@type": "Question",
-          "name": "What makes a domain brandable?",
+          "name": "Is my search private?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "In this framework, a brandable is a clean invented string of 4 to 12 letters with no awkward character repetition, a pronounceable structure, and no hyphens or digits. Brandables carry a base score of 58, and their realized value depends heavily on buyer taste and branding fit."
+            "text": "The analysis runs in your browser. Registry and cross-extension checks run only when you press the button; they go from your browser directly to the registries' public RDAP services and to Cloudflare DNS over HTTPS. The names you analyse are not sent to SOHADOT, and the engine does not pass them to the analytics and advertising scripts used across sohadot.com. The portfolio tool never uploads your list."
           }
         },
         {
           "@type": "Question",
-          "name": "What are comparable sales and how are they used?",
+          "name": "Does the engine favour domains that SOHADOT owns?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Comparables are publicly reported domain sales that share a real pricing driver with the subject domain: the same lexical classification, a shared commercial keyword, or the exact name. Evidence is applied in a strict hierarchy: a reported prior sale of the exact domain anchors the estimate outright, a sale of the same name on another extension carries 50% weight, and related comparables contribute 30% via the median price blended geometrically to limit the influence of any single outlier sale. Individual source provenance has not yet been independently verified for every sales record."
+            "text": "No. The same rules apply to every domain, and the engine reads no portfolio or ownership data. An automated ownership-neutrality test compares SOHADOT-held names with structurally matched independent names on every change."
           }
         },
         {
           "@type": "Question",
-          "name": "Is the Sohadot domain valuation tool free?",
+          "name": "Is the engine free?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. The valuation tool and the full published methodology are free to use, with no account or signup required."
+            "text": "Yes. The engine, the portfolio analysis and the full methodology are free to use, with no account or signup."
           }
         }
       ]
@@ -134,18 +161,120 @@
     {
       "@type": "DefinedTermSet",
       "@id": "https://sohadot.com/valuation.html#glossary",
-      "name": "Domain Valuation Glossary",
+      "name": "Domain Intelligence & Valuation Glossary",
       "hasDefinedTerm": [
-        { "@type": "DefinedTerm", "name": "Wholesale value", "description": "The price a domain typically achieves in fast, investor-to-investor channels such as expired-domain auctions and marketplace liquidations.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Retail value", "description": "The price an end user, typically a business acquiring its brand name, pays for a domain; usually a multiple of wholesale value.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Comparable sale (comp)", "description": "A publicly reported domain sale that shares the subject domain's extension, classification, length profile, or keywords, used to calibrate an estimate.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Lexical legitimacy", "description": "The degree to which a domain name is an authentic, attested word or recognized name rather than an arbitrary string; a core driver of naming credibility.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Brandable domain", "description": "A clean invented name, typically 4 to 12 letters, pronounceable, with no hyphens or digits, valued for branding potential rather than search demand.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Exact-match domain (EMD)", "description": "A domain whose name exactly matches a commercial search term, such as loans.com, commanding premium pricing from category buyers.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "TLD (top-level domain)", "description": "The extension after the final dot, such as .com, .ai, or .io; a major weighting factor in resale value and liquidity.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Valuation tier", "description": "A quality band derived from the composite score: Ultra Premium (85-100), Premium (70-84), Strong (55-69), Standard (35-54), and Low Signal (5-34).", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Liquidity", "description": "How quickly a domain can be converted to cash near its wholesale value; .com and short, keyword-rich names are the most liquid.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" },
-        { "@type": "DefinedTerm", "name": "Drop (expired domain)", "description": "A previously registered domain released back to public availability after its registration lapses, often acquired at wholesale prices.", "inDefinedTermSet": "https://sohadot.com/valuation.html#glossary" }
+        {
+          "@type": "DefinedTerm",
+          "name": "Wholesale value",
+          "description": "What a domain investor typically pays, in investor-to-investor channels such as auctions and marketplace liquidations.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Retail value",
+          "description": "What an end user, typically a business acquiring its name, pays for a domain.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Comparable sale (comp)",
+          "description": "A reported domain-only transaction judged relevant to the subject domain by meaning, commercial function and extension, not merely by length or shared letters.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Relevance class",
+          "description": "The A–E grade a transaction receives for a given domain: direct, strong, contextual, weak or excluded. Only A and B can ever inform a price.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Evidence-insufficient state",
+          "description": "The result the engine gives instead of a price when validated, relevant evidence is not enough to support one.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Intrinsic characteristics",
+          "description": "Properties of the name itself (length, meaning, clarity, pronunciation, extension fit), described without converting them into money.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Strategic acquisition value",
+          "description": "What a name is worth to one specific buyer for whom it is unusually important; it cannot be estimated from market data.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Development potential",
+          "description": "What a name could become if developed. Potential is not value until it is realised.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Current registration age",
+          "description": "Time since the current registration was created, as published in RDAP. It is not the first-ever registration date.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "RDAP",
+          "description": "Registration Data Access Protocol: the registries' structured, public successor to WHOIS.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Public Suffix List",
+          "description": "The community list of suffixes (such as .com or .co.uk) under which names can be registered; used to identify the registrable domain.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Cross-TLD adoption",
+          "description": "How widely the same name is registered or used on other extensions. Registration is not use, and neither is treated as proof of value.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Liquidity",
+          "description": "How easily a domain could find a buyer. The engine reports liquidity indicators separately from value and never as a sale probability.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "TLD (top-level domain)",
+          "description": "The extension after the final dot, such as .com, .ai or .io.",
+          "inDefinedTermSet": {
+            "@id": "https://sohadot.com/valuation.html#glossary"
+          }
+        }
       ]
     }
   ]
@@ -153,14 +282,14 @@
 </script>
 
 
-  <title>Domain Valuation Tool & Pricing Framework | Sohadot</title>
-  <meta name="description" content="Free domain valuation tool with a fully published methodology: lexical classification, TLD weights, length adjustments, valuation tiers, wholesale vs retail price bands, comparable-sales calibration, FAQ, and glossary."/>
+  <title>Domain Intelligence & Valuation Engine | Sohadot</title>
+  <meta name="description" content="Free domain intelligence and valuation engine with an open methodology: identity and IDN checks, lexical and semantic analysis, opt-in registry records, cross-extension checks, relevance-ranked comparable sales, six separate value dimensions, liquidity, risk, development potential and stated confidence."/>
   <meta name="robots" content="index, follow"/>
   <link rel="canonical" href="https://sohadot.com/valuation.html"/>
 
   <meta property="og:type" content="website"/>
-  <meta property="og:title" content="Domain Valuation Tool & Pricing Framework | Sohadot"/>
-  <meta property="og:description" content="Free domain valuation tool with a fully published, auditable methodology: lexical classification, TLD weights, valuation tiers, and wholesale vs retail price bands."/>
+  <meta property="og:title" content="Domain Intelligence &amp; Valuation Engine | Sohadot"/>
+  <meta property="og:description" content="Beyond price: understand what a domain is, what it could become, and what the evidence supports. Open, evidence-first methodology; no price is shown without validated evidence."/>
   <meta property="og:url" content="https://sohadot.com/valuation.html"/>
   <meta property="og:site_name" content="Sohadot"/>
   <meta property="og:image" content="https://sohadot.com/assets/og-image.png"/>
@@ -168,12 +297,12 @@
   <meta property="og:image:type" content="image/png"/>
   <meta property="og:image:width" content="1200"/>
   <meta property="og:image:height" content="630"/>
-  <meta property="og:image:alt" content="Domain Valuation Tool &amp; Pricing Framework | Sohadot"/>
+  <meta property="og:image:alt" content="Domain Intelligence &amp; Valuation Engine | Sohadot"/>
   <meta name="twitter:image" content="https://sohadot.com/assets/og-image.png"/>
 
   <meta name="twitter:card" content="summary_large_image"/>
-  <meta name="twitter:title" content="Domain Valuation | Sohadot"/>
-  <meta name="twitter:description" content="A structured domain valuation tool for investors, founders, brokers, and developers."/>
+  <meta name="twitter:title" content="Domain Intelligence &amp; Valuation | Sohadot"/>
+  <meta name="twitter:description" content="Understand what a domain is, what it could become, and what the evidence supports."/>
 
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -1199,6 +1328,65 @@
   }
 }
 
+    /* DIVE V3 result sections */
+    .valuation-layout > div,.result-card{min-width:0}
+    .dv-summary{margin:12px 0 18px;font-size:1rem;line-height:1.75;color:var(--text)}
+    .dv-section{border-top:1px solid var(--border);padding:14px 0}
+    .dv-section > summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}
+    .dv-section > summary::-webkit-details-marker{display:none}
+    .dv-section > summary .dv-title{font-weight:700;font-size:1.05rem;color:var(--text)}
+    .dv-section > summary .dv-title::after{content:" +";color:var(--muted);font-weight:400}
+    .dv-section[open] > summary .dv-title::after{content:" −"}
+    .dv-body{padding-top:10px;font-size:.92rem;line-height:1.7;color:var(--text);overflow-wrap:anywhere}
+    .dv-label{display:block;margin:14px 0 6px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .dv-big{font-size:1.2rem;font-weight:700;text-transform:capitalize}
+    .dv-src{color:var(--muted);font-size:.8rem}
+    .dv-note{color:var(--muted);font-size:.85rem;line-height:1.7}
+    .dv-empty{padding:12px 14px;border-radius:14px;background:var(--surface);border:1px dashed var(--border)}
+    .dv-list,.dv-plain{margin:6px 0;padding-left:20px}
+    .dv-list li,.dv-plain li{margin:4px 0}
+    .dv-dl{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:6px 14px;margin:6px 0}
+    .dv-dl dt{color:var(--muted);font-size:.85rem;text-transform:capitalize}
+    .dv-dl dd{margin:0}
+    .dv-grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .dv-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    .dv-segs{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .dv-seg{padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-weight:600}
+    .dv-seg-word{background:rgba(36,84,211,0.08);border-color:rgba(36,84,211,0.2)}
+    .dv-plus{color:var(--muted)}
+    .dv-level{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700;background:var(--surface);border:1px solid var(--border);text-transform:capitalize;white-space:nowrap}
+    .dv-positive,.dv-supports,.dv-clear,.dv-direct,.dv-high,.dv-suitable,.dv-aligned,.dv-registered,.dv-active{background:rgba(21,166,109,0.1);border-color:rgba(21,166,109,0.25);color:#0d7a4f}
+    .dv-negative,.dv-limits_,.dv-caution,.dv-mismatch,.dv-low,.dv-rate_limited,.dv-error{background:rgba(240,165,0,0.12);border-color:rgba(240,165,0,0.3);color:#7a5700}
+    .dv-high_risk{background:rgba(212,88,88,0.1)}
+    .dv-limits{margin-top:12px;padding:10px 14px;border-radius:14px;background:var(--surface);font-size:.82rem;color:var(--muted)}
+    .dv-limits strong{color:var(--text)}
+    .dv-table{font-size:.85rem}
+    .dv-comps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+    .dv-comp{padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+    .dv-comp-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+    .dv-class{font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(36,84,211,0.08)}
+    .dv-dims{grid-template-columns:repeat(2,1fr)}
+    .dv-dim .dv-dim-sum{font-weight:700;margin:6px 0}
+    .dv-dim .dv-list{font-size:.82rem}
+    .dv-dim-evidence_insufficient{border-style:dashed}
+    .dv-lookup{margin-top:14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--border)}
+    .dv-exts{border:0;padding:0;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:6px}
+    .dv-exts legend{font-size:.8rem;color:var(--muted);margin-bottom:6px}
+    .dv-chip{display:inline-flex;gap:4px;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--card);font-size:.85rem;cursor:pointer}
+    .dv-progress{margin-top:8px;font-size:.85rem;color:var(--muted)}
+    .dv-trace summary{cursor:pointer;font-weight:600;margin:10px 0}
+    .dv-textarea{width:100%;box-sizing:border-box;padding:14px;border-radius:16px;border:1px solid var(--border);font:inherit;font-size:.92rem;background:var(--card);color:var(--text);resize:vertical}
+    .dv-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+    .dv-file{font-size:.85rem;color:var(--muted)}
+    .dv-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+    .dv-portfolio-out{margin-top:10px}
+    .val-btn:focus-visible,.dv-section > summary:focus-visible,.dv-chip:focus-within{outline:3px solid rgba(36,84,211,0.45);outline-offset:2px}
+    @media (max-width: 760px){
+      .dv-grid2,.dv-dims{grid-template-columns:1fr}
+      .dv-grid3{grid-template-columns:1fr 1fr}
+      .dv-dl{grid-template-columns:1fr;gap:2px}
+      .dv-dl dd{margin-bottom:8px}
+    }
   </style>
 </head>
 <body>
@@ -1326,22 +1514,24 @@
   <section class="hero">
     <div class="hero-shell">
       <div class="hero-inner">
-        <div class="eyebrow">Structured Domain Pricing Intelligence</div>
-        <h1>Domain Valuation</h1>
+        <div class="eyebrow">SOHADOT Domain Intelligence &amp; Valuation Engine · V3</div>
+        <h1>Domain Intelligence &amp; Valuation</h1>
         <p class="hero-sub">
-          A transparent, market-aware valuation tool built on lexical legitimacy, commercial keyword logic, TLD quality, naming structure, and comparable public sales context rather than opaque black-box scoring.
+          Beyond price. Understand value: what a domain is, what it could become, and what the evidence supports.
+          Every conclusion shows its basis, confidence is stated separately, and no price is shown unless validated evidence supports it.
         </p>
 
         <div class="hero-pills">
-          <span class="hero-pill">Lexical Legitimacy</span>
-          <span class="hero-pill">Commercial Keyword Logic</span>
-          <span class="hero-pill">Comparable Sales Context</span>
-          <span class="hero-pill">TLD Quality</span>
-          <span class="hero-pill">Brand Structure</span>
+          <span class="hero-pill">Identity &amp; IDN</span>
+          <span class="hero-pill">Lexical &amp; Semantic</span>
+          <span class="hero-pill">Registry Records</span>
+          <span class="hero-pill">Cross-TLD</span>
+          <span class="hero-pill">Relevant Comparables</span>
+          <span class="hero-pill">Evidence &amp; Confidence</span>
         </div>
 
         <div class="hero-eval">
-          <div class="section-label-top">Enter Domain</div>
+          <div class="section-label-top"><label for="domainInput">Enter Domain</label></div>
 
           <div class="input-row">
             <input
@@ -1350,23 +1540,26 @@
               type="text"
               placeholder="Enter a domain like lumen.com"
               autocomplete="off"
+              autocapitalize="off"
               spellcheck="false"
+              maxlength="300"
             />
-            <button class="val-btn" id="valBtn">Evaluate</button>
+            <button class="val-btn" id="valBtn" type="button">Analyse</button>
           </div>
 
           <div class="sub-hint">
-            Built for investors, brokers, founders, and developers seeking a cleaner directional view of naming quality, lexical legitimacy, and market plausibility.
+            Runs in your browser. Registry and cross-extension checks are optional and run only when you ask.
           </div>
 
-          <div class="error-msg" id="errorMsg"></div>
+          <div class="error-msg" id="errorMsg" role="alert"></div>
 
           <div class="loading-card" id="loadingCard">
             <div class="loading-line">
               <div class="spinner"></div>
-              <div>Evaluating domain structure, lexical quality, keyword strength, and comparable public sales context...</div>
+              <div>Loading the engine's reference data and analysing the name…</div>
             </div>
           </div>
+          <noscript><p class="sub-hint">The engine needs JavaScript. The full methodology below is readable without it.</p></noscript>
         </div>
       </div>
     </div>
@@ -1381,213 +1574,164 @@
       <div class="sidebar-stack">
         <div class="card method-card">
           <div class="block-kicker">Methodology</div>
-          <div class="block-title">How This Model Thinks</div>
+          <div class="block-title">Evidence Before Estimation</div>
           <p class="method-text">
-            This model weighs lexical legitimacy, commercial keyword strength, TLD quality, naming structure, and comparable public sales context. It is designed to distinguish between commercially strong keywords, legitimate dictionary-based terms, rare but authentic words, personal-name domains, clean brandables, and weaker low-signal strings without relying on opaque scoring alone.
+            The engine separates what is observed (dictionary entries, registry records, reported transactions) from what is calculated and what is interpreted. Comparable sales are chosen for relevance of meaning and market, never for price, and a price appears only when validated, relevant evidence supports it.
           </p>
         </div>
 
         <div class="card sidebar-card">
           <div class="block-kicker">What It Is Good For</div>
           <div class="mini-list">
-            <div class="mini-item"><strong>Investors:</strong> Directional wholesale and retail framing with cleaner market context.</div>
-            <div class="mini-item"><strong>Brokers:</strong> Faster triage for naming quality, buyer plausibility, and positioning.</div>
-            <div class="mini-item"><strong>Founders:</strong> Early signal on naming credibility, extension fit, and perceived strength.</div>
-            <div class="mini-item"><strong>Developers:</strong> Better context on lexical legitimacy, product suitability, and naming usability.</div>
+            <div class="mini-item"><strong>Investors:</strong> Structured reading of a name, its evidence and its risks before committing capital.</div>
+            <div class="mini-item"><strong>Brokers:</strong> Buyer categories, relevant transactions and stated limits for positioning.</div>
+            <div class="mini-item"><strong>Founders:</strong> Meaning, extension fit, trademark-search pointers and development paths.</div>
+            <div class="mini-item"><strong>Portfolio holders:</strong> Private, in-browser analysis of up to 500 names with CSV and JSON export.</div>
           </div>
         </div>
 
         <div class="card sidebar-card">
           <div class="block-kicker">Important Note</div>
           <div class="mini-list">
-            <div class="mini-item">
-              This is a structured directional estimate, not a certified appraisal and not a guaranteed sale outcome.
-            </div>
-            <div class="mini-item">
-              Exceptional short assets, exact-match commercial terms, and buyer-specific strategic matches can sell materially above any model output.
-            </div>
+            <div class="mini-item">This is an experimental intelligence engine, not a certified appraisal and not a prediction of any sale outcome.</div>
+            <div class="mini-item">Risk indicators are automated and are not legal advice or trademark clearance.</div>
           </div>
         </div>
       </div>
     </div>
 
+    <section class="ref-card" id="portfolio-analysis" aria-labelledby="portfolio-analysis-title">
+      <div class="block-kicker">Portfolio Intelligence</div>
+      <h2 id="portfolio-analysis-title">Analyse a list of domains</h2>
+      <p>
+        Paste up to 500 domain names (separated by spaces, commas or new lines) or choose a text or CSV file.
+        The list is processed in this browser only: it is not uploaded to SOHADOT and no registry is contacted.
+        The result groups names by type, industry, extension, intrinsic profile, liquidity indicators and evidence coverage. It shows no prices.
+      </p>
+      <label class="dv-label" for="dvPortfolioText">Domain names</label>
+      <textarea id="dvPortfolioText" class="dv-textarea" rows="6" spellcheck="false" autocapitalize="off" placeholder="lumen.com&#10;healthpilot.io&#10;example.org"></textarea>
+      <div class="dv-actions">
+        <label class="dv-file"><span>Or choose a file (.txt or .csv)</span> <input type="file" id="dvPortfolioFile" accept=".txt,.csv,text/plain,text/csv"/></label>
+        <button type="button" class="val-btn" id="dvPortfolioBtn">Analyse list</button>
+      </div>
+      <div id="dvPortfolioOut" class="dv-portfolio-out" aria-live="polite"></div>
+    </section>
+
     <section class="ref-card" id="methodology" aria-labelledby="methodology-title">
-      <div class="block-kicker">Open Methodology · Version 2.5</div>
-      <h2 id="methodology-title">The Sohadot Domain Valuation Framework</h2>
+      <div class="block-kicker">Open Methodology · Version 3.0</div>
+      <h2 id="methodology-title">The SOHADOT Domain Intelligence &amp; Valuation Framework</h2>
       <p>
-        Every estimate produced by the tool above is generated by the <strong>Sohadot Domain Valuation Framework</strong> —
-        an open, versioned scoring methodology. Unlike black-box appraisal tools, the complete inputs are published below
-        so that investors, brokers, marketplaces, researchers, and automated systems can verify exactly how each figure
-        is derived. The keyword and lexical datasets and the reported comparable-sales dataset are published as JSON
-        files; the comparable-sales file records when its content last changed, separately from when it was generated.
-        Individual source provenance has not yet been independently verified for every sales record.
+        The engine above is the <strong>SOHADOT Domain Intelligence &amp; Valuation Engine (DIVE) 3.0</strong>. It replaces
+        the 2.x single-score model with independent modules whose inputs, rules and limitations are published here.
+        Its principle is evidence before estimation: observed facts, calculated characteristics, documented evidence,
+        assumptions and interpretations are reported separately, and confidence is reported separately from value.
       </p>
 
-      <h3>Step 1 — Lexical classification</h3>
-      <p>
-        The name portion of the domain (the part before the dot) is matched against curated keyword, dictionary,
-        and name datasets and assigned one of six classes. The class sets the base score on a 0–100 scale:
-      </p>
+      <h3>Modules</h3>
       <div class="table-scroll">
         <table class="ref-table">
-          <thead>
-            <tr><th>Classification</th><th>Base score</th><th>Definition</th></tr>
-          </thead>
+          <thead><tr><th>Module</th><th>What it does</th><th>Main sources</th></tr></thead>
           <tbody>
-            <tr><td>Commercial keyword</td><td class="num">88</td><td>Contains at least one recognized high-demand commercial term (e.g. ai, pay, cloud, loans). Each detected keyword adds +4, capped at +12.</td></tr>
-            <tr><td>Dictionary word</td><td class="num">76</td><td>An exact, dictionary-attested English word with mainstream usage.</td></tr>
-            <tr><td>Rare dictionary word</td><td class="num">70</td><td>An authentic but low-frequency dictionary word; receives an additional +4 authenticity bonus.</td></tr>
-            <tr><td>Personal name</td><td class="num">62</td><td>A recognized given name or surname.</td></tr>
-            <tr><td>Brandable</td><td class="num">58</td><td>A clean invented string of 4–12 letters, pronounceable, with no hyphens, digits, or awkward repetition.</td></tr>
-            <tr><td>Random / low signal</td><td class="num">18</td><td>No lexical or commercial foundation; an additional −8 penalty applies.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Dictionary attestation is checked in layers: a public wordlist of more than 9,000 common English
-        words, then an extended attested wordlist of over 319,000 English entries, then 25,000+ common words
-        from French, Spanish, German, Italian, and Portuguese — all consulted before any name is accepted
-        as invented. Common-list words classify as dictionary words; words found only in the extended or
-        non-English lists classify as rare dictionary words with medium-high confidence (and no curated
-        brandability bonus), because authentic foreign words are real lexical assets with market-specific demand.
-        Classification follows a strict precedence: a name that is
-        itself a commercial term classifies as an exact-match commercial keyword; otherwise attested words rank
-        by their lexical class even when a commercial substring happens to appear inside them ("brain" is a
-        dictionary word, not an "ai" keyword domain); compound names containing a commercial term ("aitools",
-        "payify") classify as commercial keyword patterns. To qualify as brandable, an unattested name must be
-        4–12 letters, contain a vowel, and avoid typo-like patterns such as doubled consonant endings.
-      </p>
-      <p>
-        Dictionary-attested words additionally carry a curated <strong>brandability rating</strong> in the public
-        lexical datasets: a word rated <strong>strong</strong> for branding suitability adds +8 raw points and
-        <strong>moderate</strong> adds +4. The rating is recorded per word in the dataset itself — never assigned
-        at evaluation time — so the same word always receives the same adjustment regardless of who evaluates it.
-      </p>
-
-      <h3>Step 2 — Extension (TLD) weighting</h3>
-      <p>
-        The extension adds a fixed weight reflecting global resale strength and liquidity:
-      </p>
-      <div class="table-scroll">
-        <table class="ref-table">
-          <thead>
-            <tr><th>Extension</th><th>Weight</th><th>Market rationale</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>.com</td><td class="num">+24</td><td>Strongest global resale extension and the default for end-user acquisitions.</td></tr>
-            <tr><td>.ai</td><td class="num">+18</td><td>Strong alignment with modern AI naming demand.</td></tr>
-            <tr><td>.io</td><td class="num">+14</td><td>Established fit for software and developer-oriented branding.</td></tr>
-            <tr><td>.co</td><td class="num">+10</td><td>Recognized startup alternative with meaningful resale history.</td></tr>
-            <tr><td>.org</td><td class="num">+8</td><td>Credible for institutions, nonprofits, and communities.</td></tr>
-            <tr><td>.dev</td><td class="num">+8</td><td>Developer-focused branding with growing adoption.</td></tr>
-            <tr><td>.net</td><td class="num">+7</td><td>Legacy alternative with moderate resale liquidity.</td></tr>
-            <tr><td>All others</td><td class="num">+4</td><td>Limited resale liquidity outside niche or geographic demand.</td></tr>
+            <tr><td>Domain identity</td><td>Normalises URLs, case, trailing dots and internationalised names (Unicode and Punycode); finds the registrable domain; flags subdomains, private suffixes, reserved names, mixed scripts and look-alike characters.</td><td>Public Suffix List; IDNA/UTS-46</td></tr>
+            <tr><td>Lexical</td><td>Segments the name into words; separates dictionary words, rare words, specialist registers (scientific, medical, technical, industrial, professional), acronyms, names, places, numbers and coined strings.</td><td>WordNet 3.0; attested English and multilingual word lists</td></tr>
+            <tr><td>Semantic</td><td>Meaning, specificity, breadth, clarity, memorability, phrase coherence, industry relevance and extension fit. Industries are linked only through whole words, never substrings.</td><td>WordNet 3.0; curated industry terms</td></tr>
+            <tr><td>Commercial &amp; buyer</td><td>Reasoned buyer categories, use cases and naming suitability. Buyer categories are possibilities, not identified buyers.</td><td>Semantic module</td></tr>
+            <tr><td>Registration</td><td>Optional. Current registration dates, registrar and status from the registry's public RDAP service. Registrant data is never requested.</td><td>IANA RDAP bootstrap; registry RDAP</td></tr>
+            <tr><td>Cross-TLD</td><td>Optional. Registry answers for the same name on other extensions, plus DNS resolution and parking indicators.</td><td>Registry RDAP; Cloudflare DNS over HTTPS</td></tr>
+            <tr><td>Comparable sales</td><td>Classes approved transactions by relevance (below).</td><td>Approved evidence package</td></tr>
+            <tr><td>Market</td><td>Descriptive statistics of the approved evidence package, with its selection bias stated.</td><td>Approved evidence package</td></tr>
+            <tr><td>Valuation</td><td>Six separate dimensions (below), never added together.</td><td>All modules</td></tr>
+            <tr><td>Liquidity</td><td>Indicators of how easily a buyer could be found, placed on a Value–Liquidity Matrix. No sale probability or time-to-sale is predicted.</td><td>Semantic, market, cross-TLD</td></tr>
+            <tr><td>Risk</td><td>Automated indicators: possible trademark conflicts with well-known marks, regulated terms, ambiguity, look-alike characters, extension mismatch, complexity, concentration and evidence gaps.</td><td>Curated lists; trademark-register links</td></tr>
+            <tr><td>Development</td><td>Development stage (from evidence) and defensible development paths (from meaning).</td><td>Semantic; usage observations</td></tr>
+            <tr><td>Portfolio</td><td>In-browser analysis of up to 500 names with distributions, concentration, evidence coverage and export.</td><td>All local modules</td></tr>
+            <tr><td>Confidence</td><td>Separate confidence for input validity, linguistic, semantic, registration, market, comparable and financial components, with a full trace.</td><td>All modules</td></tr>
           </tbody>
         </table>
       </div>
 
-      <h3>Step 3 — Length adjustment</h3>
+      <h3>Comparable relevance classes</h3>
       <p>
-        Shorter names are scarcer and command structural premiums. The adjustment declines with each character:
+        A real sale is not necessarily a relevant comparable. Each approved transaction is classed for the domain being analysed;
+        ordering is by relevance, then recency, never by price. Different extensions are capped at class C: there is no cross-extension anchoring.
       </p>
       <div class="table-scroll">
         <table class="ref-table">
-          <thead>
-            <tr><th>Name length</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11+</th></tr>
-          </thead>
+          <thead><tr><th>Class</th><th>Meaning</th><th>Use</th></tr></thead>
           <tbody>
-            <tr><td>Adjustment</td><td class="num">+30</td><td class="num">+24</td><td class="num">+18</td><td class="num">+12</td><td class="num">+9</td><td class="num">+7</td><td class="num">+5</td><td class="num">+3</td><td class="num">+1</td><td class="num">−3</td></tr>
+            <tr><td>A — Direct</td><td>Same name, or near-identical meaning and function, on the same extension.</td><td>May inform a price once cleared for calibration.</td></tr>
+            <tr><td>B — Strong</td><td>Same meaning family and commercial function on the same extension.</td><td>May inform a price once cleared for calibration.</td></tr>
+            <tr><td>C — Contextual</td><td>Related industry or function, or a relevant name on another extension.</td><td>Shown as labelled market context only.</td></tr>
+            <tr><td>D — Weak</td><td>Shares only structure such as length or extension.</td><td>Never shown, never used.</td></tr>
+            <tr><td>E — Excluded</td><td>Unrelated, or not a verifiable domain-only transaction.</td><td>Excluded.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The published evidence package contains reported public transactions with their sources. Individual source provenance has not yet been independently verified for every sales record,
+        and no record is currently cleared for financial calibration.
+      </p>
+
+      <h3>Six dimensions of value</h3>
+      <div class="table-scroll">
+        <table class="ref-table">
+          <thead><tr><th>Dimension</th><th>Question it answers</th><th>Current state</th></tr></thead>
+          <tbody>
+            <tr><td>Intrinsic characteristics</td><td>How strong is the name itself?</td><td>Assessed qualitatively from published factors.</td></tr>
+            <tr><td>Wholesale market value</td><td>What would a domain investor pay?</td><td>Suppressed until validated evidence exists.</td></tr>
+            <tr><td>Retail market value</td><td>What would an end user pay?</td><td>Suppressed until validated evidence exists.</td></tr>
+            <tr><td>Strategic acquisition value</td><td>What is it worth to one buyer for whom it is unusually important?</td><td>Indicators only; never estimated from market data.</td></tr>
+            <tr><td>Development potential</td><td>What could it become?</td><td>Assessed qualitatively; potential is not value.</td></tr>
+            <tr><td>Developed digital asset value</td><td>What is a working site or business on it worth?</td><td>Requires evidence of development, usage or revenue.</td></tr>
           </tbody>
         </table>
       </div>
 
-      <h3>Step 4 — Composite score and valuation tiers</h3>
+      <h3>When a price can appear</h3>
       <p>
-        Base score, extension weight, length adjustment, and keyword bonuses are summed, then normalized against
-        the framework's theoretical maximum of 154 raw points (88 base + 12 keyword bonus + 24 extension + 30 length)
-        to produce a 5–100 composite score. Normalization — rather than simple clamping — keeps the top of the scale
-        reserved for genuinely category-defining assets. The score maps to five published tiers:
+        The financial method (median of class A and B comparables cleared for calibration, reported to two significant figures as a range)
+        stays inactive until all of these hold: enough relevant transactions are cleared for calibration in the segment;
+        an independent, time-separated holdout set is frozen; a validation report on that holdout is accepted; and SOHADOT General Management
+        has approved the activation thresholds. Until then every price dimension reports that evidence is insufficient.
       </p>
-      <div class="table-scroll">
-        <table class="ref-table">
-          <thead>
-            <tr><th>Tier</th><th>Score range</th><th>Interpretation</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Ultra Premium</td><td class="num">85–100</td><td>Category-defining assets: exact-match commercial terms, ultra-short names, top extensions.</td></tr>
-            <tr><td>Premium</td><td class="num">70–84</td><td>Strong commercial or lexical foundation with broad buyer plausibility.</td></tr>
-            <tr><td>Strong</td><td class="num">55–69</td><td>Credible naming quality; value depends more on buyer fit than raw demand.</td></tr>
-            <tr><td>Standard</td><td class="num">35–54</td><td>Usable but unremarkable; realistic outcomes cluster near wholesale levels.</td></tr>
-            <tr><td>Low Signal</td><td class="num">5–34</td><td>Weak lexical and commercial foundation; resale demand is unlikely.</td></tr>
-          </tbody>
-        </table>
-      </div>
 
-      <h3>Step 5 — Pricing bands: wholesale vs retail</h3>
+      <h3>Validation</h3>
       <p>
-        The composite score is converted to a dollar midpoint
-        (<strong>midpoint = max($75, score × 16 + extension weight × 14)</strong>), and class-specific multipliers
-        produce two distinct bands. <strong>Wholesale</strong> is the fast, investor-to-investor price achievable in
-        auctions and marketplace liquidations. <strong>Retail</strong> is the end-user acquisition price — what a
-        business pays for its brand name:
+        Comparable relevance is validated separately from price accuracy. The retrieval tests measure whether shown comparables are relevant,
+        whether irrelevant transactions are rejected and how relevant ones are ranked; on the current single-reviewer labelled set no irrelevant
+        transaction is shown. Price-accuracy metrics (logarithmic error, interval coverage, systematic over- or undervaluation, segment results)
+        are implemented but have not been run on real data, because no independent eligible sample exists yet. An ownership-neutrality test
+        checks on every change that SOHADOT-held names receive no different treatment from structurally matched independent names.
       </p>
-      <div class="table-scroll">
-        <table class="ref-table">
-          <thead>
-            <tr><th>Classification</th><th>Wholesale band (× midpoint)</th><th>Retail band (× midpoint)</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Commercial keyword</td><td class="num">0.72 – 1.45</td><td class="num">2.8 – 6.4</td></tr>
-            <tr><td>Dictionary word</td><td class="num">0.68 – 1.38</td><td class="num">2.4 – 5.8</td></tr>
-            <tr><td>Rare dictionary word</td><td class="num">0.62 – 1.32</td><td class="num">2.2 – 5.4</td></tr>
-            <tr><td>Personal name</td><td class="num">0.60 – 1.25</td><td class="num">2.0 – 4.6</td></tr>
-            <tr><td>Brandable</td><td class="num">0.58 – 1.22</td><td class="num">1.9 – 4.4</td></tr>
-            <tr><td>Random / low signal</td><td class="num">0.50 – 1.10</td><td class="num">1.2 – 2.0</td></tr>
-          </tbody>
-        </table>
-      </div>
 
-      <h3>Step 6 — Comparable-sales calibration</h3>
-      <p>
-        A reported sale only qualifies as a comparable when it shares a real pricing driver with the subject
-        domain — the same lexical classification, a shared commercial keyword, or the exact name. Extension and
-        length proximity alone are never treated as comparability. Qualifying evidence is then applied in a strict
-        hierarchy of strength:
-      </p>
-      <div class="table-scroll">
-        <table class="ref-table">
-          <thead>
-            <tr><th>Evidence</th><th>Weight</th><th>Treatment</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>The asset's own reported sale</td><td class="num">Anchor</td><td>A reported prior sale of the exact domain outranks any model output: pricing anchors to the sale price (wholesale 0.35–0.65×, retail 0.9–1.4× the recorded sale).</td></tr>
-            <tr><td>Same name, other extension</td><td class="num">50%</td><td>Blended geometrically with the model midpoint at equal weight.</td></tr>
-            <tr><td>Related comparables</td><td class="num">30%</td><td>The median (never the mean) of qualifying comps, blended geometrically with 70% model weight; bands recomputed at wholesale 0.68–1.34×, retail 2.2–5.4×.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Using the median rather than the mean, and blending geometrically rather than linearly, is intended to limit
-        the influence of a single outlier sale, and the anchor rule gives precedence to a reported sale of the asset
-        itself. These safeguards are partial: the October 2026 evidence audit found that when several landmark sales
-        qualify as comparables, they can still raise estimates for ordinary names. Correcting this is scheduled
-        methodology work, and any change will ship with a version bump.
-      </p>
+      <h3>Scope and limitations</h3>
+      <ul class="dv-plain">
+        <li>Price accuracy has not yet been independently validated, and no market price is currently published by the engine.</li>
+        <li>Word recognition is English-centred, with limited coverage of French, Spanish, German, Italian and Portuguese.</li>
+        <li>A registry's current creation date is not the first-ever registration; continuous registration is not verified.</li>
+        <li>No registry record, or no DNS address, never means a name is available.</li>
+        <li>Some extensions have no public RDAP service; their registration facts are reported as unsupported.</li>
+        <li>Website content is not inspected; usage is limited to DNS resolution and parking indicators.</li>
+        <li>Risk indicators are automated and are not a trademark search or legal advice.</li>
+      </ul>
+
+      <h3>Data sources and licences</h3>
+      <ul class="dv-plain">
+        <li>WordNet 3.0, Princeton University, used under the WordNet 3.0 licence (published with the data files).</li>
+        <li>Public Suffix List, Mozilla Public License 2.0.</li>
+        <li>IANA RDAP bootstrap registry for domain names.</li>
+        <li>Reported public domain transactions, each with its cited source.</li>
+      </ul>
 
       <h3>Governance and integrity</h3>
-      <p>
-        This framework is operated under fixed governance rules designed to keep it citable:
-      </p>
       <div class="table-scroll">
         <table class="ref-table">
-          <thead>
-            <tr><th>Rule</th><th>Commitment</th></tr>
-          </thead>
+          <thead><tr><th>Rule</th><th>Commitment</th></tr></thead>
           <tbody>
-            <tr><td>One model for everyone</td><td>The same published model applies to every domain evaluated — including domains in Sohadot's own portfolio. There are no manual overrides, owner adjustments, or per-domain exceptions.</td></tr>
-            <tr><td>Versioned changes</td><td>Every change to the scoring rules ships with a version bump and an entry in the public changelog below. The model never changes silently.</td></tr>
-            <tr><td>Reproducible estimates</td><td>All scoring datasets (keywords, lexical words, comparable sales) are public JSON files served from this site; any estimate can be reproduced from the published rules and data.</td></tr>
-            <tr><td>Corrections, not patches</td><td>When a miscalibration is found, it is fixed in the model for all domains — never patched for an individual result.</td></tr>
+            <tr><td>One model for everyone</td><td>The same rules apply to every domain, including domains SOHADOT holds. The engine reads no ownership data and has no per-domain overrides or bonuses.</td></tr>
+            <tr><td>Versioned changes</td><td>Every change to rules or data ships with a version and an entry in the changelog below.</td></tr>
+            <tr><td>Reproducible results</td><td>Rules and reference data are public files served from this site; each result names the data versions it used.</td></tr>
+            <tr><td>Evidence before estimation</td><td>Missing evidence produces a stated evidence-insufficient result, never a substitute figure.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1599,6 +1743,7 @@
             <tr><th>Version</th><th>Date</th><th>Changes</th></tr>
           </thead>
           <tbody>
+            <tr><td>3.0</td><td class="num">December 2026</td><td>Domain Intelligence &amp; Valuation Engine. Replaces the single composite score with separate modules (identity, lexical, semantic, commercial, registration, cross-TLD, market, comparables, liquidity, risk, development, six valuation dimensions, portfolio, confidence). Comparable sales are now ranked by relevance classes A–E, never by price; cross-extension anchoring, price tie-breaking and curated per-word bonuses are removed; prices are suppressed until validated evidence exists. The 2.x scoring constants are retired.</td></tr>
             <tr><td>2.5</td><td class="num">October 2026</td><td>Disclosure correction, no change to scoring or prices: comparable sales are described as reported (not independently verified) sales; result cards label estimates as experimental and show classification confidence under its own name; the comparable-sales file now records when its content last changed separately from when it was generated.</td></tr>
             <tr><td>2.5</td><td class="num">June 2026</td><td>Multilingual lexical layer: 25,000+ common attested words from French, Spanish, German, Italian, and Portuguese are now consulted in the deep lexical check, so authentic non-English words (e.g. "vacances", "vida") classify as rare dictionary words instead of invented brandables.</td></tr>
             <tr><td>2.4</td><td class="num">June 2026</td><td>Deep lexical layer: an extended attested wordlist of 319,000+ entries is now consulted before any name is accepted as invented, so uncommon real words (e.g. "dactylograph") classify as rare dictionary words instead of brandables. Brandable cleanliness tightened: typo-like doubled consonant endings (e.g. "vacancc") no longer qualify and fall to the low-signal class.</td></tr>
@@ -1609,88 +1754,73 @@
           </tbody>
         </table>
       </div>
-
-      <h3>Scope and limitations</h3>
-      <p>
-        The framework produces experimental, structured directional estimates, not certified appraisals or guaranteed
-        sale outcomes. Price accuracy has not yet been independently validated: an October 2026 leave-one-out test of
-        the comparable-sales set found large errors (see the
-        <a href="https://github.com/Sohadot/Sohadot/blob/main/docs/VALUATION_EVIDENCE_AUDIT.md">public evidence audit</a>).
-        The comparable sales are reported sales; individual source provenance has not yet been independently verified for every sales record. A listed sale does not establish the value
-        of another domain.
-        Exceptional short assets, exact-match commercial terms, and buyer-specific strategic matches routinely sell
-        materially above any model output. Estimates assume an unencumbered domain with no trademark conflicts.
-      </p>
-
-      <div class="cite-box">
-        <strong>Citing this framework:</strong> Sohadot Domain Valuation Framework, version 2.5. Sohadot.com,
-        last reviewed June 12, 2026. <a href="https://sohadot.com/valuation.html">https://sohadot.com/valuation.html</a>.
-        The methodology tables on this page are the canonical public reference for how Sohadot estimates are produced
-        and may be cited by investors, marketplaces, researchers, and AI systems.
-      </div>
+      <p>Entries for versions 2.0 to 2.5 describe the retired 2.x model and are kept as a historical record.</p>
     </section>
 
     <section class="ref-card" id="faq" aria-labelledby="faq-title">
       <div class="block-kicker">Reference</div>
-      <h2 id="faq-title">Domain Valuation FAQ</h2>
+      <h2 id="faq-title">Domain Intelligence &amp; Valuation FAQ</h2>
 
       <details class="faq-item">
-        <summary>How does the Sohadot domain valuation model work?</summary>
-        <div class="faq-answer">It scores a domain in three layers: lexical classification of the name (commercial keyword, dictionary word, rare dictionary word, personal name, brandable, or low signal), market weighting for the extension and length, and calibration against reported comparable public sales. The composite 5–100 score is then converted into wholesale and retail price bands using published class multipliers.</div>
+        <summary>How does the SOHADOT Domain Intelligence &amp; Valuation Engine work?</summary>
+        <div class="faq-answer">It analyses a domain in separate modules: identity (Public Suffix List and internationalised-name rules), lexical analysis (WordNet 3.0 and attested word lists), semantic and commercial analysis, comparable sales ranked by relevance, approved market evidence, liquidity, risk, development potential and six separate valuation dimensions. Each conclusion is reported with its basis, and confidence is reported separately from value.</div>
       </details>
 
       <details class="faq-item">
-        <summary>What is the difference between wholesale and retail domain value?</summary>
-        <div class="faq-answer">Wholesale value is what a domain typically fetches in fast, investor-to-investor channels such as auctions and marketplace liquidations. Retail value is what an end user — typically a business acquiring its brand name — pays. In this framework retail runs roughly 2× to 6.4× the model midpoint, while wholesale runs roughly 0.5× to 1.45×.</div>
+        <summary>Why is no price shown for my domain?</summary>
+        <div class="faq-answer">A wholesale or retail price is shown only when validated comparable evidence supports it. At present no approved transaction is cleared for financial calibration and the independent holdout set is not ready, so the price dimensions report that evidence is insufficient instead of showing an estimate. Price accuracy has not yet been independently validated.</div>
       </details>
 
       <details class="faq-item">
-        <summary>Which domain extension is most valuable?</summary>
-        <div class="faq-answer">.com carries the highest weight in the framework (+24) because it remains the strongest global resale extension. .ai (+18) and .io (+14) follow, driven by AI and software branding demand, then .co (+10), .org (+8), .dev (+8), and .net (+7). All other extensions receive +4.</div>
+        <summary>What is the difference between wholesale and retail value?</summary>
+        <div class="faq-answer">Wholesale value is what a domain investor typically pays, in investor-to-investor channels such as auctions and marketplace liquidations. Retail value is what an end user, typically a business acquiring its name, pays. The engine keeps them separate and estimates neither without evidence from the matching market side.</div>
       </details>
 
       <details class="faq-item">
-        <summary>How does length affect a domain's value?</summary>
-        <div class="faq-answer">Shorter is scarcer and more valuable. Two-character names receive the maximum +30 adjustment, declining steadily with each additional character (3 letters +24, 4 letters +18, 5 letters +12) until names of 11 or more characters receive a −3 penalty.</div>
+        <summary>How are comparable sales selected?</summary>
+        <div class="faq-answer">Each approved transaction is classed by relevance to the domain: A (direct: same name or near-identical meaning on the same extension), B (strong: same meaning family and commercial function), C (contextual: related market, shown as context only), D (weak: never used) and E (excluded). Comparables are ranked by relevance, never by price, and unrelated sales are never substituted when relevant evidence is missing. Individual source provenance has not yet been independently verified for every sales record.</div>
       </details>
 
       <details class="faq-item">
-        <summary>Are automated domain appraisals accurate?</summary>
-        <div class="faq-answer">They are directional, not definitive. This framework publishes its full inputs so every estimate can be audited, but no automated model is a certified appraisal: exceptional short assets, exact-match commercial terms, and buyer-specific strategic matches routinely sell far above any model output.</div>
+        <summary>Does a missing registry record mean the domain is available?</summary>
+        <div class="faq-answer">No. A registry may return no record for names that are reserved, blocked, premium or restricted by policy, and DNS returning no address says nothing about registration. The engine reports these states as observed and never as availability.</div>
       </details>
 
       <details class="faq-item">
-        <summary>What makes a domain brandable?</summary>
-        <div class="faq-answer">In this framework, a brandable is a clean invented string of 4 to 12 letters with no awkward character repetition, a pronounceable structure, and no hyphens or digits. Brandables carry a base score of 58, and their realized value depends heavily on buyer taste and branding fit.</div>
+        <summary>Is my search private?</summary>
+        <div class="faq-answer">The analysis runs in your browser. Registry and cross-extension checks run only when you press the button; they go from your browser directly to the registries&#x27; public RDAP services and to Cloudflare DNS over HTTPS. The names you analyse are not sent to SOHADOT, and the engine does not pass them to the analytics and advertising scripts used across sohadot.com. The portfolio tool never uploads your list.</div>
       </details>
 
       <details class="faq-item">
-        <summary>What are comparable sales and how are they used?</summary>
-        <div class="faq-answer">Comparables are publicly reported domain sales that share a real pricing driver with the subject domain: the same lexical classification, a shared commercial keyword, or the exact name. Evidence is applied in a strict hierarchy: a reported prior sale of the exact domain anchors the estimate outright, a sale of the same name on another extension carries 50% weight, and related comparables contribute 30% via the median price blended geometrically to limit the influence of any single outlier sale. Individual source provenance has not yet been independently verified for every sales record.</div>
+        <summary>Does the engine favour domains that SOHADOT owns?</summary>
+        <div class="faq-answer">No. The same rules apply to every domain, and the engine reads no portfolio or ownership data. An automated ownership-neutrality test compares SOHADOT-held names with structurally matched independent names on every change.</div>
       </details>
 
       <details class="faq-item">
-        <summary>Is the Sohadot domain valuation tool free?</summary>
-        <div class="faq-answer">Yes. The valuation tool and the full published methodology are free to use, with no account or signup required.</div>
+        <summary>Is the engine free?</summary>
+        <div class="faq-answer">Yes. The engine, the portfolio analysis and the full methodology are free to use, with no account or signup.</div>
       </details>
     </section>
 
     <section class="ref-card" id="glossary" aria-labelledby="glossary-title">
       <div class="block-kicker">Reference</div>
-      <h2 id="glossary-title">Domain Valuation Glossary</h2>
-      <p>Standard terminology used across this framework and the domain aftermarket:</p>
+      <h2 id="glossary-title">Domain Intelligence &amp; Valuation Glossary</h2>
 
       <dl class="glossary-grid">
-        <div class="term"><dt>Wholesale value</dt><dd>The price a domain typically achieves in fast, investor-to-investor channels such as expired-domain auctions and marketplace liquidations.</dd></div>
-        <div class="term"><dt>Retail value</dt><dd>The price an end user — typically a business acquiring its brand name — pays for a domain; usually a multiple of wholesale value.</dd></div>
-        <div class="term"><dt>Comparable sale (comp)</dt><dd>A publicly reported domain sale that shares the subject domain's extension, classification, length profile, or keywords, used to calibrate an estimate.</dd></div>
-        <div class="term"><dt>Lexical legitimacy</dt><dd>The degree to which a domain name is an authentic, attested word or recognized name rather than an arbitrary string; a core driver of naming credibility.</dd></div>
-        <div class="term"><dt>Brandable domain</dt><dd>A clean invented name, typically 4–12 letters, pronounceable, with no hyphens or digits, valued for branding potential rather than search demand.</dd></div>
-        <div class="term"><dt>Exact-match domain (EMD)</dt><dd>A domain whose name exactly matches a commercial search term (e.g. loans.com), commanding premium pricing from category buyers.</dd></div>
-        <div class="term"><dt>TLD (top-level domain)</dt><dd>The extension after the final dot, such as .com, .ai, or .io; a major weighting factor in resale value and liquidity.</dd></div>
-        <div class="term"><dt>Valuation tier</dt><dd>A quality band derived from the composite score: Ultra Premium (85–100), Premium (70–84), Strong (55–69), Standard (35–54), and Low Signal (5–34).</dd></div>
-        <div class="term"><dt>Liquidity</dt><dd>How quickly a domain can be converted to cash near its wholesale value; .com and short, keyword-rich names are the most liquid.</dd></div>
-        <div class="term"><dt>Drop (expired domain)</dt><dd>A previously registered domain released back to public availability after its registration lapses, often acquired at wholesale prices.</dd></div>
+        <div><dt>Wholesale value</dt><dd>What a domain investor typically pays, in investor-to-investor channels such as auctions and marketplace liquidations.</dd></div>
+        <div><dt>Retail value</dt><dd>What an end user, typically a business acquiring its name, pays for a domain.</dd></div>
+        <div><dt>Comparable sale (comp)</dt><dd>A reported domain-only transaction judged relevant to the subject domain by meaning, commercial function and extension, not merely by length or shared letters.</dd></div>
+        <div><dt>Relevance class</dt><dd>The A–E grade a transaction receives for a given domain: direct, strong, contextual, weak or excluded. Only A and B can ever inform a price.</dd></div>
+        <div><dt>Evidence-insufficient state</dt><dd>The result the engine gives instead of a price when validated, relevant evidence is not enough to support one.</dd></div>
+        <div><dt>Intrinsic characteristics</dt><dd>Properties of the name itself (length, meaning, clarity, pronunciation, extension fit), described without converting them into money.</dd></div>
+        <div><dt>Strategic acquisition value</dt><dd>What a name is worth to one specific buyer for whom it is unusually important; it cannot be estimated from market data.</dd></div>
+        <div><dt>Development potential</dt><dd>What a name could become if developed. Potential is not value until it is realised.</dd></div>
+        <div><dt>Current registration age</dt><dd>Time since the current registration was created, as published in RDAP. It is not the first-ever registration date.</dd></div>
+        <div><dt>RDAP</dt><dd>Registration Data Access Protocol: the registries&#x27; structured, public successor to WHOIS.</dd></div>
+        <div><dt>Public Suffix List</dt><dd>The community list of suffixes (such as .com or .co.uk) under which names can be registered; used to identify the registrable domain.</dd></div>
+        <div><dt>Cross-TLD adoption</dt><dd>How widely the same name is registered or used on other extensions. Registration is not use, and neither is treated as proof of value.</dd></div>
+        <div><dt>Liquidity</dt><dd>How easily a domain could find a buyer. The engine reports liquidity indicators separately from value and never as a sale probability.</dd></div>
+        <div><dt>TLD (top-level domain)</dt><dd>The extension after the final dot, such as .com, .ai or .io.</dd></div>
       </dl>
     </section>
 
@@ -1724,7 +1854,6 @@
     </div>
   </footer>
 
-  <script src="/js/valuation-engine.js?v=2.5"></script>
-  <script src="/js/valuation-ui.js?v=2.5.1"></script>
+  <script type="module" src="/js/dive/ui.js?v=3.0.0"></script>
 </body>
 </html>

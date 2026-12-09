@@ -1,0 +1,23 @@
+# DIVE usage probe — example configuration. NOT DEPLOYED.
+# Activation requires General Management authorisation. On the Workers Free
+# plan it needs no paid feature: 100,000 requests/day, 10 ms CPU and 50
+# subrequests per request (it uses at most about 15), and the Cache API.
+# Do not add KV, D1, R2, Durable Objects or paid plans for it.
+name = "sohadot-dive-usage"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [{ pattern = "sohadot.com/api/dive/usage*", zone_name = "sohadot.com" }]
+
+# Rate Limiting binding (Wrangler 4.36.0 or later; period must be 10 or 60).
+# Before activation, confirm in the Cloudflare dashboard that this binding is
+# offered at no charge on the account's plan. If it is not, delete this block:
+# the Worker then uses its built-in per-isolate limiter instead.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60

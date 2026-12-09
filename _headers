@@ -18,7 +18,10 @@
 
   # Content Security Policy
   # Allows: self, Google Fonts, Google Tag Manager / Analytics, Google AdSense
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google; img-src 'self' data: https:; frame-src https://www.googletagmanager.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google; frame-ancestors 'self';
+  # connect-src includes https: because the valuation engine's opt-in registry checks
+  # call each registry's own RDAP server (more than a thousand hosts, listed in the IANA
+  # bootstrap) and Cloudflare DNS over HTTPS, directly from the visitor's browser.
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https: https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://*.adtrafficquality.google; img-src 'self' data: https:; frame-src https://www.googletagmanager.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google; frame-ancestors 'self';
 
   # HTTPS upgrade
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload

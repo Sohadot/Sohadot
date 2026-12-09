@@ -1,0 +1,159 @@
+"""Browser regression for the DIVE V3 valuation page.
+
+Runs the page from a local server at phone and desktop widths. Every request
+that leaves the local server is intercepted: registry (RDAP) and DNS answers
+are mocked, and analytics, advertising and font requests are aborted, so the
+test sends nothing to any external service.
+"""
+import functools
+import http.server
+import json
+import os
+import threading
+import unittest
+from pathlib import Path
+
+try:
+    from playwright.sync_api import sync_playwright, expect
+except ImportError:
+    sync_playwright = None
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBES = ["voice.com", "healthpilot.com", "münchen.de", "foo.github.io", "2048.io", "аррӏе.com"]
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+def rdap_body(name):
+    return json.dumps({
+        "objectClassName": "domain", "ldhName": name.upper(), "status": ["client transfer prohibited"],
+        "events": [{"eventAction": "registration", "eventDate": "2003-04-01T00:00:00Z"},
+                   {"eventAction": "expiration", "eventDate": "2027-04-01T00:00:00Z"}],
+        "entities": [{"roles": ["registrar"], "vcardArray": ["vcard", [["fn", {}, "text", "Mock Registrar <img src=x onerror=alert(1)>"]]]}],
+        "nameservers": [{"ldhName": "ns1.example.net"}],
+    })
+
+
+@unittest.skipUnless(sync_playwright is not None, "Playwright is required for the dedicated browser gate")
+class ValuationV3BrowserTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.origin = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.pw = sync_playwright().start()
+        exe = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+        cls.browser = cls.pw.chromium.launch(headless=True, **({"executable_path": exe} if exe else {}))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def new_page(self, width):
+        context = self.browser.new_context(viewport={"width": width, "height": 844})
+        page = context.new_page()
+        external = []
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        def route(r):
+            url = r.request.url
+            if url.startswith(self.origin):
+                return r.continue_()
+            if "cloudflare-dns.com" in url:
+                external.append("doh")
+                return r.fulfill(status=200, content_type="application/dns-json", headers={"access-control-allow-origin": "*"},
+                                 body=json.dumps({"Status": 0, "Answer": [{"type": 1, "data": "192.0.2.1"}]}))
+            if "/domain/" in url and "rdap" in url:
+                external.append("rdap")
+                name = url.split("/domain/")[1].split("?")[0]
+                if name.endswith(".net"):
+                    return r.fulfill(status=404, headers={"access-control-allow-origin": "*"}, body="")
+                return r.fulfill(status=200, content_type="application/rdap+json", headers={"access-control-allow-origin": "*"}, body=rdap_body(name))
+            return r.abort()
+
+        page.route("**/*", route)
+        return context, page, external, errors
+
+    def analyse(self, page, name):
+        page.locator("#domainInput").fill(name)
+        page.locator("#valBtn").click()
+        page.wait_for_function("!document.getElementById('valBtn').disabled", timeout=60000)
+
+    def test_analysis_renders_without_price_and_without_lookups(self):
+        for width in (390, 1280):
+            with self.subTest(width=width):
+                context, page, external, errors = self.new_page(width)
+                page.goto(self.origin + "/valuation.html", wait_until="load")
+                for name in PROBES:
+                    self.analyse(page, name)
+                    expect(page.locator("#resultCard")).to_have_class("card result-card show")
+                    self.assertEqual(page.locator("#errorMsg").text_content().strip(), "", name)
+                    expect(page.locator("#dv-valuation")).to_contain_text("Experimental intelligence engine")
+                    expect(page.locator("#dv-valuation")).to_contain_text("Not estimated")
+                    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                    self.assertLessEqual(overflow, 0, f"horizontal overflow at {width}px for {name}")
+                self.assertEqual(external, [], "no external lookup may run before the visitor asks")
+                self.assertTrue(page.url.endswith("/valuation.html"), "analysed names must stay out of the page address")
+                self.analyse(page, "bad..name")
+                expect(page.locator("#errorMsg")).to_contain_text("empty label")
+                self.assertEqual(errors, [])
+                context.close()
+
+    def test_direct_comparable_is_explained(self):
+        context, page, _external, _errors = self.new_page(1280)
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "voice.com")
+        comp = page.locator("#dv-comparables .dv-comp").first
+        expect(comp).to_contain_text("Class A")
+        expect(comp).to_contain_text("Why selected")
+        expect(comp).to_contain_text("not cleared for financial calibration")
+        context.close()
+
+    def test_opt_in_lookups_are_escaped_and_never_claim_availability(self):
+        context, page, external, errors = self.new_page(1280)
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "healthpilot.com")
+        expect(page.locator("#dv-registration")).to_contain_text("Nothing is sent until you press the button")
+        page.locator("#dvLookupBtn").click()
+        page.wait_for_function("!document.querySelector('.dv-lookup')", timeout=60000)
+        self.assertIn("rdap", external)
+        expect(page.locator("#dvRegBody")).to_contain_text("2003-04-01")
+        self.assertEqual(page.locator("#dvRegBody img").count(), 0, "registry text must be escaped")
+        cross = page.locator("#dvCrossBody")
+        expect(cross).to_contain_text("never means available")
+        states = [t.strip().lower() for t in cross.locator(".dv-level").all_text_contents()]
+        self.assertTrue(states)
+        self.assertFalse([t for t in states if "available" in t], "no lookup state may be reported as available")
+        expect(cross).to_contain_text("does not prove the name is available")
+        self.assertEqual(errors, [])
+        context.close()
+
+    def test_portfolio_runs_locally_and_exports(self):
+        context, page, external, errors = self.new_page(390)
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        page.locator("#dvPortfolioText").fill("voice.com\nhealthpilot.com\nbad..name\nvoice.com")
+        page.locator("#dvPortfolioBtn").click()
+        expect(page.locator("#dvCsv")).to_be_visible(timeout=60000)
+        out = page.locator("#dvPortfolioOut")
+        expect(out).to_contain_text("2 names analysed")
+        expect(out).to_contain_text("1 could not be analysed")
+        with page.expect_download() as dl:
+            page.locator("#dvCsv").click()
+        csv = Path(dl.value.path()).read_text(encoding="utf-8")
+        self.assertTrue(csv.startswith("domain,ascii,extension"))
+        self.assertNotIn("$", csv, "the portfolio export carries no prices")
+        self.assertEqual(external, [], "portfolio analysis must not contact any external service")
+        self.assertEqual(errors, [])
+        context.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,147 @@
+// DIVE module 8 — Comparable Sales Intelligence (relevance first).
+//
+// Every candidate transaction is profiled with the same identity, lexical
+// and semantic modules as the query, then assigned a relevance class:
+//   A Direct      same label sold on the same extension (resale), or the
+//                 same words in the same structure on the same extension
+//   B Strong      same extension AND a shared industry AND a shared word or
+//                 shared lexical structure
+//   C Contextual  a shared industry, a shared word, or the same label on
+//                 another extension — market context only
+//   D Weak        structural similarity only (same structure or extension,
+//                 no shared meaning) — never displayed as a comparable
+//   E Excluded    no relation, or not a domain-only sale, or evidence not
+//                 displayable
+// Ordering within a class: number of matching relevance features, then
+// recency, then name. Price is never used to rank or select.
+// Only A/B records that are also calibration-eligible may reach the
+// financial calibration module. Unrelated sales are never substituted.
+
+import { analyzeIdentity } from './identity.js';
+import { analyzeLexical } from './lexical.js';
+import { analyzeSemantic } from './semantic.js';
+
+export const CLASS_LABELS = {
+  A: 'Direct comparable', B: 'Strong comparable', C: 'Contextual comparable (market context only)', D: 'Weak comparable (not used)', E: 'Excluded',
+};
+
+const STRUCTURE_GROUP = {
+  dictionary_word: 'word', rare_word: 'word', multilingual_word: 'word', compound: 'compound', partial_compound: 'compound',
+  geographic_compound: 'compound', geographic: 'place', personal_name: 'name', acronym: 'initials', letter_string: 'initials',
+  numeric: 'numeric', alphanumeric: 'alphanumeric', invented_pronounceable: 'coined', unpronounceable_string: 'coined', recognised_mark: 'mark',
+};
+
+export async function profileDomain(domain, data, lexicon) {
+  const identity = await analyzeIdentity(domain, data);
+  if (!identity.label) return { identity, lexical: null, semantic: null };
+  const lexical = await analyzeLexical(identity, data, lexicon);
+  const semantic = await analyzeSemantic(identity, lexical, data);
+  return { identity, lexical, semantic };
+}
+
+function lemmas(lexical) {
+  return new Set((lexical?.segments || []).filter(s => s.kind === 'word' && s.text.length >= 3).map(s => s.lemma || s.text));
+}
+
+export function relevance(query, cand, record, { now = new Date() } = {}) {
+  const features = [];
+  const reasons = [];
+  const qi = query.identity, ci = cand.identity;
+  const sameLabel = qi.label === ci.label;
+  const sameExt = qi.suffix === ci.suffix;
+  const qLem = lemmas(query.lexical), cLem = lemmas(cand.lexical);
+  const sharedWords = [...qLem].filter(w => cLem.has(w));
+  const qInd = new Set((query.semantic?.industries || []).map(i => i.id));
+  const sharedInd = (cand.semantic?.industries || []).filter(i => qInd.has(i.id)).map(i => i.label);
+  const qStruct = STRUCTURE_GROUP[query.lexical?.status], cStruct = STRUCTURE_GROUP[cand.lexical?.status];
+  const sameStruct = qStruct && qStruct === cStruct;
+  const lenBand = n => (n <= 3 ? 's' : n <= 6 ? 'm' : n <= 10 ? 'l' : 'xl');
+  const sameLen = lenBand(qi.length) === lenBand(ci.length);
+  const sameExtClass = qi.extension?.class === ci.extension?.class;
+
+  if (sameLabel) { features.push('same_label'); reasons.push(`same name "${qi.labelUnicode}"`); }
+  if (sameExt) { features.push('same_extension'); reasons.push(`same extension .${qi.suffix}`); }
+  if (sharedWords.length) { features.push('shared_words'); reasons.push(`shares ${sharedWords.map(w => `"${w}"`).join(', ')}`); }
+  if (sharedInd.length) { features.push('shared_industry'); reasons.push(`same industry: ${sharedInd.join(', ')}`); }
+  if (sameStruct) { features.push('same_structure'); reasons.push(`same structure (${qStruct})`); }
+  if (sameLen) features.push('similar_length');
+  const year = record.year;
+  const age = year ? now.getUTCFullYear() - year : null;
+  if (age !== null && age <= 5) features.push('recent');
+
+  // Exclusions first: they do not depend on relevance.
+  const exclusions = [];
+  if (record.transaction_scope !== 'domain_only') exclusions.push(`not a domain-only sale (${record.transaction_scope.replace(/_/g, ' ')})`);
+  if (!record.usable_for_display && !record.usable_for_calibration) exclusions.push(record.price_usd == null ? `price not usable (${record.fx_method})` : 'evidence not cleared for use');
+  if (record.flags.some(f => /^(duplicate|superseded)/.test(f))) exclusions.push('duplicate or superseded record');
+  if (record.secondary_observation) exclusions.push('another observation of the same sale is used (different amount basis)');
+  if (!['VERIFIED', 'REPORTED'].includes(record.evidence_status)) exclusions.push(`evidence status ${record.evidence_status}`);
+  if (sameLabel && sameExt && record.domain === qi.registrable.ascii) features.push('same_domain');
+
+  let cls;
+  const semanticLink = sharedWords.length > 0 || sharedInd.length > 0;
+  if (exclusions.length) cls = 'E';
+  else if (sameLabel && sameExt) cls = 'A';
+  else if (sameExt && sharedWords.length && sameStruct && setsEqual(qLem, cLem)) cls = 'A';
+  else if (sameExt && sharedInd.length && (sharedWords.length || sameStruct)) cls = 'B';
+  else if (semanticLink || sameLabel) cls = 'C';
+  else if (sameStruct || sameExt || (sameLen && sameExtClass)) cls = 'D';
+  else cls = 'E';
+  if (cls === 'E' && !exclusions.length) exclusions.push('no semantic, commercial or structural relation');
+  if (sameLabel && !sameExt && cls === 'C') reasons.push('different extension: shown as context only; no cross-extension price transfer is applied');
+  return { cls, features, reasons, exclusions, age };
+}
+
+function setsEqual(a, b) {
+  return a.size === b.size && [...a].every(x => b.has(x));
+}
+
+export async function findComparables(query, evidence, data, lexicon, { now = new Date(), profileCache = null } = {}) {
+  const out = { direct: [], strong: [], context: [], weakCount: 0, excludedCount: 0, considered: 0, state: null, explanation: null, calibrationInputs: [] };
+  if (!query.identity?.label || !evidence?.records?.length) {
+    out.state = 'no_evidence';
+    out.explanation = evidence?.state === 'rejected'
+      ? 'The evidence package failed validation, so no transactions were considered.'
+      : 'No approved transaction evidence is available.';
+    return out;
+  }
+  const cache = profileCache || new Map();
+  for (const record of evidence.records) {
+    out.considered++;
+    if (!cache.has(record.domain)) cache.set(record.domain, await profileDomain(record.domain, data, lexicon));
+    const cand = cache.get(record.domain);
+    if (!cand.lexical) { out.excludedCount++; continue; }
+    const rel = relevance(query, cand, record, { now });
+    const item = {
+      tx_id: record.tx_id, domain: record.domain, displayDomain: cand.identity.registrable?.unicode || record.domain,
+      price_usd: record.price_usd, price_original: record.currency !== 'USD' ? `${record.sale_price.toLocaleString('en-US')} ${record.currency}` : null,
+      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision,
+      marketplace: record.marketplace, venue_class: record.venue_class, market_side: record.market_side,
+      evidence_status: record.evidence_status, source_reference: record.source_reference, price_precision: record.price_precision,
+      relevance: rel.cls, relevanceLabel: CLASS_LABELS[rel.cls], reasons: rel.reasons, features: rel.features, exclusions: rel.exclusions,
+      calibrationEligible: record.usable_for_calibration && ['A', 'B'].includes(rel.cls),
+      flags: record.flags, notes_public: record.notes_public || null,
+    };
+    if (rel.cls === 'A') out.direct.push(item);
+    else if (rel.cls === 'B') out.strong.push(item);
+    else if (rel.cls === 'C') out.context.push(item);
+    else if (rel.cls === 'D') out.weakCount++;
+    else out.excludedCount++;
+  }
+  const order = (a, b) => b.features.length - a.features.length || (b.sale_date || '').localeCompare(a.sale_date || '') || a.domain.localeCompare(b.domain);
+  for (const k of ['direct', 'strong', 'context']) out[k].sort(order);
+  out.context = out.context.slice(0, 8);
+  out.calibrationInputs = [...out.direct, ...out.strong].filter(x => x.calibrationEligible);
+  const ab = out.direct.length + out.strong.length;
+  if (ab && out.calibrationInputs.length) out.state = 'calibration_evidence';
+  else if (ab) out.state = 'relevant_not_calibration_eligible';
+  else if (out.context.length) out.state = 'context_only';
+  else out.state = 'insufficient';
+  out.explanation = {
+    calibration_evidence: `${out.calibrationInputs.length} direct or strong comparable(s) are cleared for financial calibration.`,
+    relevant_not_calibration_eligible: 'Relevant comparable sales exist, but none is cleared for financial modelling (modelling rights or verification are missing). They are shown for context.',
+    context_only: 'No direct or strong comparable sales were found. The transactions shown share an industry, a word or the name with this domain and are market context only; they do not set its value.',
+    insufficient: `None of the ${out.considered} approved transactions is related to this domain by meaning, industry or name. No unrelated sales are substituted.`,
+  }[out.state];
+  return out;
+}

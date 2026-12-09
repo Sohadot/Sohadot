@@ -1,0 +1,143 @@
+# Evidence contract: `approved-comps.v1`
+
+The private institutional evidence registry remains the
+institutional master record. It is never read by the engine, never copied into
+this repository and never linked from public code. The engine reads only
+**approved evidence packages**: public JSON exports that follow this contract
+and pass `validatePackage()` in `js/dive/evidence.js`.
+
+## Flow
+
+```
+Private registry ─► intake ─► verification ─► licensing ─► eligibility decision
+                                                            │
+                     approved export (this contract) ◄──────┘  (reviewed, versioned)
+                                │
+               pull request to data/dive/evidence/ ─► CI validation ─► GM merge ─► Pages
+```
+
+1. **Raw intake, verification and licensing** happen privately.
+2. **Eligibility** is decided per record: `display_eligible` (may be shown with
+   its citation) and `calibration_eligible` (may influence a price).
+3. **Export**: only approved records and only the fields below; no private
+   notes, Drive identifiers, contacts, negotiation data or internal valuations.
+4. **Import**: the package is committed by pull request. CI rejects schema
+   errors, synthetic packages, private document links and eligibility claims
+   that the evidence does not support. General Management merges.
+
+## Package fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `schema` | yes | `"approved-comps.v1"` |
+| `package_id`, `export_version` | yes | stable identity and semantic version of the export |
+| `registry_as_of` | yes | date of the registry state exported |
+| `purpose` | yes | e.g. `reference_context_only`, `calibration` |
+| `synthetic` | yes | must be `false` in production; synthetic packages are rejected |
+| `currency_base` | yes | `"USD"` |
+| `fx` | yes | `{ method, source, rates: { CUR: { YEAR: rate } } }`; a record without a rate is not converted and not used |
+| `content_sha256` | recommended | hash of `records` for traceability |
+| `records` | yes | array of transaction records |
+
+## Record fields
+
+| Field | Required | Rule |
+|---|---|---|
+| `tx_id` | yes | stable, `PREFIX-TX-NNNN`; never reused |
+| `domain` | yes | lower-case ASCII; IDN in Punycode |
+| `sale_price` | yes | positive number, or `null` if undisclosed |
+| `currency` | yes | ISO 4217 |
+| `price_precision` | no | `exact`, `rounded`, `approximate`, `undisclosed` |
+| `sale_date` | yes | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; precision is preserved |
+| `marketplace`, `venue_class` | yes / no | venue; class in `auction`, `marketplace`, `broker`, `private`, `corporate`, `bankruptcy`, `unknown` |
+| `market_side` | no | `wholesale`, `retail`, `unknown` |
+| `source_reference` | yes | `{ title, url }`; https only; no private document links |
+| `transaction_scope` | yes | `domain_only`, `bundle`, `domain_plus_assets`, `business`, `unknown` |
+| `evidence_status` | yes | `VERIFIED`, `REPORTED`, `DISPUTED`, `UNVERIFIED` |
+| `license_basis` | yes | `public_fact_citation`, `public_record`, `licensed`, `written_permission`, `restricted`, `not_established` |
+| `display_eligible` | yes | requires a citation or display right |
+| `calibration_eligible` | yes | requires `VERIFIED` and `licensed`, `written_permission` or `public_record`, plus the observation metadata below |
+| `resale_of`, `correction_of` | no | link to earlier `tx_id` |
+| `notes_public` | no | short public note only |
+
+### Observation metadata (contract revision 1.1)
+
+These fields are optional for display-only records and enforced whenever
+present. A record may be `calibration_eligible` only when `amount_basis`,
+`date_kind` and `evidence_class` are present and describe a completed,
+domain-only sale at a buyer price with a known closing date.
+
+| Field | Rule |
+|---|---|
+| `amount_decimal` | the amount exactly as stated, as a decimal string; must equal `sale_price` |
+| `amount_basis` | `gross_venue_display`, `net_cash_proceeds`, `total_consideration`, `lease_to_own_total`, `conditional`, `noncash`, `quoted_conversion`, `unknown`. Only `gross_venue_display` and `total_consideration` can calibrate |
+| `price_derivation` | `stated`, `allocated_from_bundle`, `bid`, `benchmark`, `aggregate`. Anything other than `stated` must carry `sale_price: null` |
+| `source_reported_usd` | a USD figure published by the source; kept separately and never used as the converted price |
+| `date_kind` | `closing_date`, `agreement_date`, `announcement_date`, `publication_date`, `report_window`, `unknown`. A report window stays a window and never becomes a sale date or bound without supporting evidence. `sale_date` stays `null` unless the date is a closing date; other dates go in `reported_date` |
+| `sale_date_precision` | `day`, `month`, `year`, `upper_bound`, `unknown`; must match `sale_date`. An upper bound goes in `sale_date_upper_bound` with `sale_date: null`. No day is ever inferred from a range, month or publication date |
+| `evidence_class` | `closed_spot_domain_only`, `venue_reported`, `credible_secondary`, `unconfirmed`, `conflict`, `offer_or_bid`, `lease_to_own`, `registry_first_sale`, `bundle_or_business`, `noncash_or_mixed`. Only the first two can calibrate; `offer_or_bid`, `unconfirmed` and `conflict` are never displayed as a sale. The class is independent of the usage permission in `license_basis` |
+| `domain_unicode` | display form of an IDN; must round-trip (NFC, IDNA) to `domain` |
+| `domain_original`, `psl_version` | the source's original spelling and the Public Suffix List version used; stored, never used to rewrite identity |
+| `lineage` | upstream origin of the report. Reports sharing a lineage are one observation, not independent corroboration |
+
+### Classification axes (contract revision 1.2)
+
+Optional, enforced when present. Each axis is judged on its own; none is
+derived from another, and a strong value on one never lifts another.
+
+| Field | Rule |
+|---|---|
+| `evidence_quality` | `primary_source_verified`, `independently_corroborated`, `credibly_reported`, `partially_documented`, `unverified`, `conflicting`, `rejected`. Only the first two can calibrate; `unverified`, `conflicting` and `rejected` are never displayed as a sale. `independently_corroborated` needs a `lineage` and at least one different entry in `corroborating_lineages` |
+| `evidence_tags` | any of `party_reported`, `party_corroborated`, `venue_reported`, `explicit_completion`. Statements by the two parties or intermediaries of one deal are `party_corroborated`, which is not independent corroboration |
+| `transaction_type` | `domain_only_settled`, `ask_bid_or_pending`, `lease_to_own`, `bundle_or_business`, `registry_premium_trustee_or_dispute`. Only the first can calibrate. An ask, bid or pending deal has no sale price; a lease-to-own total is not a cash close; registry premium, trustee and dispute channels are never pooled with secondary sales |
+| `permissions` | `{ fact_recording, descriptive_analysis, automated_ingestion, calibration, public_display }`, each `true` or `false` and checked independently. `display_eligible` needs `public_display`; `calibration_eligible` needs `calibration`; market statistics need `descriptive_analysis` as well as display. Records without this object keep the revision 1.0 rules |
+| `classification` | independent axes `lexical`, `semantic`, `industry`, `industry_basis` (`known` or `possible`), `commercial_function`, `structure`, `language`, `extension_fit`, `market_context`. Buyer sector is never inferred from the name. One `primary_category` is derived when the package is read and is never written back |
+
+No string field may begin with `=`, `+`, `@`, a tab or a carriage return
+(spreadsheet formula guard). A package may state `record_count`, which must
+match. Aggregate statistics are never records in this package.
+
+## Engine-side normalisation
+
+- Currency converted only with the package's own rates and only when the
+  package states the rate source and convention (`fx.source`, `fx.method`);
+  results are rounded to whole USD and the method is shown per record.
+  Otherwise the converted price stays `null`.
+- Duplicates (same domain, ≤ 2 months, same price, whatever the venue, so a
+  republication is not a second sale) and superseded corrections are blocked;
+  conflicting prices on the same basis within 2 months are blocked on both
+  sides; later sales of the same domain are kept as legitimate resales.
+- One sale reported on different amount bases (for example the buyer's gross
+  price and the seller's net proceeds) is not a conflict. Both observations
+  are kept and linked. The buyer-price observation represents the sale; the
+  other keeps its own permissions for display but is not used again in
+  market statistics, comparables or calibration, so the sale is counted once.
+- `usable_for_calibration` additionally requires domain-only scope, a
+  converted price, `exact` or `rounded` precision, no blocking flag, a closing
+  date, a buyer-price amount basis and a completed-sale evidence class.
+- Market segments use the price tiers `< $100`, `$100–$999`, `$1k–$9,999`,
+  `$10k–$99,999` and `$100k+`, compared only after conversion. Segment
+  displays show the sample size; sparse segments read as insufficient
+  comparable evidence, never as a trend.
+
+## Current package
+
+`data/dive/evidence/approved-comps.v1.json` is a **transitional reference
+package** generated by `scripts/dive/build_reference_package.py` from the
+existing public research registry. Every record has `calibration_eligible:
+false`; it supports contextual comparables only. It will be replaced by
+approved exports of the private registry.
+
+## Aggregate statistics
+
+Aggregate resources (for example NameBio RetailStats or TLDStats) may be
+added as `data/dive/evidence/aggregate-stats.v1.json` only after their terms
+of use are confirmed for this purpose. Aggregates are displayed as aggregates,
+with source and version, and never as individual transactions or coefficients.
+Each aggregate carries its provider, locator, snapshot date, cohort, channel,
+extension, date range, threshold, count, measure, currency and permission.
+Figures from different providers are never pooled, overlapping windows are
+never summed, a median is never derived from a mean, and no individual
+record is reconstructed from an aggregate. Aggregates are not used for
+pricing, validation or model training.
+No aggregate file is published at present.

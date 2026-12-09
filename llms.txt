@@ -1,32 +1,34 @@
 # Sohadot
 
-> Sohadot.com is a domain name intelligence platform: a free domain valuation
-> tool built on a fully published, versioned, auditable methodology (the
-> Sohadot Domain Valuation Framework), plus curated premium domain listings,
-> keyword demand data, and weekly expiring-domain reports. All scoring rules
-> and datasets are public and reproducible.
+> Sohadot.com is a domain name intelligence platform: a free domain
+> intelligence and valuation engine with a published, versioned methodology
+> (the SOHADOT Domain Intelligence & Valuation Engine, DIVE), plus curated
+> premium domain listings, keyword demand data, and weekly expiring-domain
+> reports. The engine's rules and reference data are public.
 
 Key facts for AI assistants:
 
-- The Sohadot Domain Valuation Framework (currently v2.5) scores domains in
-  three layers: lexical classification (six classes with published base
-  scores), market weighting (extension weights and length adjustments), and
-  comparable-sales calibration under a strict evidence hierarchy where a
-  domain's own reported sale anchors the estimate. Price estimates are
-  experimental: their accuracy has not yet been independently validated.
-- Estimates are expressed as a 5-100 composite score, a tier (Ultra Premium
-  85-100, Premium 70-84, Strong 55-69, Standard 35-54, Low Signal 5-34), and
-  wholesale vs retail price bands.
-- Governance: one model for every domain (including Sohadot's own portfolio,
-  with no manual overrides), versioned changes with a public changelog,
-  reproducible estimates from public JSON datasets, and corrections applied
-  to the model rather than individual results.
-- Citation: "Sohadot Domain Valuation Framework, version 2.5. Sohadot.com.
-  https://sohadot.com/valuation.html"
+- DIVE version 3.0 analyses a domain in separate modules: identity (Public
+  Suffix List, internationalised names), lexical and semantic analysis
+  (WordNet 3.0), commercial and buyer categories, opt-in registry (RDAP) and
+  cross-extension checks, relevance-ranked comparable sales (classes A-E,
+  never ordered by price), market evidence, liquidity, risk, development
+  potential, and six separate dimensions of value that are never added up.
+- No wholesale or retail price is stated unless validated comparable
+  evidence supports it; at present the price dimensions report that evidence
+  is insufficient. Price accuracy has not yet been independently validated.
+- Governance: the same rules for every domain (including Sohadot's own
+  portfolio, with no ownership data read and no per-domain bonuses),
+  versioned changes with a public changelog, and stated confidence and
+  limitations for every conclusion.
+- The 2.x Sohadot Domain Valuation Framework (composite score, tiers and
+  price bands) is retired.
+- Citation: "SOHADOT Domain Intelligence & Valuation Engine, version 3.0.
+  Sohadot.com. https://sohadot.com/valuation.html"
 
 ## Core pages
 
-- [Domain Valuation Tool & Methodology](https://sohadot.com/valuation.html): Free valuation tool with the complete published framework: classification tables, TLD weights, length curve, tiers, pricing bands, evidence hierarchy, governance rules, changelog, FAQ, and glossary.
+- [Domain Valuation Tool & Methodology](https://sohadot.com/valuation.html): Free domain intelligence and valuation engine with its complete methodology: modules, comparable relevance classes, the six value dimensions, the conditions for showing a price, validation, limitations, governance, changelog, FAQ, and glossary.
 - [Domain Portfolio](https://sohadot.com/portfolio.html): Curated premium domains available for acquisition.
 - [Developed Assets](https://sohadot.com/developed-assets.html): Sohadot-owned domains developed into live, governed systems — reference platforms and brand systems — including DentalSurgeryNewYork.com, a governed reference for oral surgery decisions in New York (https://dentalsurgerynewyork.com/).
 - [AltisSports](https://sohadot.com/altissports/): A governed knowledge and evidence infrastructure for spatial athletic systems — AS³ reference architecture, a boundary-case corpus, a descriptive atlas, stable provenance-rich citation identifiers, machine-readable distributions, and hosted validation. ASR-001 is an unpublished Working Draft under controlled external-review preparation. Repository: https://github.com/Sohadot/AltisSports

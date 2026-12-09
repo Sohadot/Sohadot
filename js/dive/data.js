@@ -1,0 +1,127 @@
+// SOHADOT Domain Intelligence & Valuation Engine (DIVE) — data access.
+//
+// Every dataset is loaded lazily through one injected `fetchJson(path)`
+// function, so the same modules run in the browser (fetch from the site) and
+// in Node tests (read from disk). Results are cached per data source.
+
+export const DIVE_VERSION = '3.0.0';
+
+const PATHS = {
+  psl: 'data/dive/psl.json',
+  lexicon: 'data/dive/lexicon.json',
+  tld: 'data/dive/tld_profiles.json',
+  rdap: 'data/dive/rdap_bootstrap.json',
+  calibration: 'data/dive/calibration.json',
+  evidence: 'data/dive/evidence/approved-comps.v1.json',
+  aggregates: 'data/dive/evidence/aggregate-stats.v1.json',
+  english: 'data/english_words.json',
+  extended: 'data/extended_words.json',
+  multilingual: 'data/multilingual_words.json',
+  names: 'data/names.json',
+  config: 'data/dive/config.json',
+};
+
+export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
+  const cache = new Map();
+  const once = (key, loader) => {
+    if (!cache.has(key)) cache.set(key, loader());
+    return cache.get(key);
+  };
+  const load = key => once(key, () => fetchJson(PATHS[key]));
+
+  const source = {
+    fetchJson,
+    psl: () => once('psl:compiled', async () => compilePsl(await load('psl'))),
+    lexicon: () => once('lexicon:compiled', async () => compileLexicon(await load('lexicon'))),
+    tld: () => load('tld'),
+    rdap: () => load('rdap'),
+    calibration: () => load('calibration'),
+    config: () => load('config'),
+    evidence: () => evidenceOverride ? Promise.resolve(evidenceOverride) : load('evidence'),
+    aggregates: () => once('aggregates', () => fetchJson(PATHS.aggregates).catch(() => null)),
+    english: () => once('english:set', async () => new Set((await load('english')).words)),
+    extended: () => once('extended:set', async () => new Set((await load('extended')).words)),
+    multilingual: () => once('multilingual:set', async () => {
+      const d = await load('multilingual');
+      return { words: new Set(d.words), languages: d.languages || [] };
+    }),
+    names: () => once('names:sets', async () => {
+      const d = await load('names');
+      return { given: new Set(d.given_names), surnames: new Set(d.surnames) };
+    }),
+    wordnetShard: shard => once(`wn:${shard}`, () =>
+      /^[a-z]{2}$/.test(shard)
+        ? fetchJson(`data/dive/wordnet/${shard}.json`).catch(() => ({}))
+        : Promise.resolve({})),
+  };
+  return source;
+}
+
+export function compilePsl(raw) {
+  const sets = section => {
+    const exact = new Set(), wildcard = new Set(), exception = new Set();
+    for (const rule of section) {
+      if (rule.startsWith('!')) exception.add(rule.slice(1));
+      else if (rule.startsWith('*.')) wildcard.add(rule.slice(2));
+      else exact.add(rule);
+    }
+    return { exact, wildcard, exception };
+  };
+  return { version: raw.version, commit: raw.commit, icann: sets(raw.icann), private: sets(raw.private) };
+}
+
+export function compileLexicon(raw) {
+  const industries = raw.industries.map(i => ({ ...i, keywordSet: new Set(i.keywords), topicSet: new Set(i.topics) }));
+  const keywordIndex = new Map();
+  for (const ind of industries) {
+    for (const k of ind.keywords) {
+      if (!keywordIndex.has(k)) keywordIndex.set(k, []);
+      keywordIndex.get(k).push(ind.id);
+    }
+  }
+  const topicIndex = new Map();
+  for (const ind of industries) {
+    for (const t of ind.topics) {
+      if (!topicIndex.has(t)) topicIndex.set(t, []);
+      topicIndex.get(t).push(ind.id);
+    }
+  }
+  const registerOfTopic = new Map();
+  for (const [register, topics] of Object.entries(raw.registers)) {
+    for (const t of topics) if (!registerOfTopic.has(t)) registerOfTopic.set(t, register);
+  }
+  const geo = new Map();
+  for (const c of raw.geography.countries) geo.set(c, 'country');
+  for (const s of raw.geography.us_states) if (!geo.has(s)) geo.set(s, 'U.S. state');
+  for (const c of raw.geography.cities) if (!geo.has(c)) geo.set(c, 'city');
+  return {
+    version: raw.version,
+    raw,
+    industries,
+    industryById: new Map(industries.map(i => [i.id, i])),
+    keywordIndex,
+    topicIndex,
+    registerOfTopic,
+    affixRegisters: raw.affix_registers,
+    acronyms: new Map(Object.entries(raw.acronyms.terms)),
+    famousMarks: new Set(raw.famous_marks.marks),
+    regulated: new Set(raw.regulated_terms.terms),
+    trend: new Set(raw.trend_terms.terms),
+    geo,
+    parkingNs: raw.parking_nameservers.suffixes,
+  };
+}
+
+// Node helper: build a fetchJson that reads files under a repository root.
+export function nodeFetchJson(root, fs, path) {
+  return async rel => JSON.parse(await fs.promises.readFile(path.join(root, rel), 'utf8'));
+}
+
+// Browser helper: fetch JSON relative to the site root.
+export function browserFetchJson(base = '/', version = DIVE_VERSION) {
+  return async rel => {
+    const res = await fetch(`${base}${rel}?v=${encodeURIComponent(version)}`, { credentials: 'omit' });
+    if (!res.ok) throw new Error(`Could not load ${rel} (${res.status})`);
+    return res.json();
+  };
+}

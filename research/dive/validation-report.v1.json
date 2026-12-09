@@ -1,0 +1,1904 @@
+{
+ "engine": "3.0.0",
+ "generated_for": "2026-12-09",
+ "retrieval": {
+  "labels": "v0, single reviewer",
+  "second_review": {
+   "status": "PENDING: no independent second-reviewer label file yet"
+  },
+  "n": 323,
+  "queries": 19,
+  "confusion": {
+   "A": {
+    "A": 1,
+    "B": 0,
+    "C": 0,
+    "D": 0,
+    "E": 0
+   },
+   "B": {
+    "A": 0,
+    "B": 2,
+    "C": 3,
+    "D": 0,
+    "E": 0
+   },
+   "C": {
+    "A": 0,
+    "B": 1,
+    "C": 4,
+    "D": 1,
+    "E": 3
+   },
+   "D": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 0,
+    "E": 0
+   },
+   "E": {
+    "A": 0,
+    "B": 0,
+    "C": 0,
+    "D": 201,
+    "E": 107
+   }
+  },
+  "precisionShown": 1,
+  "recallRelevant": 0.7333333333333333,
+  "irrelevantRejection": 1,
+  "calibrationPoolPrecision": 0.75,
+  "exactClassAgreement": 0.35294117647058826,
+  "meanNdcgAt5": 0.8030293730687708,
+  "disagreements": [
+   {
+    "query": "voice.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "voice.net",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "hotelsnow.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "travelnook.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "toys.com",
+    "label": "B",
+    "predicted": "C",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "toystore.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "beer.com",
+    "label": "C",
+    "predicted": "E",
+    "note": "not a domain-only sale (unknown)"
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "whiskyshop.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "beer.com",
+    "label": "C",
+    "predicted": "E",
+    "note": "not a domain-only sale (unknown)"
+   },
+   {
+    "query": "beer.org",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "beer.org",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "medicare.com",
+    "label": "B",
+    "predicted": "C",
+    "note": null
+   },
+   {
+    "query": "medicarequotes.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "clothesline.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "paint.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "enzyme.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "lawn.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "diamond.com",
+    "label": "C",
+    "predicted": "E",
+    "note": "not a domain-only sale (bundle)"
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "sapphire.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "slots.com",
+    "label": "B",
+    "predicted": "C",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "slotmachines.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "business.com",
+    "label": "C",
+    "predicted": "B",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "businessnews.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "zuno.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "clothes.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "flawless.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "voice.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "360.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "chat.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "hotels.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "porn.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "we.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "business.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "slots.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "toys.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "clothes.com",
+    "label": "C",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "medicare.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   },
+   {
+    "query": "apparelstore.com",
+    "candidate": "whisky.com",
+    "label": "E",
+    "predicted": "D",
+    "note": null
+   }
+  ]
+ },
+ "financial_production": {
+  "calibration_eligible_records": 0,
+  "activation": {
+   "active": false,
+   "reasons": [
+    "No approved transaction is cleared for financial calibration (verification and modelling rights are required).",
+    "The independent holdout is not ready; it must be frozen before any estimate is validated.",
+    "No validation report has been accepted for this method.",
+    "Activation thresholds have not been set by General Management."
+   ]
+  },
+  "result": "NOT RUN: insufficient sample (no calibration-eligible transactions in the approved package)",
+  "hypotheses": [
+   {
+    "id": "H1",
+    "metric": "medianAbsLog10Error",
+    "point": null,
+    "interval": null,
+    "n": 0,
+    "region": [
+     null,
+     0.3
+    ],
+    "result": "NOT_TESTED"
+   },
+   {
+    "id": "H2",
+    "metric": "medianSignedLog10Error",
+    "point": null,
+    "interval": null,
+    "n": 0,
+    "region": [
+     -0.1,
+     0.1
+    ],
+    "result": "NOT_TESTED"
+   },
+   {
+    "id": "H3",
+    "metric": "intervalCoverage",
+    "point": null,
+    "interval": null,
+    "n": 0,
+    "region": [
+     0.7,
+     0.9
+    ],
+    "result": "NOT_TESTED"
+   }
+  ]
+ },
+ "financial_synthetic": {
+  "WARNING": "SYNTHETIC DATA — demonstrates that the estimator, interval and metric code run end to end. It says nothing about real market accuracy.",
+  "package_errors": [],
+  "train": 180,
+  "test": 60,
+  "leakage_removed": 0,
+  "residuals_from_first_half": {
+   "n": 28,
+   "coverage": 0.8,
+   "q_low": -0.2613712205475489,
+   "q_high": 0.11075674196208041
+  },
+  "metrics_second_half": {
+   "medianAbsLog10ErrorCI": [
+    0.13762351016559426,
+    0.2733740296928038
+   ],
+   "medianSignedLog10ErrorCI": [
+    -0.2722720737658668,
+    -0.04865769386189012
+   ],
+   "intervalCoverageCI": [
+    0.28413167912771287,
+    0.6245203691615131
+   ],
+   "abstentionRateCI": [
+    0.03240155104567083,
+    0.24218154876313192
+   ],
+   "n": 32,
+   "answered": 29,
+   "abstentionRate": 0.09375,
+   "sufficient": false,
+   "minSample": 30,
+   "medianAbsLog10Error": 0.2210105807784437,
+   "medianSignedLog10Error": -0.17302105501387244,
+   "overvaluedShare": 0,
+   "undervaluedShare": 0.2413793103448276,
+   "within2x": 0.7586206896551724,
+   "intervalCoverage": 0.4482758620689655
+  },
+  "by_segment": [
+   {
+    "segment": "line",
+    "medianAbsLog10ErrorCI": [
+     0.0920151336147439,
+     0.36800547006791096
+    ],
+    "medianSignedLog10ErrorCI": [
+     -0.36800547006791096,
+     0.13403094620493072
+    ],
+    "intervalCoverageCI": [
+     0.09677141021353453,
+     0.7000066870052566
+    ],
+    "abstentionRateCI": [
+     0,
+     0.39033429165637346
+    ],
+    "n": 6,
+    "answered": 6,
+    "abstentionRate": 0,
+    "sufficient": false,
+    "minSample": 10,
+    "medianAbsLog10Error": 0.2785396410496941,
+    "medianSignedLog10Error": -0.23652382845950726,
+    "overvaluedShare": 0,
+    "undervaluedShare": 0.5,
+    "within2x": 0.5,
+    "intervalCoverage": 0.3333333333333333
+   },
+   {
+    "segment": "zone",
+    "medianAbsLog10ErrorCI": [
+     0.1664823973300249,
+     0.32209967848822396
+    ],
+    "medianSignedLog10ErrorCI": [
+     -0.3215487005247555,
+     0.21665888466949057
+    ],
+    "intervalCoverageCI": [
+     0.09677141021353453,
+     0.7000066870052566
+    ],
+    "abstentionRateCI": [
+     0,
+     0.39033429165637346
+    ],
+    "n": 6,
+    "answered": 6,
+    "abstentionRate": 0,
+    "sufficient": false,
+    "minSample": 10,
+    "medianAbsLog10Error": 0.24664132727215526,
+    "medianSignedLog10Error": -0.19701581789615807,
+    "overvaluedShare": 0,
+    "undervaluedShare": 0.16666666666666666,
+    "within2x": 0.8333333333333334,
+    "intervalCoverage": 0.3333333333333333
+   },
+   {
+    "segment": "hub",
+    "medianAbsLog10ErrorCI": [
+     0.01572614898420932,
+     0.35782543379491605
+    ],
+    "medianSignedLog10ErrorCI": [
+     -0.35782543379491605,
+     0.13762351016559426
+    ],
+    "intervalCoverageCI": [
+     0.23072427940911855,
+     0.8823792268590028
+    ],
+    "abstentionRateCI": [
+     0,
+     0.43448246865939283
+    ],
+    "n": 5,
+    "answered": 5,
+    "abstentionRate": 0,
+    "sufficient": false,
+    "minSample": 10,
+    "medianAbsLog10Error": 0.13762351016559426,
+    "medianSignedLog10Error": -0.01572614898420932,
+    "overvaluedShare": 0,
+    "undervaluedShare": 0.2,
+    "within2x": 0.8,
+    "intervalCoverage": 0.6
+   },
+   {
+    "segment": "base",
+    "medianAbsLog10ErrorCI": [
+     0.25768163551679324,
+     0.4587209947681754
+    ],
+    "medianSignedLog10ErrorCI": [
+     -0.4587209947681754,
+     -0.25768163551679324
+    ],
+    "intervalCoverageCI": [
+     0,
+     0.4898908403969213
+    ],
+    "abstentionRateCI": [
+     0,
+     0.4898908403969213
+    ],
+    "n": 4,
+    "answered": 4,
+    "abstentionRate": 0,
+    "sufficient": false,
+    "minSample": 10,
+    "medianAbsLog10Error": 0.29493029444746144,
+    "medianSignedLog10Error": -0.29493029444746144,
+    "overvaluedShare": 0,
+    "undervaluedShare": 0.5,
+    "within2x": 0.5,
+    "intervalCoverage": 0
+   },
+   {
+    "segment": "works",
+    "medianAbsLog10ErrorCI": [
+     0.008308316598988341,
+     0.2760889637718438
+    ],
+    "medianSignedLog10ErrorCI": [
+     -0.2760889637718438,
+     0.0813173707197925
+    ],
+    "intervalCoverageCI": [
+     0.375534627029995,
+     0.9637758917743693
+    ],
+    "abstentionRateCI": [
+     0,
+     0.43448246865939283
+    ],
+    "n": 5,
+    "answered": 5,
+    "abstentionRate": 0,
+    "sufficient": false,
+    "minSample": 10,
+    "medianAbsLog10Error": 0.1294999985861307,
+    "medianSignedLog10Error": -0.1294999985861307,
+    "overvaluedShare": 0,
+    "undervaluedShare": 0,
+    "within2x": 1,
+    "intervalCoverage": 0.8
+   },
+   {
+    "segment": "point",
+    "medianAbsLog10ErrorCI": [
+     0.04865769386189012,
+     0.24625237973489034
+    ],
+    "medianSignedLog10ErrorCI": [
+     -0.24625237973489034,
+     -0.04865769386189012
+    ],
+    "intervalCoverageCI": [
+     0.2076595988078242,
+     0.9385080559790691
+    ],
+    "abstentionRateCI": [
+     0,
+     0.5614970356393196
+    ],
+    "n": 3,
+    "answered": 3,
+    "abstentionRate": 0,
+    "sufficient": false,
+    "minSample": 10,
+    "medianAbsLog10Error": 0.08157994062650564,
+    "medianSignedLog10Error": -0.08157994062650564,
+    "overvaluedShare": 0,
+    "undervaluedShare": 0,
+    "within2x": 1,
+    "intervalCoverage": 0.6666666666666666
+   }
+  ],
+  "hypotheses_code_path_only": [
+   {
+    "id": "H1",
+    "metric": "medianAbsLog10Error",
+    "point": 0.2210105807784437,
+    "interval": [
+     0.13762351016559426,
+     0.2733740296928038
+    ],
+    "n": 29,
+    "region": [
+     null,
+     0.3
+    ],
+    "result": "NOT_TESTED"
+   },
+   {
+    "id": "H2",
+    "metric": "medianSignedLog10Error",
+    "point": -0.17302105501387244,
+    "interval": [
+     -0.2722720737658668,
+     -0.04865769386189012
+    ],
+    "n": 29,
+    "region": [
+     -0.1,
+     0.1
+    ],
+    "result": "NOT_TESTED"
+   },
+   {
+    "id": "H3",
+    "metric": "intervalCoverage",
+    "point": 0.4482758620689655,
+    "interval": [
+     0.28413167912771287,
+     0.6245203691615131
+    ],
+    "n": 29,
+    "region": [
+     0.7,
+     0.9
+    ],
+    "result": "NOT_TESTED"
+   }
+  ]
+ },
+ "neutrality": {
+  "paired_probes": [
+   {
+    "pair": [
+     "allenarly.com",
+     "aaronical.com"
+    ],
+    "a": {
+     "status": "rare_word",
+     "rarity": "rare",
+     "register": "general",
+     "pron": "pronounceable",
+     "intrinsic": "limited",
+     "comps": "insufficient",
+     "retail": "evidence_insufficient",
+     "liquidity": "moderate"
+    },
+    "b": {
+     "status": "rare_word",
+     "rarity": "rare",
+     "register": "general",
+     "pron": "pronounceable",
+     "intrinsic": "limited",
+     "comps": "insufficient",
+     "retail": "evidence_insufficient",
+     "liquidity": "moderate"
+    },
+    "identicalTreatment": true
+   },
+   {
+    "pair": [
+     "gweduc.com",
+     "ababua.com"
+    ],
+    "a": {
+     "status": "rare_word",
+     "rarity": "rare",
+     "register": "general",
+     "pron": "pronounceable",
+     "intrinsic": "moderate",
+     "comps": "insufficient",
+     "retail": "evidence_insufficient",
+     "liquidity": "moderate"
+    },
+    "b": {
+     "status": "rare_word",
+     "rarity": "rare",
+     "register": "general",
+     "pron": "pronounceable",
+     "intrinsic": "moderate",
+     "comps": "insufficient",
+     "retail": "evidence_insufficient",
+     "liquidity": "moderate"
+    },
+    "identicalTreatment": true
+   }
+  ],
+  "owned_labels_scanned": 386,
+  "curated_terms_matching_owned_non_dictionary_labels": [],
+  "modules_reading_portfolio_data": [],
+  "passed": true
+ }
+}
