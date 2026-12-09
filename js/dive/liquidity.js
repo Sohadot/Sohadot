@@ -8,7 +8,7 @@ export function analyzeLiquidity(ctx) {
   const { identity, lexical, semantic, commercial, comparables, market, crossTld, valuation } = ctx;
   const factors = [];
   const add = (name, level, basis) => factors.push({ name, level, basis });
-  add('Buyer breadth', commercial.breadth.level === 'broad' || commercial.breadth.level === 'open' ? 'supports' : commercial.breadth.level === 'narrow' ? 'limits' : 'neutral', commercial.breadth.reason);
+  add('Buyer breadth', commercial.breadth.level === 'broad' || commercial.breadth.level === 'open' ? 'supports' : commercial.breadth.level === 'narrow' ? 'limits' : commercial.breadth.level === 'undetermined' ? 'unknown' : 'neutral', commercial.breadth.reason);
   const cls = identity.extension?.class;
   add('Extension adoption', cls === 'legacy_gtld' && identity.tld === 'com' ? 'supports' : ['sponsored_or_restricted', 'unknown'].includes(cls) ? 'limits' : 'neutral', `.${identity.suffixUnicode}: ${semantic.extensionFit.className}${identity.extension?.restricted ? ' (restricted)' : ''}`);
   add('Commercial specificity', semantic.specificity.level === 'specific' && semantic.industries.length === 1 ? 'limits' : 'neutral', semantic.specificity.reason);

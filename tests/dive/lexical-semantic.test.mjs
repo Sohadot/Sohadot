@@ -138,3 +138,17 @@ test('a listed foreign word gets a curated English equivalent and links to indus
   const v = await analyze('salute.it');
   assert.ok(!v.semantic.meanings.some(x => x.category === 'translation'));
 });
+
+test('the most used sense leads across parts of speech, and an unlinked meaning is not called narrow', async () => {
+  // "do" is overwhelmingly a verb in tagged corpora; its rare noun "party" sense must not lead.
+  const r = await analyze('goddessdo.com');
+  const m = r.semantic.meanings.find(x => x.word === 'do');
+  assert.equal(m.gloss, 'engage in');
+  assert.doesNotMatch(JSON.stringify(r.semantic.meanings), /uproarious party/);
+  // Nouns whose noun sense is the common one keep it.
+  assert.match((await analyze('applebox.com')).semantic.meanings.find(x => x.word === 'box').gloss, /container/);
+  // No linked industry is not evidence of a narrow market: breadth is undetermined and liquidity treats it as unknown.
+  assert.equal(r.commercial.breadth.level, 'undetermined');
+  assert.equal(r.liquidity.factors.find(f => f.name === 'Buyer breadth').level, 'unknown');
+  assert.ok(r.commercial.useCases.every(u => !/\ba [aeiou]/i.test(u.useCase)), JSON.stringify(r.commercial.useCases));
+});
