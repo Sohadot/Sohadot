@@ -74,6 +74,7 @@ export function relevance(query, cand, record, { now = new Date() } = {}) {
   if (record.transaction_scope !== 'domain_only') exclusions.push(`not a domain-only sale (${record.transaction_scope.replace(/_/g, ' ')})`);
   if (!record.usable_for_display && !record.usable_for_calibration) exclusions.push(record.price_usd == null ? `price not usable (${record.fx_method})` : 'evidence not cleared for use');
   if (record.flags.some(f => /^(duplicate|superseded)/.test(f))) exclusions.push('duplicate or superseded record');
+  if (record.secondary_observation) exclusions.push('another observation of the same sale is used (different amount basis)');
   if (!['VERIFIED', 'REPORTED'].includes(record.evidence_status)) exclusions.push(`evidence status ${record.evidence_status}`);
   if (sameLabel && sameExt && record.domain === qi.registrable.ascii) features.push('same_domain');
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { engine, readJson, data, NOW } from './helpers.mjs';
-import { validatePackage, normalizePackage, toUsd } from '../../js/dive/evidence.js';
+import { validatePackage, normalizePackage, toUsd, primaryCategory } from '../../js/dive/evidence.js';
 import { findComparables, profileDomain } from '../../js/dive/comparables.js';
 import { createEngine } from '../../js/dive/engine.js';
 import { fetchJson } from './helpers.mjs';
@@ -121,7 +121,7 @@ test('observation metadata: non-sale classes are not displayed as sales; GBP nee
   assert.match(by['TST-TX-000012'].fx_method, /no stated source/);
 });
 
-test('observation metadata: republication is a duplicate; a different amount basis is a conflict', () => {
+test('observation metadata: republication is a duplicate; gross price and net proceeds are one sale, not a conflict', () => {
   const n = normalizePackage(pkg([
     rec({ tx_id: 'TST-TX-000020', marketplace: 'venue a', sale_date: '2020-01' }),
     rec({ tx_id: 'TST-TX-000021', marketplace: 'news site', sale_date: '2020-02' }),
@@ -130,6 +130,56 @@ test('observation metadata: republication is a duplicate; a different amount bas
   ]));
   const by = Object.fromEntries(n.records.map(r => [r.tx_id, r]));
   assert.ok(by['TST-TX-000021'].flags.includes('duplicate of TST-TX-000020'));
-  assert.ok(by['TST-TX-000023'].flags.some(f => /different amount basis/.test(f)));
-  assert.equal(by['TST-TX-000022'].usable_for_calibration, false);
+  // Both observations are preserved and linked; neither is marked as conflicting.
+  assert.ok(by['TST-TX-000022'].flags.some(f => /same sale as TST-TX-000023/.test(f)));
+  assert.ok(by['TST-TX-000023'].flags.some(f => /same sale as TST-TX-000022/.test(f)));
+  assert.ok(![...by['TST-TX-000022'].flags, ...by['TST-TX-000023'].flags].some(f => /conflict/.test(f)));
+  // The gross observation keeps its permissions; the net one is linked and never counted twice.
+  assert.equal(by['TST-TX-000022'].usable_for_calibration, true);
+  assert.equal(by['TST-TX-000022'].usable_for_description, true);
+  assert.equal(by['TST-TX-000023'].secondary_observation, true);
+  assert.equal(by['TST-TX-000023'].usable_for_calibration, false);
+  assert.equal(by['TST-TX-000023'].usable_for_description, false);
+});
+
+test('contract 1.2: evidence quality, transaction type, permissions and classification are independent axes', () => {
+  const errs = (o) => validatePackage(pkg([rec(o)]), { mode: 'test' });
+  // Party corroboration is not independent corroboration.
+  assert.ok(errs({ evidence_quality: 'independently_corroborated', lineage: 'seller post', evidence_tags: ['party_corroborated'] }).some(e => /different corroborating lineage/.test(e)));
+  assert.ok(errs({ evidence_quality: 'independently_corroborated', lineage: 'a', corroborating_lineages: ['a'] }).some(e => /different corroborating lineage/.test(e)));
+  assert.deepEqual(errs({ evidence_quality: 'independently_corroborated', lineage: 'venue', corroborating_lineages: ['filing'] }), []);
+  // A party report can be displayed with a citation right but never calibrates.
+  assert.ok(errs({ evidence_quality: 'credibly_reported', evidence_tags: ['party_reported'] }).some(e => /primary-source or independently corroborated/.test(e)));
+  assert.deepEqual(errs({ evidence_quality: 'credibly_reported', evidence_tags: ['party_reported'], calibration_eligible: false }), []);
+  // Transaction type rules.
+  assert.ok(errs({ transaction_type: 'ask_bid_or_pending', calibration_eligible: false }).some(e => /no sale price/.test(e)));
+  assert.ok(errs({ transaction_type: 'lease_to_own', evidence_class: 'lease_to_own', calibration_eligible: false }).some(e => /lease-to-own total/.test(e)));
+  assert.ok(errs({ transaction_type: 'bundle_or_business', calibration_eligible: false }).some(e => /contradicts/.test(e)));
+  assert.ok(errs({ transaction_type: 'registry_premium_trustee_or_dispute' }).some(e => /settled domain-only/.test(e)));
+  // Five independent permissions; each gate checks its own.
+  const all = { fact_recording: true, descriptive_analysis: true, automated_ingestion: false, calibration: false, public_display: true };
+  assert.ok(errs({ permissions: { ...all } }).some(e => /calibration permission/.test(e)));
+  assert.deepEqual(errs({ permissions: { ...all }, calibration_eligible: false }), []);
+  assert.ok(errs({ permissions: { public_display: true } }).some(e => /permissions must state/.test(e)));
+  assert.ok(errs({ permissions: { ...all, public_display: false }, calibration_eligible: false }).some(e => /public_display permission/.test(e)));
+  assert.ok(errs({ classification: { buyer_country: 'x' } }).some(e => /classification axes/.test(e)));
+  const n = normalizePackage(pkg([rec({ calibration_eligible: false, permissions: { ...all, descriptive_analysis: false } })]));
+  assert.equal(n.records[0].usable_for_display, true);
+  assert.equal(n.records[0].usable_for_description, false);
+});
+
+test('contract 1.2: one primary category is derived at read time without changing the stored axes', () => {
+  const cat = (domain, lexical, extra = {}) => primaryCategory({ domain, classification: { lexical }, ...extra });
+  assert.equal(cat('xn--mnchen-3ya.de', 'single dictionary word', { domain_unicode: 'münchen.de' }), 'idn');
+  assert.equal(cat('4567.com', 'numeric'), 'numeric');
+  assert.equal(cat('ibm.com', 'acronym'), 'acronym');
+  assert.equal(cat('enzyme.com', 'scientific term'), 'scientific');
+  assert.equal(cat('paint.com', 'single dictionary word'), 'dictionary_word');
+  assert.equal(cat('solarhub.com', 'compound'), 'compound');
+  assert.equal(cat('zuno.com', 'brandable'), 'brandable');
+  assert.equal(cat('zuno.com', ''), 'unclassified');
+  const r = rec({ calibration_eligible: false, classification: { lexical: 'single dictionary word', industry: 'possible: arts', industry_basis: 'possible' } });
+  const n = normalizePackage(pkg([r])).records[0];
+  assert.equal(n.primary_category, 'dictionary_word');
+  assert.deepEqual(n.classification, r.classification);
 });

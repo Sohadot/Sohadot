@@ -31,7 +31,7 @@ function groupCount(records, key) {
 }
 
 export function analyzeMarket(evidence, query = null, comparables = null, aggregates = null) {
-  const usable = (evidence?.records || []).filter(r => r.usable_for_display && r.price_usd != null && r.transaction_scope === 'domain_only');
+  const usable = (evidence?.records || []).filter(r => (r.usable_for_description ?? r.usable_for_display) && r.price_usd != null && r.transaction_scope === 'domain_only');
   const out = {
     state: usable.length ? 'descriptive' : 'no_evidence',
     package: evidence?.meta || null,

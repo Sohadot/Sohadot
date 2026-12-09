@@ -20,8 +20,12 @@ const ENUMS = {
   license_basis: ['public_fact_citation', 'public_record', 'licensed', 'written_permission', 'restricted', 'not_established'],
   // Optional observation metadata (contract revision 1.1). Enforced whenever present;
   // required before a record may influence a financial estimate.
-  amount_basis: ['gross_venue_display', 'net_cash_proceeds', 'total_consideration', 'conditional', 'noncash', 'quoted_conversion', 'unknown'],
-  date_kind: ['closing_date', 'agreement_date', 'announcement_date', 'publication_date', 'unknown'],
+  amount_basis: ['gross_venue_display', 'net_cash_proceeds', 'total_consideration', 'lease_to_own_total', 'conditional', 'noncash', 'quoted_conversion', 'unknown'],
+  date_kind: ['closing_date', 'agreement_date', 'announcement_date', 'publication_date', 'report_window', 'unknown'],
+  // Contract revision 1.2: independent classification axes of the private registry, exported
+  // under descriptive names. Each axis is judged separately; none is derived from another.
+  evidence_quality: ['primary_source_verified', 'independently_corroborated', 'credibly_reported', 'partially_documented', 'unverified', 'conflicting', 'rejected'],
+  transaction_type: ['domain_only_settled', 'ask_bid_or_pending', 'lease_to_own', 'bundle_or_business', 'registry_premium_trustee_or_dispute'],
   sale_date_precision: ['day', 'month', 'year', 'upper_bound', 'unknown'],
   evidence_class: ['closed_spot_domain_only', 'venue_reported', 'credible_secondary', 'unconfirmed', 'conflict', 'offer_or_bid', 'lease_to_own', 'registry_first_sale', 'bundle_or_business', 'noncash_or_mixed'],
   price_derivation: ['stated', 'allocated_from_bundle', 'bid', 'benchmark', 'aggregate'],
@@ -35,6 +39,17 @@ const PRICE_BASES = ['gross_venue_display', 'total_consideration'];
 // Price tiers for segmentation (compared only after a validated currency conversion).
 export const PRICE_TIERS = [[0, 100, '< $100'], [100, 1000, '$100–$999'], [1000, 10000, '$1k–$9,999'], [10000, 100000, '$10k–$99,999'], [100000, Infinity, '$100k+']];
 const FORMULA = /^[=+@\t\r]/;
+// Evidence quality that can support a financial estimate (a party claim, a relay or a partial
+// record cannot, however often it is repeated).
+const CALIBRATION_QUALITY = ['primary_source_verified', 'independently_corroborated'];
+// Evidence tags. "party_corroborated" (two parties or intermediaries of the same deal) is never
+// independent corroboration.
+const EVIDENCE_TAGS = ['party_reported', 'party_corroborated', 'venue_reported', 'explicit_completion'];
+// The five independent permissions. Each is checked on its own; none implies another.
+export const PERMISSIONS = ['fact_recording', 'descriptive_analysis', 'automated_ingestion', 'calibration', 'public_display'];
+const CLASSIFICATION_AXES = ['lexical', 'semantic', 'industry', 'industry_basis', 'commercial_function', 'structure', 'language', 'extension_fit', 'market_context'];
+// Representative order when one sale is reported on several amount bases.
+const BASIS_ORDER = ['gross_venue_display', 'total_consideration', 'net_cash_proceeds', 'lease_to_own_total', 'conditional', 'noncash', 'quoted_conversion', 'unknown'];
 const REQUIRED = ['tx_id', 'domain', 'sale_price', 'currency', 'sale_date', 'marketplace', 'source_reference', 'transaction_scope', 'evidence_status', 'license_basis', 'calibration_eligible', 'display_eligible'];
 
 export function validatePackage(pkg, { mode = 'production' } = {}) {
@@ -79,7 +94,35 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
     if ('lineage' in r && r.lineage !== null && typeof r.lineage !== 'string') errors.push(`${where}: lineage must be a string or null`);
     if (r.aggregate === true || r.record_type === 'aggregate') errors.push(`${where}: aggregate statistics are not transactions and belong in a separate aggregate package`);
     for (const [k, v] of Object.entries(r)) if (typeof v === 'string' && FORMULA.test(v)) errors.push(`${where}: ${k} starts with a spreadsheet formula character`);
+    // Revision 1.2: quality, type, tags, permissions and classification axes.
+    if (r.evidence_tags !== undefined && (!Array.isArray(r.evidence_tags) || r.evidence_tags.some(t => !EVIDENCE_TAGS.includes(t)))) errors.push(`${where}: evidence_tags must be a list of ${EVIDENCE_TAGS.join('|')}`);
+    if (r.corroborating_lineages !== undefined && (!Array.isArray(r.corroborating_lineages) || r.corroborating_lineages.some(l => typeof l !== 'string'))) errors.push(`${where}: corroborating_lineages must be a list of strings`);
+    if (r.evidence_quality === 'independently_corroborated') {
+      const others = new Set((r.corroborating_lineages || []).filter(l => l && l !== r.lineage));
+      if (!r.lineage || !others.size) errors.push(`${where}: independently_corroborated needs its own lineage and at least one different corroborating lineage (party corroboration is not independent)`);
+    }
+    if (r.transaction_type === 'ask_bid_or_pending' && r.sale_price !== null) errors.push(`${where}: an ask, bid or pending deal has no sale price; sale_price must be null`);
+    if (r.transaction_type === 'lease_to_own' && r.amount_basis && !['lease_to_own_total', 'conditional', 'unknown'].includes(r.amount_basis)) errors.push(`${where}: a lease-to-own total is not a cash close; use amount_basis lease_to_own_total`);
+    if (r.transaction_type && r.evidence_class) {
+      const clash = (r.transaction_type === 'domain_only_settled' && ['offer_or_bid', 'lease_to_own', 'bundle_or_business', 'registry_first_sale', 'noncash_or_mixed'].includes(r.evidence_class))
+        || (r.transaction_type === 'lease_to_own' && r.evidence_class !== 'lease_to_own')
+        || (r.transaction_type === 'bundle_or_business' && r.evidence_class !== 'bundle_or_business');
+      if (clash) errors.push(`${where}: transaction_type ${r.transaction_type} contradicts evidence_class ${r.evidence_class}`);
+    }
+    if (r.permissions !== undefined) {
+      if (!r.permissions || typeof r.permissions !== 'object' || PERMISSIONS.some(p => typeof r.permissions[p] !== 'boolean')) errors.push(`${where}: permissions must state ${PERMISSIONS.join(', ')} as true or false`);
+      else {
+        if (r.display_eligible && !r.permissions.public_display) errors.push(`${where}: display_eligible requires the public_display permission`);
+        if (r.calibration_eligible && !r.permissions.calibration) errors.push(`${where}: calibration_eligible requires the calibration permission`);
+      }
+    }
+    if (r.classification !== undefined) {
+      if (!r.classification || typeof r.classification !== 'object' || Object.keys(r.classification).some(k => !CLASSIFICATION_AXES.includes(k))) errors.push(`${where}: classification axes must be among ${CLASSIFICATION_AXES.join(', ')}`);
+      else if (r.classification.industry_basis && !['known', 'possible'].includes(r.classification.industry_basis)) errors.push(`${where}: classification.industry_basis must be known or possible`);
+    }
     if (r.calibration_eligible) {
+      if (r.evidence_quality && !CALIBRATION_QUALITY.includes(r.evidence_quality)) errors.push(`${where}: calibration_eligible requires primary-source or independently corroborated evidence`);
+      if (r.transaction_type && r.transaction_type !== 'domain_only_settled') errors.push(`${where}: calibration_eligible requires a settled domain-only transaction`);
       const missing = ['amount_basis', 'date_kind', 'evidence_class'].filter(k => !r[k]);
       if (missing.length) errors.push(`${where}: calibration_eligible requires ${missing.join(', ')}`);
       else if (r.date_kind !== 'closing_date' || !PRICE_BASES.includes(r.amount_basis) || !SALE_CLASSES.includes(r.evidence_class) || (r.price_derivation && r.price_derivation !== 'stated')) errors.push(`${where}: calibration_eligible requires a closing date, a buyer-price amount basis and a completed domain-only sale class`);
@@ -143,7 +186,15 @@ export function normalizePackage(pkg) {
       // Same name, compatible dates and the same price: one event reported twice (for example a
       // venue statement and a republication), whatever the venue. Same lineage is never corroboration.
       if (close && a.price_usd === b.price_usd) b.flags.push(`duplicate of ${a.tx_id}`);
-      else if (close && a.amount_basis && b.amount_basis && a.amount_basis !== b.amount_basis) { a.flags.push(`conflicts with ${b.tx_id} (different amount basis)`); b.flags.push(`conflicts with ${a.tx_id} (different amount basis)`); }
+      else if (close && a.amount_basis && b.amount_basis && a.amount_basis !== b.amount_basis) {
+        // One sale reported on two bases (for example the buyer's gross price and the seller's net
+        // proceeds) is not contradictory. Both observations are kept; the buyer-price observation
+        // represents the sale and the other is linked to it, so the sale is never counted twice.
+        const [rep, other] = BASIS_ORDER.indexOf(a.amount_basis) <= BASIS_ORDER.indexOf(b.amount_basis) ? [a, b] : [b, a];
+        rep.flags.push(`same sale as ${other.tx_id} (${other.amount_basis.replace(/_/g, ' ')})`);
+        other.flags.push(`same sale as ${rep.tx_id} (${rep.amount_basis.replace(/_/g, ' ')})`);
+        other.secondary_observation = true;
+      }
       else if (close) { a.flags.push(`conflicts with ${b.tx_id}`); b.flags.push(`conflicts with ${a.tx_id}`); }
       else b.flags.push(`resale (earlier sale ${a.tx_id})`);
     }
@@ -158,13 +209,42 @@ export function normalizePackage(pkg) {
     if (r.amount_basis && !PRICE_BASES.includes(r.amount_basis)) blockers.push(`amount basis: ${r.amount_basis.replace(/_/g, ' ')}`);
     if (r.date_kind && r.date_kind !== 'closing_date') blockers.push(`date is a ${r.date_kind.replace(/_/g, ' ')}, not a closing date`);
     if (r.price_derivation && r.price_derivation !== 'stated') blockers.push(`price is ${r.price_derivation.replace(/_/g, ' ')}`);
-    const notASale = NOT_A_SALE.includes(r.evidence_class);
-    r.usable_for_display = !!r.display_eligible && !notASale && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b)) && r.price_usd != null;
+    if (r.secondary_observation) blockers.push('another observation of the same sale represents it');
+    if (r.evidence_quality && !CALIBRATION_QUALITY.includes(r.evidence_quality)) blockers.push(`evidence quality: ${r.evidence_quality.replace(/_/g, ' ')}`);
+    if (r.transaction_type && r.transaction_type !== 'domain_only_settled') blockers.push(`transaction type: ${r.transaction_type.replace(/_/g, ' ')}`);
+    if (r.permissions && !r.permissions.calibration) blockers.push('no calibration permission');
+    const notASale = NOT_A_SALE.includes(r.evidence_class) || ['unverified', 'conflicting', 'rejected'].includes(r.evidence_quality) || r.transaction_type === 'ask_bid_or_pending';
+    r.primary_category = r.classification ? primaryCategory(r) : null;
+    r.usable_for_display = !!r.display_eligible && !notASale && !(r.permissions && !r.permissions.public_display) && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b)) && r.price_usd != null;
+    // Aggregate description (market statistics) needs its own permission and counts each sale once.
+    r.usable_for_description = r.usable_for_display && !r.secondary_observation && !(r.permissions && !r.permissions.descriptive_analysis) && (!r.amount_basis || PRICE_BASES.includes(r.amount_basis));
     r.usable_for_calibration = !!r.calibration_eligible && r.evidence_status === 'VERIFIED' && blockers.length === 0 && ['exact', 'rounded'].includes(r.price_precision || 'exact')
       && r.date_kind === 'closing_date' && PRICE_BASES.includes(r.amount_basis) && SALE_CLASSES.includes(r.evidence_class);
     r.blockers = blockers;
   }
   return { ...pkg, records };
+}
+
+// One primary display category, derived at read time from the independent axes and never stored
+// back: non-ASCII → IDN; meaning only with the suffix → semantic combination; digits → numeric;
+// initials → acronym; place or person → geographic / personal name; a field term → that field;
+// one general word → dictionary word; several words → compound; otherwise brandable.
+export function primaryCategory(r) {
+  const c = r.classification || {};
+  const lex = String(c.lexical || '').toLowerCase();
+  const label = (r.domain_unicode || r.domain || '').split('.')[0];
+  if (/[^\x00-\x7f]/.test(label) || r.domain.split('.')[0].startsWith('xn--')) return 'idn';
+  if (/semantic.*(combination|extension)|hack/.test(lex)) return 'semantic_combination';
+  if (/^\d+$/.test(label) || /numeric/.test(lex) && !/alpha/.test(lex)) return 'numeric';
+  if (/acronym|initial|letter/.test(lex)) return 'acronym';
+  if (/geograph|place/.test(lex)) return 'geographic';
+  if (/personal|person|surname|given name/.test(lex)) return 'personal_name';
+  for (const field of ['scientific', 'medical', 'technical', 'industrial', 'financial']) if (lex.includes(field)) return field;
+  if (/emerging|crypto|\bai\b/.test(lex)) return 'emerging_technology';
+  if (/compound|multi|two|several/.test(lex)) return 'compound';
+  if (/dictionary|single.*word|real word/.test(lex)) return 'dictionary_word';
+  if (/brandable|coined|invented/.test(lex)) return 'brandable';
+  return 'unclassified';
 }
 
 export async function loadEvidence(data, { mode = 'production' } = {}) {
