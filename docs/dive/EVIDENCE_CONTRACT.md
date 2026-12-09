@@ -56,18 +56,51 @@ Private registry ─► intake ─► verification ─► licensing ─► eligi
 | `evidence_status` | yes | `VERIFIED`, `REPORTED`, `DISPUTED`, `UNVERIFIED` |
 | `license_basis` | yes | `public_fact_citation`, `public_record`, `licensed`, `written_permission`, `restricted`, `not_established` |
 | `display_eligible` | yes | requires a citation or display right |
-| `calibration_eligible` | yes | requires `VERIFIED` and `licensed`, `written_permission` or `public_record` |
+| `calibration_eligible` | yes | requires `VERIFIED` and `licensed`, `written_permission` or `public_record`, plus the observation metadata below |
 | `resale_of`, `correction_of` | no | link to earlier `tx_id` |
 | `notes_public` | no | short public note only |
 
+### Observation metadata (contract revision 1.1)
+
+These fields are optional for display-only records and enforced whenever
+present. A record may be `calibration_eligible` only when `amount_basis`,
+`date_kind` and `evidence_class` are present and describe a completed,
+domain-only sale at a buyer price with a known closing date.
+
+| Field | Rule |
+|---|---|
+| `amount_decimal` | the amount exactly as stated, as a decimal string; must equal `sale_price` |
+| `amount_basis` | `gross_venue_display`, `net_cash_proceeds`, `total_consideration`, `conditional`, `noncash`, `quoted_conversion`, `unknown`. Only `gross_venue_display` and `total_consideration` can calibrate |
+| `price_derivation` | `stated`, `allocated_from_bundle`, `bid`, `benchmark`, `aggregate`. Anything other than `stated` must carry `sale_price: null` |
+| `source_reported_usd` | a USD figure published by the source; kept separately and never used as the converted price |
+| `date_kind` | `closing_date`, `agreement_date`, `announcement_date`, `publication_date`, `unknown`. `sale_date` stays `null` unless the date is a closing date; other dates go in `reported_date` |
+| `sale_date_precision` | `day`, `month`, `year`, `upper_bound`, `unknown`; must match `sale_date`. An upper bound goes in `sale_date_upper_bound` with `sale_date: null`. No day is ever inferred from a range, month or publication date |
+| `evidence_class` | `closed_spot_domain_only`, `venue_reported`, `credible_secondary`, `unconfirmed`, `conflict`, `offer_or_bid`, `lease_to_own`, `registry_first_sale`, `bundle_or_business`, `noncash_or_mixed`. Only the first two can calibrate; `offer_or_bid`, `unconfirmed` and `conflict` are never displayed as a sale. The class is independent of the usage permission in `license_basis` |
+| `domain_unicode` | display form of an IDN; must round-trip (NFC, IDNA) to `domain` |
+| `domain_original`, `psl_version` | the source's original spelling and the Public Suffix List version used; stored, never used to rewrite identity |
+| `lineage` | upstream origin of the report. Reports sharing a lineage are one observation, not independent corroboration |
+
+No string field may begin with `=`, `+`, `@`, a tab or a carriage return
+(spreadsheet formula guard). A package may state `record_count`, which must
+match. Aggregate statistics are never records in this package.
+
 ## Engine-side normalisation
 
-- Currency converted with the package's own rates; the method is shown per record.
-- Duplicates (same domain, ≤ 2 months, same price) and superseded corrections
-  are blocked; conflicting prices within 2 months are blocked on both sides;
-  later sales of the same domain are kept as legitimate resales.
+- Currency converted only with the package's own rates and only when the
+  package states the rate source and convention (`fx.source`, `fx.method`);
+  results are rounded to whole USD and the method is shown per record.
+  Otherwise the converted price stays `null`.
+- Duplicates (same domain, ≤ 2 months, same price, whatever the venue, so a
+  republication is not a second sale) and superseded corrections are blocked;
+  conflicting prices or different amount bases within 2 months are blocked on
+  both sides; later sales of the same domain are kept as legitimate resales.
 - `usable_for_calibration` additionally requires domain-only scope, a
-  converted price, `exact` or `rounded` precision and no blocking flag.
+  converted price, `exact` or `rounded` precision, no blocking flag, a closing
+  date, a buyer-price amount basis and a completed-sale evidence class.
+- Market segments use the price tiers `< $100`, `$100–$999`, `$1k–$9,999`,
+  `$10k–$99,999` and `$100k+`, compared only after conversion. Segment
+  displays show the sample size; sparse segments read as insufficient
+  comparable evidence, never as a trend.
 
 ## Current package
 
@@ -83,4 +116,10 @@ Aggregate resources (for example NameBio RetailStats or TLDStats) may be
 added as `data/dive/evidence/aggregate-stats.v1.json` only after their terms
 of use are confirmed for this purpose. Aggregates are displayed as aggregates,
 with source and version, and never as individual transactions or coefficients.
+Each aggregate carries its provider, locator, snapshot date, cohort, channel,
+extension, date range, threshold, count, measure, currency and permission.
+Figures from different providers are never pooled, overlapping windows are
+never summed, a median is never derived from a mean, and no individual
+record is reconstructed from an aggregate. Aggregates are not used for
+pricing, validation or model training.
 No aggregate file is published at present.

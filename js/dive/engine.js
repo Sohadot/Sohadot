@@ -83,11 +83,16 @@ export function assemble(base, engine) {
 export function strategicSummary(ctx) {
   const { identity, lexical, semantic, valuation, liquidity, risk, development, comparables } = ctx;
   const parts = [];
+  const words = lexical.segments.filter(s => s.kind === 'word');
+  const label = identity.registrable.unicode.split('.')[0];
+  // A single word that is the accent-folded form of an IDN label is shown as written.
+  const shown = words.length === 1 && label.normalize('NFD').replace(/\p{M}/gu, '') === words[0].text ? [label] : words.map(s => s.text);
+  const kindLabel = lexical.status.replace(/_/g, ' ');
   const what = semantic.meanings.length
-    ? `${identity.registrable.unicode} reads as ${lexical.segments.filter(s => s.kind === 'word').map(s => `“${s.text}”`).join(' + ')}`
+    ? `${identity.registrable.unicode} reads as ${shown.map(t => `“${t}”`).join(' + ')}`
     : lexical.status === 'non_latin_idn'
       ? `${identity.registrable.unicode} is an internationalised name in ${identity.scripts.scripts.join(' and ')} script`
-      : `${identity.registrable.unicode} is ${lexical.status === 'invented_pronounceable' ? 'a coined, pronounceable name with no fixed meaning' : `a ${lexical.status.replace(/_/g, ' ')}`}`;
+      : `${identity.registrable.unicode} is ${lexical.status === 'invented_pronounceable' ? 'a coined, pronounceable name with no fixed meaning' : `${/^[aeiou]/.test(kindLabel) ? 'an' : 'a'} ${kindLabel}${/(mark|name|word)$/.test(kindLabel) ? '' : ' name'}`}`;
   parts.push(`${what}.`);
   if (semantic.industries.length) parts.push(`Its meaning points to ${semantic.industries.slice(0, 3).map(i => i.label).join(', ')}.`);
   parts.push(`Intrinsic profile: ${valuation.dimensions[0].detail.level}.`);

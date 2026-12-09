@@ -18,7 +18,23 @@ const ENUMS = {
   transaction_scope: ['domain_only', 'bundle', 'domain_plus_assets', 'business', 'unknown'],
   evidence_status: ['VERIFIED', 'REPORTED', 'DISPUTED', 'UNVERIFIED'],
   license_basis: ['public_fact_citation', 'public_record', 'licensed', 'written_permission', 'restricted', 'not_established'],
+  // Optional observation metadata (contract revision 1.1). Enforced whenever present;
+  // required before a record may influence a financial estimate.
+  amount_basis: ['gross_venue_display', 'net_cash_proceeds', 'total_consideration', 'conditional', 'noncash', 'quoted_conversion', 'unknown'],
+  date_kind: ['closing_date', 'agreement_date', 'announcement_date', 'publication_date', 'unknown'],
+  sale_date_precision: ['day', 'month', 'year', 'upper_bound', 'unknown'],
+  evidence_class: ['closed_spot_domain_only', 'venue_reported', 'credible_secondary', 'unconfirmed', 'conflict', 'offer_or_bid', 'lease_to_own', 'registry_first_sale', 'bundle_or_business', 'noncash_or_mixed'],
+  price_derivation: ['stated', 'allocated_from_bundle', 'bid', 'benchmark', 'aggregate'],
 };
+// Evidence classes whose price can describe a completed domain-only sale.
+export const SALE_CLASSES = ['closed_spot_domain_only', 'venue_reported'];
+// Classes that must not be presented as a sale price at all.
+const NOT_A_SALE = ['offer_or_bid', 'unconfirmed', 'conflict'];
+// Amount bases that describe the price a buyer paid for the name.
+const PRICE_BASES = ['gross_venue_display', 'total_consideration'];
+// Price tiers for segmentation (compared only after a validated currency conversion).
+export const PRICE_TIERS = [[0, 100, '< $100'], [100, 1000, '$100–$999'], [1000, 10000, '$1k–$9,999'], [10000, 100000, '$10k–$99,999'], [100000, Infinity, '$100k+']];
+const FORMULA = /^[=+@\t\r]/;
 const REQUIRED = ['tx_id', 'domain', 'sale_price', 'currency', 'sale_date', 'marketplace', 'source_reference', 'transaction_scope', 'evidence_status', 'license_basis', 'calibration_eligible', 'display_eligible'];
 
 export function validatePackage(pkg, { mode = 'production' } = {}) {
@@ -43,7 +59,33 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
     if (r.source_reference?.url && /drive\.google|docs\.google/.test(r.source_reference.url)) errors.push(`${where}: private document links are not allowed in a public package`);
     if (r.calibration_eligible && (r.evidence_status !== 'VERIFIED' || !['licensed', 'written_permission', 'public_record'].includes(r.license_basis))) errors.push(`${where}: calibration_eligible requires VERIFIED evidence and an established modelling right`);
     if (r.display_eligible && ['restricted', 'not_established'].includes(r.license_basis)) errors.push(`${where}: display_eligible requires a citation or display right`);
+    // Contract revision 1.1 rules (see EVIDENCE_CONTRACT.md, "Observation metadata").
+    if ('amount_decimal' in r && r.amount_decimal !== null) {
+      if (typeof r.amount_decimal !== 'string' || !/^\d+(\.\d+)?$/.test(r.amount_decimal)) errors.push(`${where}: amount_decimal must be a plain decimal string`);
+      else if (r.sale_price !== null && Number(r.amount_decimal) !== r.sale_price) errors.push(`${where}: amount_decimal and sale_price disagree`);
+    }
+    if (r.price_derivation && r.price_derivation !== 'stated' && r.sale_price !== null) errors.push(`${where}: a ${r.price_derivation.replace(/_/g, ' ')} figure is not a sale price; sale_price must be null`);
+    if (r.date_kind && r.date_kind !== 'closing_date' && r.sale_date) errors.push(`${where}: sale_date must stay null when the only date is a ${r.date_kind.replace(/_/g, ' ')}; use reported_date`);
+    if (r.reported_date && !DATE.test(r.reported_date)) errors.push(`${where}: reported_date must be YYYY, YYYY-MM or YYYY-MM-DD`);
+    if (r.sale_date_precision === 'upper_bound' && (r.sale_date || !r.sale_date_upper_bound)) errors.push(`${where}: an upper-bound date goes in sale_date_upper_bound with sale_date null`);
+    if (r.sale_date_upper_bound && !DATE.test(r.sale_date_upper_bound)) errors.push(`${where}: sale_date_upper_bound must be YYYY, YYYY-MM or YYYY-MM-DD`);
+    if (r.sale_date && r.sale_date_precision && ['day', 'month', 'year'].includes(r.sale_date_precision) && r.sale_date_precision !== datePrecision(r.sale_date)) errors.push(`${where}: sale_date_precision does not match sale_date`);
+    if ('source_reported_usd' in r && r.source_reported_usd !== null && !(typeof r.source_reported_usd === 'number' && r.source_reported_usd > 0)) errors.push(`${where}: source_reported_usd must be a positive number or null`);
+    if (r.domain_unicode) {
+      let ascii = null;
+      try { ascii = new URL(`http://${r.domain_unicode.normalize('NFC')}`).hostname; } catch { /* invalid */ }
+      if (ascii !== r.domain) errors.push(`${where}: domain_unicode does not round-trip to the A-label domain`);
+    }
+    if ('lineage' in r && r.lineage !== null && typeof r.lineage !== 'string') errors.push(`${where}: lineage must be a string or null`);
+    if (r.aggregate === true || r.record_type === 'aggregate') errors.push(`${where}: aggregate statistics are not transactions and belong in a separate aggregate package`);
+    for (const [k, v] of Object.entries(r)) if (typeof v === 'string' && FORMULA.test(v)) errors.push(`${where}: ${k} starts with a spreadsheet formula character`);
+    if (r.calibration_eligible) {
+      const missing = ['amount_basis', 'date_kind', 'evidence_class'].filter(k => !r[k]);
+      if (missing.length) errors.push(`${where}: calibration_eligible requires ${missing.join(', ')}`);
+      else if (r.date_kind !== 'closing_date' || !PRICE_BASES.includes(r.amount_basis) || !SALE_CLASSES.includes(r.evidence_class) || (r.price_derivation && r.price_derivation !== 'stated')) errors.push(`${where}: calibration_eligible requires a closing date, a buyer-price amount basis and a completed domain-only sale class`);
+    }
   }
+  if ('record_count' in pkg && pkg.record_count !== (pkg.records || []).length) errors.push(`record_count ${pkg.record_count} does not match ${(pkg.records || []).length} records`);
   return errors;
 }
 
@@ -57,7 +99,10 @@ export function toUsd(record, fx) {
   const year = (record.sale_date || '').slice(0, 4);
   const rate = fx?.rates?.[record.currency]?.[year];
   if (!rate) return { usd: null, method: `no ${record.currency}→USD rate for ${year || 'unknown year'} in package` };
-  return { usd: Math.round(record.sale_price * rate), method: `${record.currency}→USD at ${rate} (${fx.method || 'annual average'}, ${fx.source || 'source not stated'}, ${year})` };
+  // A conversion needs a stated rate source and convention; otherwise the price stays unconverted.
+  // A USD figure reported by the source (source_reported_usd) is kept separately and never used here.
+  if (!fx.source || !fx.method) return { usd: null, method: `${record.currency}→USD rate has no stated source or convention` };
+  return { usd: Math.round(record.sale_price * rate), method: `${record.currency}→USD at ${rate} (${fx.method}, ${fx.source}, ${year}; rounded to whole USD)` };
 }
 
 function monthsBetween(a, b) {
@@ -95,7 +140,10 @@ export function normalizePackage(pkg) {
       const a = list[i], b = list[j];
       if (!a.sale_date || !b.sale_date) continue;
       const close = monthsBetween(a.sale_date, b.sale_date) <= 2;
+      // Same name, compatible dates and the same price: one event reported twice (for example a
+      // venue statement and a republication), whatever the venue. Same lineage is never corroboration.
       if (close && a.price_usd === b.price_usd) b.flags.push(`duplicate of ${a.tx_id}`);
+      else if (close && a.amount_basis && b.amount_basis && a.amount_basis !== b.amount_basis) { a.flags.push(`conflicts with ${b.tx_id} (different amount basis)`); b.flags.push(`conflicts with ${a.tx_id} (different amount basis)`); }
       else if (close) { a.flags.push(`conflicts with ${b.tx_id}`); b.flags.push(`conflicts with ${a.tx_id}`); }
       else b.flags.push(`resale (earlier sale ${a.tx_id})`);
     }
@@ -106,8 +154,14 @@ export function normalizePackage(pkg) {
     if (r.transaction_scope !== 'domain_only') blockers.push(`transaction scope: ${r.transaction_scope.replace(/_/g, ' ')}`);
     if (r.price_usd == null) blockers.push(r.fx_method);
     if (!['VERIFIED', 'REPORTED'].includes(r.evidence_status)) blockers.push(`evidence status ${r.evidence_status}`);
-    r.usable_for_display = !!r.display_eligible && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b)) && r.price_usd != null;
-    r.usable_for_calibration = !!r.calibration_eligible && r.evidence_status === 'VERIFIED' && blockers.length === 0 && ['exact', 'rounded'].includes(r.price_precision || 'exact');
+    if (r.evidence_class && !SALE_CLASSES.includes(r.evidence_class)) blockers.push(`evidence class: ${r.evidence_class.replace(/_/g, ' ')}`);
+    if (r.amount_basis && !PRICE_BASES.includes(r.amount_basis)) blockers.push(`amount basis: ${r.amount_basis.replace(/_/g, ' ')}`);
+    if (r.date_kind && r.date_kind !== 'closing_date') blockers.push(`date is a ${r.date_kind.replace(/_/g, ' ')}, not a closing date`);
+    if (r.price_derivation && r.price_derivation !== 'stated') blockers.push(`price is ${r.price_derivation.replace(/_/g, ' ')}`);
+    const notASale = NOT_A_SALE.includes(r.evidence_class);
+    r.usable_for_display = !!r.display_eligible && !notASale && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b)) && r.price_usd != null;
+    r.usable_for_calibration = !!r.calibration_eligible && r.evidence_status === 'VERIFIED' && blockers.length === 0 && ['exact', 'rounded'].includes(r.price_precision || 'exact')
+      && r.date_kind === 'closing_date' && PRICE_BASES.includes(r.amount_basis) && SALE_CLASSES.includes(r.evidence_class);
     r.blockers = blockers;
   }
   return { ...pkg, records };

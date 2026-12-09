@@ -30,7 +30,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000002",
@@ -52,7 +56,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000003",
@@ -74,7 +82,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000004",
@@ -96,7 +108,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000005",
@@ -118,7 +134,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000006",
@@ -140,7 +160,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000007",
@@ -162,7 +186,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000008",
@@ -184,7 +212,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000009",
@@ -206,7 +238,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000010",
@@ -228,7 +264,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000011",
@@ -250,7 +290,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000012",
@@ -272,7 +316,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000013",
@@ -294,7 +342,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000014",
@@ -316,7 +368,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000015",
@@ -338,7 +394,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000016",
@@ -360,7 +420,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000017",
@@ -382,7 +446,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000018",
@@ -404,7 +472,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000019",
@@ -426,7 +498,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000020",
@@ -448,7 +524,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000021",
@@ -470,7 +550,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000022",
@@ -492,7 +576,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000023",
@@ -514,7 +602,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000024",
@@ -536,7 +628,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000025",
@@ -558,7 +654,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000026",
@@ -580,7 +680,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000027",
@@ -602,7 +706,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000028",
@@ -624,7 +732,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000029",
@@ -646,7 +758,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000030",
@@ -668,7 +784,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000031",
@@ -690,7 +810,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000032",
@@ -712,7 +836,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000033",
@@ -734,7 +862,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000034",
@@ -756,7 +888,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000035",
@@ -778,7 +914,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000036",
@@ -800,7 +940,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000037",
@@ -822,7 +966,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000038",
@@ -844,7 +992,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000039",
@@ -866,7 +1018,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000040",
@@ -888,7 +1044,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000041",
@@ -910,7 +1070,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000042",
@@ -932,7 +1096,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000043",
@@ -954,7 +1122,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000044",
@@ -976,7 +1148,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000045",
@@ -998,7 +1174,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000046",
@@ -1020,7 +1200,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000047",
@@ -1042,7 +1226,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000048",
@@ -1064,7 +1252,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000049",
@@ -1086,7 +1278,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000050",
@@ -1108,7 +1304,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000051",
@@ -1130,7 +1330,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000052",
@@ -1152,7 +1356,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000053",
@@ -1174,7 +1382,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000054",
@@ -1196,7 +1408,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000055",
@@ -1218,7 +1434,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000056",
@@ -1240,7 +1460,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000057",
@@ -1262,7 +1486,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000058",
@@ -1284,7 +1512,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000059",
@@ -1306,7 +1538,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000060",
@@ -1328,7 +1564,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000061",
@@ -1350,7 +1590,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000062",
@@ -1372,7 +1616,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000063",
@@ -1394,7 +1642,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000064",
@@ -1416,7 +1668,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000065",
@@ -1438,7 +1694,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000066",
@@ -1460,7 +1720,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000067",
@@ -1482,7 +1746,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000068",
@@ -1504,7 +1772,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000069",
@@ -1526,7 +1798,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000070",
@@ -1548,7 +1824,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000071",
@@ -1570,7 +1850,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000072",
@@ -1592,7 +1876,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000073",
@@ -1614,7 +1902,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000074",
@@ -1636,7 +1928,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000075",
@@ -1658,7 +1954,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000076",
@@ -1680,7 +1980,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000077",
@@ -1702,7 +2006,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000078",
@@ -1724,7 +2032,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000079",
@@ -1746,7 +2058,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000080",
@@ -1768,7 +2084,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000081",
@@ -1790,7 +2110,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000082",
@@ -1812,7 +2136,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000083",
@@ -1834,7 +2162,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000084",
@@ -1856,7 +2188,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000085",
@@ -1878,7 +2214,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000086",
@@ -1900,7 +2240,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000087",
@@ -1922,7 +2266,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000088",
@@ -1944,7 +2292,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000089",
@@ -1966,7 +2318,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000090",
@@ -1988,7 +2344,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000091",
@@ -2010,7 +2370,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000092",
@@ -2032,7 +2396,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000093",
@@ -2054,7 +2422,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000094",
@@ -2076,7 +2448,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000095",
@@ -2098,7 +2474,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000096",
@@ -2120,7 +2500,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000097",
@@ -2142,7 +2526,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000098",
@@ -2164,7 +2552,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000099",
@@ -2186,7 +2578,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000100",
@@ -2208,7 +2604,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000101",
@@ -2230,7 +2630,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000102",
@@ -2252,7 +2656,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000103",
@@ -2274,7 +2682,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000104",
@@ -2296,7 +2708,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000105",
@@ -2318,7 +2734,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000106",
@@ -2340,7 +2760,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000107",
@@ -2362,7 +2786,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000108",
@@ -2384,7 +2812,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000109",
@@ -2406,7 +2838,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000110",
@@ -2428,7 +2864,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000111",
@@ -2450,7 +2890,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000112",
@@ -2472,7 +2916,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000113",
@@ -2494,7 +2942,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000114",
@@ -2516,7 +2968,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000115",
@@ -2538,7 +2994,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000116",
@@ -2560,7 +3020,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000117",
@@ -2582,7 +3046,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000118",
@@ -2604,7 +3072,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000119",
@@ -2626,7 +3098,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000120",
@@ -2648,7 +3124,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000121",
@@ -2670,7 +3150,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000122",
@@ -2692,7 +3176,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000123",
@@ -2714,7 +3202,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000124",
@@ -2736,7 +3228,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000125",
@@ -2758,7 +3254,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000126",
@@ -2780,7 +3280,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000127",
@@ -2802,7 +3306,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000128",
@@ -2824,7 +3332,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000129",
@@ -2846,7 +3358,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000130",
@@ -2868,7 +3384,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000131",
@@ -2890,7 +3410,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000132",
@@ -2912,7 +3436,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000133",
@@ -2934,7 +3462,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000134",
@@ -2956,7 +3488,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000135",
@@ -2978,7 +3514,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000136",
@@ -3000,7 +3540,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000137",
@@ -3022,7 +3566,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000138",
@@ -3044,7 +3592,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000139",
@@ -3066,7 +3618,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000140",
@@ -3088,7 +3644,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000141",
@@ -3110,7 +3670,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000142",
@@ -3132,7 +3696,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000143",
@@ -3154,7 +3722,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000144",
@@ -3176,7 +3748,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000145",
@@ -3198,7 +3774,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000146",
@@ -3220,7 +3800,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000147",
@@ -3242,7 +3826,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000148",
@@ -3264,7 +3852,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000149",
@@ -3286,7 +3878,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000150",
@@ -3308,7 +3904,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000151",
@@ -3330,7 +3930,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000152",
@@ -3352,7 +3956,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000153",
@@ -3374,7 +3982,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000154",
@@ -3396,7 +4008,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000155",
@@ -3418,7 +4034,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000156",
@@ -3440,7 +4060,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000157",
@@ -3462,7 +4086,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000158",
@@ -3484,7 +4112,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000159",
@@ -3506,7 +4138,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000160",
@@ -3528,7 +4164,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000161",
@@ -3550,7 +4190,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000162",
@@ -3572,7 +4216,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000163",
@@ -3594,7 +4242,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000164",
@@ -3616,7 +4268,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000165",
@@ -3638,7 +4294,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000166",
@@ -3660,7 +4320,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000167",
@@ -3682,7 +4346,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000168",
@@ -3704,7 +4372,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000169",
@@ -3726,7 +4398,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000170",
@@ -3748,7 +4424,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000171",
@@ -3770,7 +4450,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000172",
@@ -3792,7 +4476,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000173",
@@ -3814,7 +4502,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000174",
@@ -3836,7 +4528,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000175",
@@ -3858,7 +4554,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000176",
@@ -3880,7 +4580,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000177",
@@ -3902,7 +4606,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000178",
@@ -3924,7 +4632,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000179",
@@ -3946,7 +4658,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000180",
@@ -3968,7 +4684,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000181",
@@ -3990,7 +4710,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000182",
@@ -4012,7 +4736,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000183",
@@ -4034,7 +4762,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000184",
@@ -4056,7 +4788,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000185",
@@ -4078,7 +4814,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000186",
@@ -4100,7 +4840,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000187",
@@ -4122,7 +4866,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000188",
@@ -4144,7 +4892,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000189",
@@ -4166,7 +4918,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000190",
@@ -4188,7 +4944,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000191",
@@ -4210,7 +4970,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000192",
@@ -4232,7 +4996,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000193",
@@ -4254,7 +5022,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000194",
@@ -4276,7 +5048,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000195",
@@ -4298,7 +5074,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000196",
@@ -4320,7 +5100,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000197",
@@ -4342,7 +5126,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000198",
@@ -4364,7 +5152,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000199",
@@ -4386,7 +5178,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000200",
@@ -4408,7 +5204,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000201",
@@ -4430,7 +5230,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000202",
@@ -4452,7 +5256,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000203",
@@ -4474,7 +5282,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000204",
@@ -4496,7 +5308,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000205",
@@ -4518,7 +5334,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000206",
@@ -4540,7 +5360,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000207",
@@ -4562,7 +5386,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000208",
@@ -4584,7 +5412,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000209",
@@ -4606,7 +5438,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000210",
@@ -4628,7 +5464,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000211",
@@ -4650,7 +5490,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000212",
@@ -4672,7 +5516,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000213",
@@ -4694,7 +5542,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000214",
@@ -4716,7 +5568,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000215",
@@ -4738,7 +5594,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000216",
@@ -4760,7 +5620,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000217",
@@ -4782,7 +5646,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000218",
@@ -4804,7 +5672,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000219",
@@ -4826,7 +5698,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000220",
@@ -4848,7 +5724,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000221",
@@ -4870,7 +5750,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000222",
@@ -4892,7 +5776,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000223",
@@ -4914,7 +5802,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000224",
@@ -4936,7 +5828,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000225",
@@ -4958,7 +5854,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000226",
@@ -4980,7 +5880,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000227",
@@ -5002,7 +5906,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000228",
@@ -5024,7 +5932,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000229",
@@ -5046,7 +5958,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000230",
@@ -5068,7 +5984,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000231",
@@ -5090,7 +6010,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000232",
@@ -5112,7 +6036,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000233",
@@ -5134,7 +6062,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000234",
@@ -5156,7 +6088,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000235",
@@ -5178,7 +6114,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000236",
@@ -5200,7 +6140,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000237",
@@ -5222,7 +6166,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000238",
@@ -5244,7 +6192,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000239",
@@ -5266,7 +6218,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   },
   {
    "tx_id": "SYN-TX-000240",
@@ -5288,7 +6244,11 @@
    "calibration_eligible": true,
    "display_eligible": true,
    "resale_of": null,
-   "correction_of": null
+   "correction_of": null,
+   "amount_basis": "gross_venue_display",
+   "date_kind": "closing_date",
+   "evidence_class": "closed_spot_domain_only",
+   "price_derivation": "stated"
   }
  ]
 }

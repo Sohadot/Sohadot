@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engine } from './helpers.mjs';
+import { engine, NOW } from './helpers.mjs';
 
 const analyze = async s => (await engine()).analyze(s);
 
@@ -58,4 +58,11 @@ test('extension compatibility distinguishes neutral, aligned and restricted', as
   assert.equal((await analyze('chatbots.ai')).semantic.extensionFit.level, 'aligned');
   assert.equal((await analyze('voice.com')).semantic.extensionFit.level, 'neutral');
   assert.equal((await analyze('acme.bank')).semantic.extensionFit.level, 'restricted');
+});
+
+test('strategic summary uses correct articles and shows IDN labels as written', async () => {
+  const e = await engine();
+  assert.match((await e.analyze('xq7z.net', { now: NOW })).summary, /^xq7z\.net is an alphanumeric name\./);
+  assert.match((await e.analyze('4567.com', { now: NOW })).summary, /^4567\.com is a numeric name\./);
+  assert.match((await e.analyze('münchen.de', { now: NOW })).summary, /^münchen\.de reads as “münchen”\./);
 });

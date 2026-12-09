@@ -9,7 +9,9 @@
 //         distinctions, evidence density for the query, and exceptional
 //         transactions. No coefficient derived here enters a valuation.
 
-const BANDS = [[0, 1e3, '< $1k'], [1e3, 1e4, '$1k–$10k'], [1e4, 1e5, '$10k–$100k'], [1e5, 1e6, '$100k–$1M'], [1e6, 1e7, '$1M–$10M'], [1e7, Infinity, '≥ $10M']];
+import { PRICE_TIERS } from './evidence.js';
+
+const BANDS = PRICE_TIERS;
 
 export function quantile(sorted, q) {
   if (!sorted.length) return null;

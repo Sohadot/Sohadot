@@ -20,6 +20,7 @@ for (const w of words) for (const h of heads) for (const year of [2016, 2019, 20
     venue_class: n % 3 ? 'marketplace' : 'auction', market_side: n % 3 ? 'retail' : 'wholesale',
     source_reference: { title: 'synthetic fixture', url: null }, transaction_scope: 'domain_only', evidence_status: 'VERIFIED',
     license_basis: 'licensed', calibration_eligible: true, display_eligible: true, resale_of: null, correction_of: null,
+    amount_basis: 'gross_venue_display', date_kind: 'closing_date', evidence_class: 'closed_spot_domain_only', price_derivation: 'stated',
   });
 }
 // Make names unique by suffixing the year index where needed.

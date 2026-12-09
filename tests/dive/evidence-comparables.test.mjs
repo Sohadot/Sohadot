@@ -6,7 +6,7 @@ import { findComparables, profileDomain } from '../../js/dive/comparables.js';
 import { createEngine } from '../../js/dive/engine.js';
 import { fetchJson } from './helpers.mjs';
 
-const rec = (o = {}) => ({ tx_id: 'TST-TX-000001', domain: 'paint.com', sale_price: 10000, currency: 'USD', price_precision: 'exact', sale_date: '2020-01', marketplace: 'test', venue_class: 'marketplace', market_side: 'retail', source_reference: { title: 't', url: 'https://example.org/x' }, transaction_scope: 'domain_only', evidence_status: 'VERIFIED', license_basis: 'licensed', calibration_eligible: true, display_eligible: true, ...o });
+const rec = (o = {}) => ({ tx_id: 'TST-TX-000001', domain: 'paint.com', sale_price: 10000, currency: 'USD', price_precision: 'exact', sale_date: '2020-01', marketplace: 'test', venue_class: 'marketplace', market_side: 'retail', source_reference: { title: 't', url: 'https://example.org/x' }, transaction_scope: 'domain_only', evidence_status: 'VERIFIED', license_basis: 'licensed', calibration_eligible: true, display_eligible: true, amount_basis: 'gross_venue_display', date_kind: 'closing_date', evidence_class: 'closed_spot_domain_only', ...o });
 const pkg = (records, extra = {}) => ({ schema: 'approved-comps.v1', package_id: 't', export_version: '1', synthetic: true, purpose: 'test', fx: { method: 'annual average', source: 'test table', rates: { EUR: { 2020: 1.1 } } }, records, ...extra });
 
 test('production mode rejects synthetic packages; contract errors are explicit', () => {
@@ -80,4 +80,56 @@ test('non-domain-only and non-displayable evidence is excluded', async () => {
   const r = await e.analyze('paint.com', { now: NOW });
   assert.equal(r.comparables.direct.length + r.comparables.strong.length + r.comparables.context.length, 0);
   assert.equal(r.comparables.excludedCount, 2);
+});
+
+test('observation metadata (contract 1.1): negative controls are rejected or blocked, never silently priced', () => {
+  const errs = (o, extra) => validatePackage(pkg([rec(o)], extra), { mode: 'test' });
+  // A bid, a bundle allocation or an aggregate is not a sale price.
+  assert.ok(errs({ price_derivation: 'bid' }).some(e => /not a sale price/.test(e)));
+  assert.ok(errs({ price_derivation: 'allocated_from_bundle' }).some(e => /not a sale price/.test(e)));
+  assert.ok(errs({ aggregate: true }).some(e => /aggregate statistics/.test(e)));
+  // A publication or agreement date never becomes a sale date; upper bounds stay bounds.
+  assert.ok(errs({ date_kind: 'publication_date' }).some(e => /sale_date must stay null/.test(e)));
+  assert.deepEqual(errs({ date_kind: 'publication_date', sale_date: null, reported_date: '2020-03', calibration_eligible: false }), []);
+  assert.ok(errs({ sale_date_precision: 'upper_bound', sale_date_upper_bound: '2020' }).some(e => /upper-bound/.test(e)));
+  assert.ok(errs({ sale_date_precision: 'day' }).some(e => /precision does not match/.test(e)));
+  // Decimal amounts must agree with the numeric price; IDN identity must round-trip.
+  assert.ok(errs({ amount_decimal: '10000.50' }).some(e => /disagree/.test(e)));
+  assert.deepEqual(errs({ amount_decimal: '10000' }), []);
+  assert.deepEqual(errs({ domain: 'xn--mnchen-3ya.de', domain_unicode: 'münchen.de' }), []);
+  assert.ok(errs({ domain: 'xn--mnchen-3ya.de', domain_unicode: 'munchen.de' }).some(e => /round-trip/.test(e)));
+  // Spreadsheet formula injection and count mismatches are rejected.
+  assert.ok(errs({ marketplace: '=HYPERLINK("x")' }).some(e => /formula/.test(e)));
+  assert.ok(errs({}, { record_count: 2 }).some(e => /record_count/.test(e)));
+  // Calibration needs a closing date, a buyer-price basis and a completed-sale class.
+  assert.ok(errs({ amount_basis: undefined }).some(e => /requires amount_basis/.test(e)));
+  assert.ok(errs({ amount_basis: 'net_cash_proceeds' }).some(e => /buyer-price amount basis/.test(e)));
+  assert.ok(errs({ evidence_class: 'lease_to_own' }).some(e => /completed domain-only sale/.test(e)));
+});
+
+test('observation metadata: non-sale classes are not displayed as sales; GBP needs a sourced rate', () => {
+  const n = normalizePackage(pkg([
+    rec({ tx_id: 'TST-TX-000010', evidence_class: 'offer_or_bid', calibration_eligible: false }),
+    rec({ tx_id: 'TST-TX-000011', domain: 'lawn.com', evidence_class: 'registry_first_sale', calibration_eligible: false }),
+    rec({ tx_id: 'TST-TX-000012', domain: 'pond.com', currency: 'GBP', calibration_eligible: false }),
+  ], { fx: { rates: { GBP: { 2020: 1.28 } } } }));
+  const by = Object.fromEntries(n.records.map(r => [r.tx_id, r]));
+  assert.equal(by['TST-TX-000010'].usable_for_display, false);
+  assert.equal(by['TST-TX-000011'].usable_for_calibration, false);
+  assert.ok(by['TST-TX-000011'].blockers.some(b => /registry first sale/.test(b)));
+  assert.equal(by['TST-TX-000012'].price_usd, null);
+  assert.match(by['TST-TX-000012'].fx_method, /no stated source/);
+});
+
+test('observation metadata: republication is a duplicate; a different amount basis is a conflict', () => {
+  const n = normalizePackage(pkg([
+    rec({ tx_id: 'TST-TX-000020', marketplace: 'venue a', sale_date: '2020-01' }),
+    rec({ tx_id: 'TST-TX-000021', marketplace: 'news site', sale_date: '2020-02' }),
+    rec({ tx_id: 'TST-TX-000022', domain: 'lawn.com', sale_date: '2020-01' }),
+    rec({ tx_id: 'TST-TX-000023', domain: 'lawn.com', sale_date: '2020-01', sale_price: 9000, amount_basis: 'net_cash_proceeds', calibration_eligible: false }),
+  ]));
+  const by = Object.fromEntries(n.records.map(r => [r.tx_id, r]));
+  assert.ok(by['TST-TX-000021'].flags.includes('duplicate of TST-TX-000020'));
+  assert.ok(by['TST-TX-000023'].flags.some(f => /different amount basis/.test(f)));
+  assert.equal(by['TST-TX-000022'].usable_for_calibration, false);
 });
