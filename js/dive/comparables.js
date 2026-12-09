@@ -12,14 +12,24 @@
 //                 no shared meaning) — never displayed as a comparable
 //   E Excluded    no relation, or not a domain-only sale, or evidence not
 //                 displayable
-// Ordering within a class: number of matching relevance features, then
-// recency, then name. Price is never used to rank or select.
+// Semantic relevance (the class a reviewer would assign from meaning, industry,
+// structure and extension) is kept separate from eligibility (scope, rights,
+// evidence status): an ineligible sale keeps its semantic class and is listed as
+// excluded with its reason, never shown as a comparable price.
+// The queried domain's own documented sales are its sales history, reported
+// separately from sales of other domains.
+// Ordering within a class: number of matching relevance features; equally
+// relevant sales are then taken across sale years in a time-balanced order
+// (oldest, newest, middle, then the remaining quartiles), so a display limit
+// favours neither older nor newer evidence and no fixed cut-off year is used.
+// Price is never used to rank or select. Sale dates are shown unchanged.
 // Only A/B records that are also calibration-eligible may reach the
 // financial calibration module. Unrelated sales are never substituted.
 
 import { analyzeIdentity } from './identity.js';
 import { analyzeLexical } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
+import { assessOwnHistory } from './calibration.js';
 
 export const CLASS_LABELS = {
   A: 'Direct comparable', B: 'Strong comparable', C: 'Contextual comparable (market context only)', D: 'Weak comparable (not used)', E: 'Excluded',
@@ -65,9 +75,10 @@ export function relevance(query, cand, record, { now = new Date() } = {}) {
   if (sharedInd.length) { features.push('shared_industry'); reasons.push(`same industry: ${sharedInd.join(', ')}`); }
   if (sameStruct) { features.push('same_structure'); reasons.push(`same structure (${qStruct})`); }
   if (sameLen) features.push('similar_length');
+  // The sale's age is reported, but it is not a relevance feature: older and
+  // recent sales of related names are equally relevant evidence of their time.
   const year = record.year;
   const age = year ? now.getUTCFullYear() - year : null;
-  if (age !== null && age <= 5) features.push('recent');
 
   // Exclusions first: they do not depend on relevance.
   const exclusions = [];
@@ -78,18 +89,66 @@ export function relevance(query, cand, record, { now = new Date() } = {}) {
   if (!['VERIFIED', 'REPORTED'].includes(record.evidence_status)) exclusions.push(`evidence status ${record.evidence_status}`);
   if (sameLabel && sameExt && record.domain === qi.registrable.ascii) features.push('same_domain');
 
-  let cls;
+  let semanticClass;
   const semanticLink = sharedWords.length > 0 || sharedInd.length > 0;
-  if (exclusions.length) cls = 'E';
-  else if (sameLabel && sameExt) cls = 'A';
-  else if (sameExt && sharedWords.length && sameStruct && setsEqual(qLem, cLem)) cls = 'A';
-  else if (sameExt && sharedInd.length && (sharedWords.length || sameStruct)) cls = 'B';
-  else if (semanticLink || sameLabel) cls = 'C';
-  else if (sameStruct || sameExt || (sameLen && sameExtClass)) cls = 'D';
-  else cls = 'E';
+  if (sameLabel && sameExt) semanticClass = 'A';
+  else if (sameExt && sharedWords.length && sameStruct && setsEqual(qLem, cLem)) semanticClass = 'A';
+  else if (sameExt && sharedInd.length && (sharedWords.length || sameStruct)) semanticClass = 'B';
+  else if (semanticLink || sameLabel) semanticClass = 'C';
+  else if (sameStruct || sameExt || (sameLen && sameExtClass)) semanticClass = 'D';
+  else semanticClass = 'E';
+  const cls = exclusions.length ? 'E' : semanticClass;
   if (cls === 'E' && !exclusions.length) exclusions.push('no semantic, commercial or structural relation');
   if (sameLabel && !sameExt && cls === 'C') reasons.push('different extension: shown as context only; no cross-extension price transfer is applied');
-  return { cls, features, reasons, exclusions, age };
+  return { cls, semanticClass, features, reasons, exclusions, age };
+}
+
+// Time-balanced order of sale years: oldest, newest, then repeated midpoints of
+// the remaining gaps (breadth first), so any prefix spans the period evenly.
+export function balancedOrder(n) {
+  if (n <= 0) return [];
+  if (n === 1) return [0];
+  const out = [0, n - 1], queue = [[0, n - 1]];
+  while (queue.length) {
+    const [lo, hi] = queue.shift();
+    if (hi - lo < 2) continue;
+    const mid = Math.floor((lo + hi) / 2);
+    out.push(mid);
+    queue.push([lo, mid], [mid, hi]);
+  }
+  return out;
+}
+
+// Equally relevant items: one per sale year per round, years in time-balanced
+// order, undated items last. Deterministic and price-blind.
+export function spreadByPeriod(items) {
+  const tiers = new Map();
+  for (const it of items) {
+    const k = it.features.length;
+    if (!tiers.has(k)) tiers.set(k, []);
+    tiers.get(k).push(it);
+  }
+  const out = [];
+  for (const k of [...tiers.keys()].sort((a, b) => b - a)) {
+    const byYear = new Map();
+    for (const it of tiers.get(k).sort((a, b) => (a.sale_date || '').localeCompare(b.sale_date || '') || a.domain.localeCompare(b.domain) || a.tx_id.localeCompare(b.tx_id))) {
+      const y = it.year ?? 'undated';
+      if (!byYear.has(y)) byYear.set(y, []);
+      byYear.get(y).push(it);
+    }
+    const years = [...byYear.keys()].filter(y => y !== 'undated').sort((a, b) => a - b);
+    const queues = balancedOrder(years.length).map(i => byYear.get(years[i]));
+    if (byYear.has('undated')) queues.push(byYear.get('undated'));
+    while (queues.some(q => q.length)) for (const q of queues) if (q.length) out.push(q.shift());
+  }
+  return out;
+}
+
+// Period coverage of the shown comparables: how many distinct sale years are
+// represented. Descriptive only; it is not a trend.
+export function periodCoverage(items) {
+  const years = [...new Set(items.map(i => i.year).filter(Boolean))].sort((a, b) => a - b);
+  return { earliest: years[0] ?? null, latest: years[years.length - 1] ?? null, distinctYears: years.length, undated: items.filter(i => !i.year).length };
 }
 
 function setsEqual(a, b) {
@@ -97,7 +156,7 @@ function setsEqual(a, b) {
 }
 
 export async function findComparables(query, evidence, data, lexicon, { now = new Date(), profileCache = null } = {}) {
-  const out = { direct: [], strong: [], context: [], weakCount: 0, excludedCount: 0, considered: 0, state: null, explanation: null, calibrationInputs: [] };
+  const out = { ownHistory: [], excludedRelevant: [], direct: [], strong: [], context: [], weakCount: 0, excludedCount: 0, considered: 0, state: null, explanation: null, calibrationInputs: [] };
   if (!query.identity?.label || !evidence?.records?.length) {
     out.state = 'no_evidence';
     out.explanation = evidence?.state === 'rejected'
@@ -106,7 +165,12 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
     return out;
   }
   const cache = profileCache || new Map();
+  // In the public engine a record without a display right is not considered at all: it is not
+  // listed, named, counted or used, so no detail of it can reach the page.
+  const publicContext = (evidence.context || 'public') === 'public';
+  const ownRecords = [];
   for (const record of evidence.records) {
+    if (publicContext && record.display_right === false) continue;
     out.considered++;
     if (!cache.has(record.domain)) cache.set(record.domain, await profileDomain(record.domain, data, lexicon));
     const cand = cache.get(record.domain);
@@ -115,22 +179,32 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
     const item = {
       tx_id: record.tx_id, domain: record.domain, displayDomain: cand.identity.registrable?.unicode || record.domain,
       price_usd: record.price_usd, price_original: record.currency !== 'USD' ? `${record.sale_price.toLocaleString('en-US')} ${record.currency}` : null,
-      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision,
+      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision, year: record.year ?? null,
       marketplace: record.marketplace, venue_class: record.venue_class, market_side: record.market_side,
       evidence_status: record.evidence_status, source_reference: record.source_reference, price_precision: record.price_precision,
-      relevance: rel.cls, relevanceLabel: CLASS_LABELS[rel.cls], reasons: rel.reasons, features: rel.features, exclusions: rel.exclusions,
+      relevance: rel.cls, semanticClass: rel.semanticClass, relevanceLabel: CLASS_LABELS[rel.cls], reasons: rel.reasons, features: rel.features, exclusions: rel.exclusions,
       calibrationEligible: record.usable_for_calibration && ['A', 'B'].includes(rel.cls),
       flags: record.flags, notes_public: record.notes_public || null,
     };
+    // The queried domain's own sales are its history, not comparables of another domain.
+    // Only records with a display right are listed; nothing is said about any other.
+    if (record.domain === query.identity.registrable?.ascii) {
+      if (record.usable_for_display) { out.ownHistory.push({ ...item, calibrationEligible: false }); ownRecords.push(record); }
+      continue;
+    }
+    if (rel.cls === 'E' && ['A', 'B', 'C'].includes(rel.semanticClass) && record.display_right) out.excludedRelevant.push({ tx_id: record.tx_id, domain: record.domain, displayDomain: item.displayDomain, semanticClass: rel.semanticClass, exclusions: rel.exclusions, year: item.year });
     if (rel.cls === 'A') out.direct.push(item);
     else if (rel.cls === 'B') out.strong.push(item);
     else if (rel.cls === 'C') out.context.push(item);
     else if (rel.cls === 'D') out.weakCount++;
     else out.excludedCount++;
   }
-  const order = (a, b) => b.features.length - a.features.length || (b.sale_date || '').localeCompare(a.sale_date || '') || a.domain.localeCompare(b.domain);
-  for (const k of ['direct', 'strong', 'context']) out[k].sort(order);
+  for (const k of ['direct', 'strong', 'context']) out[k] = spreadByPeriod(out[k]);
   out.context = out.context.slice(0, 8);
+  out.ownHistoryAssessment = assessOwnHistory(ownRecords, { now });
+  out.ownHistory.sort((a, b) => (a.sale_date || '').localeCompare(b.sale_date || '') || a.tx_id.localeCompare(b.tx_id));
+  out.excludedRelevant = out.excludedRelevant.sort((a, b) => a.semanticClass.localeCompare(b.semanticClass) || a.domain.localeCompare(b.domain)).slice(0, 8);
+  out.periodCoverage = periodCoverage([...out.direct, ...out.strong, ...out.context]);
   out.calibrationInputs = [...out.direct, ...out.strong].filter(x => x.calibrationEligible);
   const ab = out.direct.length + out.strong.length;
   if (ab && out.calibrationInputs.length) out.state = 'calibration_evidence';

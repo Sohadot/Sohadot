@@ -11,13 +11,46 @@ runner `scripts/dive/validate.mjs`, report `research/dive/validation-report.v1.j
 | Leakage | test sales of a name, or of the same label on another extension, seen in training are removed (`leakageControl`); duplicates and corrections are blocked by the evidence contract |
 | Retrieval | labelled query–candidate pairs (A–E): precision of shown comparables, irrelevant-comparable rejection, recall of relevant ones, calibration-pool precision, exact-class agreement, nDCG@5 |
 | Price accuracy | log10 error of the geometric centre, median absolute error, signed bias, over/undervaluation beyond 2×, share within 2×, interval coverage, abstention rate, all with sample sizes and a minimum (`priceMetrics`) |
-| Segments | by extension, language, category and confidence (`breakdown`) |
+| Segments | by extension, language, category, confidence and sale year (`breakdown`); one group per sale year, with no fixed dividing year |
 | Intervals | residual quantiles measured on independent evidence (`residualQuantiles`) |
 | Neutrality | SOHADOT-held names paired with structurally matched independent names must receive identical treatment; no module may read portfolio data; no curated term may match an owned non-dictionary label |
 
 The independent holdout must contain names outside the SOHADOT portfolio and
 real, eligible transactions; synthetic data is never evidence of accuracy, and
 no expected valuation is set for any SOHADOT-held name.
+
+### Time in validation
+
+The holdout cutoff is a validation device that keeps later prices out of
+earlier estimates; it is not a market dividing line. Results are reported for
+every sale year with its own sample size, and once eligible evidence allows,
+the same evaluation is repeated at several cutoff years so that no single
+period decides the result (`multiple_cutoffs` in the report; on synthetic
+data only, until an eligible holdout exists). Recorded prices are never adjusted:
+validation compares nominal prices, and any inflation or period effect must be
+measured on eligible evidence before it is modelled, not assumed.
+
+### Own-domain sales history (private experiment)
+
+A domain's own earlier sales are kept apart from comparables of other domains.
+`assessOwnHistory` lists each one with its limits (calibration clearance,
+scope, mechanism, closing date, time since the sale) and is inactive. The
+private experiment `ownHistoryPairs` measures how far later sales sit from
+earlier ones, only on explicit, accepted resale links between records cleared
+for the purpose, in the same currency, mechanism and amount basis; only the
+earlier sale is used for the later target. An earlier sale never sets a
+floor, a ceiling or an appreciation multiplier. Current status: not run (no
+eligible linked pairs).
+
+### Relevance labels versus eligibility
+
+Reviewers label relevance by meaning, industry, structure and extension. The
+engine therefore reports its relevance class before eligibility
+(`semanticClass`) separately from what it shows after scope, rights and
+evidence rules: a related bundle sale keeps its semantic class but is
+excluded from comparison. Label agreement is reported on the full A–E scale
+and on the display gate (A–C shown as context or better, D–E not shown),
+because the full scale is sensitive to how unlabelled pairs default (E or D).
 
 ## Gates in CI
 

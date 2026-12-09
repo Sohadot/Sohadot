@@ -110,11 +110,25 @@ class ValuationV3BrowserTest(unittest.TestCase):
     def test_direct_comparable_is_explained(self):
         context, page, _external, _errors = self.new_page(1280)
         page.goto(self.origin + "/valuation.html", wait_until="load")
-        self.analyse(page, "voice.com")
+        # A sale of another domain with the same word on the same extension is a direct comparable.
+        self.analyse(page, "voices.com")
         comp = page.locator("#dv-comparables .dv-comp").first
+        expect(comp).to_contain_text("voice.com")
         expect(comp).to_contain_text("Class A")
         expect(comp).to_contain_text("Why selected")
         expect(comp).to_contain_text("not cleared for financial calibration")
+        context.close()
+
+    def test_own_sales_history_is_separate_from_comparables(self):
+        context, page, _external, _errors = self.new_page(1280)
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "voice.com")
+        section = page.locator("#dv-comparables")
+        expect(section).to_contain_text("Documented sales of this domain")
+        own = section.locator(".dv-comp").first
+        expect(own).to_contain_text("Sale of this domain")
+        expect(own).not_to_contain_text("Class A")
+        expect(own).not_to_contain_text("Why selected")
         context.close()
 
     def test_opt_in_lookups_are_escaped_and_never_claim_availability(self):

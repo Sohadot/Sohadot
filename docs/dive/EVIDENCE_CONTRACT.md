@@ -43,7 +43,7 @@ Private registry ─► intake ─► verification ─► licensing ─► eligi
 
 | Field | Required | Rule |
 |---|---|---|
-| `tx_id` | yes | stable, `PREFIX-TX-NNNN`; never reused |
+| `tx_id` | yes | stable, `PREFIX-TX-NNNN` or the registry form `TX-SOURCE-PART[-PART…]` (revision 1.4); never reused |
 | `domain` | yes | lower-case ASCII; IDN in Punycode |
 | `sale_price` | yes | positive number, or `null` if undisclosed |
 | `currency` | yes | ISO 4217 |
@@ -97,6 +97,57 @@ No string field may begin with `=`, `+`, `@`, a tab or a carriage return
 (spreadsheet formula guard). A package may state `record_count`, which must
 match. Aggregate statistics are never records in this package.
 
+### Repeat sales and purpose-specific use (contract revision 1.3)
+
+| Field | Rule |
+|---|---|
+| `resale_of` | the `tx_id` of the earlier sale of the same domain. It links two distinct transaction identities; it must point to a record in the package, of the same domain, not to itself, not dated after this sale, and not in a cycle. Only a link establishes a repeat sale: the same name at two dates without a link is a possible resale and is never compared |
+| `contract_revision` (package) | `"1.3"` or later: every record must carry `permissions`; a missing object is an error, never an assumption (fail closed). Packages without it keep the earlier rules |
+| `sale_date_precision` | adds `window` (`sale_date_window_start`, `sale_date_window_end`), `lower_bound` (`sale_date_lower_bound`) and `conflict`. None of these, nor `unknown`, may carry a `sale_date`; no closing day is inferred from a window, bound or publication date |
+| `permissions.private_validation` | optional sixth permission, `true` or `false`; absent means not granted. It allows use as a private validation holdout in an offline run and never opens ingestion into the public engine, calibration or display |
+
+### Detailed transaction mechanism (contract revision 1.4)
+
+| Field | Rule |
+|---|---|
+| `transaction_mechanism` | optional: `auction`, `fixed_price`, `negotiated_offer`, `brokered_private`, `direct_private`, `corporate_acquisition`, `court_or_insolvency`, `other`, `unknown`. It records how a sale was made and is separate from the general `transaction_type` classification: two settled domain-only sales can still be an auction and a direct sale |
+
+Two linked sales are compared (direction, nominal change and ratio) only when
+both have the same established detailed mechanism. If the mechanisms differ, or
+either is missing, `other` or `unknown`, the step is indeterminate: no ratio and
+no direction. A mechanism is never inferred from the venue or the general
+classification.
+
+Each purpose is decided on its own permission:
+
+| Use | Requires |
+|---|---|
+| Any use in the public engine | `automated_ingestion` |
+| Public display of a sale | `public_display`, a display right and a converted price |
+| Sales history (original currency) | `descriptive_analysis`; in the public engine also the display right |
+| Market statistics | `descriptive_analysis` and a converted price; in the public engine also the display right |
+| Private validation holdout | the private context and `private_validation`; not `calibration` |
+| Financial calibration | `calibration`, `calibration_eligible` and the calibration evidence rules |
+
+The private context exists only for offline runs on private packages outside
+the public repository. A private package is never committed or deployed.
+
+A browser-delivered (production) package is public in full: it may hold only
+records with display eligibility and, where `permissions` are stated, with
+`public_display` and `automated_ingestion`. A restricted record is never
+shipped and hidden by the page. In the public engine, a record without a
+display right is not considered, listed, named or counted anywhere: not in
+comparables, in related-but-excluded sales, in a domain's own sales history
+or in a repeat-sale chain. A restricted episode inside a chain is omitted
+and no comparison is made across it.
+
+An explicit `resale_of` link does not override an unresolved identity: when
+the two records' possible dates overlap or lie within two months, the link is
+accepted only if they come from different lineages and different sources;
+otherwise both are flagged as an unresolved possible duplicate and neither is
+described or used. A link through a duplicate, superseded or conflicting
+record yields no comparison.
+
 ## Engine-side normalisation
 
 - Currency converted only with the package's own rates and only when the
@@ -106,7 +157,18 @@ match. Aggregate statistics are never records in this package.
 - Duplicates (same domain, ≤ 2 months, same price, whatever the venue, so a
   republication is not a second sale) and superseded corrections are blocked;
   conflicting prices on the same basis within 2 months are blocked on both
-  sides; later sales of the same domain are kept as legitimate resales.
+  sides, unless one record declares the other as `resale_of`, which settles the
+  relation even within the window and at an equal price. Later sales of the
+  same name without a link are flagged as possible resales, not compared.
+- Recorded amounts, currencies, dates, date precision and mechanisms are
+  never changed by the engine. Linked repeat sales are reported step by step
+  in the original currency. A step is compared only when both sales share the
+  currency, transaction type and amount basis, are domain-only and disclose
+  their amounts; otherwise it is indeterminate and has no ratio or direction.
+  Directions are higher, lower, unchanged (equal exact amounts) or
+  approximately unchanged (equal amounts, at least one rounded or
+  approximate). No conversion, inflation adjustment, annualised rate or trend
+  is derived.
 - One sale reported on different amount bases (for example the buyer's gross
   price and the seller's net proceeds) is not a conflict. Both observations
   are kept and linked. The buyer-price observation represents the sale; the
