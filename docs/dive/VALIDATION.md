@@ -165,7 +165,23 @@ averaging.
 - The second relevance review (H4).
 - An independent holdout drawn from approved exports of the private registry.
 
+## Private integration-path verification
+
+`node scripts/dive/validate.mjs --private-integration <pkg.json> --private-out <report.json>`
+checks that an approved private package travels through the contract, the
+permission checks and normalisation as expected: the contract is valid, the
+record count matches, every record carries `private_validation`, nothing is
+usable in the public context, and no link points outside the package. The
+report holds counts of outcomes and of the reasons records are not usable. It
+evaluates no price, produces no estimate and measures no performance, so it is
+never evidence of valuation accuracy. Synthetic packages may be used here,
+labelled as such. Both paths must be outside the repository.
+
 ## Private holdout run
+
+A financial holdout is a separate run, and only for a real (non-synthetic)
+package exported with `--purpose holdout`; an integration-only package is
+refused.
 
 `node scripts/dive/validate.mjs --private-package <pkg.json> --private-out <report.json>`
 scores the records of a private package that are cleared for

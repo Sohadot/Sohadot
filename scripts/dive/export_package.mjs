@@ -3,7 +3,8 @@
 //
 // Usage:
 //   node scripts/dive/export_package.mjs --input <intake.json|intake.csv> --target public|private \
-//        --out <path> --package-id <id> --export-version <v> --registry-as-of <YYYY-MM-DD> [--fx <fx.json>]
+//        --out <path> --package-id <id> --export-version <v> --registry-as-of <YYYY-MM-DD> \
+//        [--allow <ID,ID|@ids.txt>] [--purpose integration|holdout] [--synthetic] [--fx <fx.json>]
 //
 // The intake is a private file prepared from the institutional registry, with columns named
 // after contract fields (nested fields as `source_reference.url`, `permissions.public_display`,
@@ -17,8 +18,17 @@
 //   * public target: only records with display eligibility, public_display and automated_ingestion;
 //     links to records that are not exported are removed, so nothing about them is published;
 //     the output must be under data/dive/evidence/ and is committed only by pull request;
-//   * private target: records cleared for private validation or descriptive analysis, written
+//   * private target: only allowlisted records (--allow, required) with an explicit
+//     private_validation permission; descriptive_analysis alone never qualifies. Each record
+//     must carry its source rights (license_basis) and provenance (source reference and
+//     lineage), and only the minimum necessary fields are written (PRIVATE_FIELDS).
+//     --purpose integration (default) prepares a package for integration-path verification
+//     only; --purpose holdout is needed for a financial holdout run. The package is written
 //     only OUTSIDE this repository, never committed or deployed;
+//   * synthetic data stays labelled: --synthetic marks the package synthetic, every SYN- record
+//     needs it, and synthetic and real records are never mixed;
+//   * paths are resolved through symbolic links, so a link cannot carry an intake or a
+//     private package into the repository, and an existing link is never written through;
 //   * the output is validated with validatePackage(); any error aborts without writing.
 // The summary printed at the end stays on the local console.
 import fs from 'node:fs';
@@ -36,7 +46,7 @@ export const RECORD_FIELDS = [
   'date_kind', 'marketplace', 'venue_class', 'market_side', 'source_reference', 'transaction_scope', 'evidence_status',
   'license_basis', 'display_eligible', 'calibration_eligible', 'resale_of', 'correction_of', 'notes_public',
   'evidence_class', 'lineage', 'corroborating_lineages', 'evidence_quality', 'evidence_tags', 'transaction_type',
-  'permissions', 'classification',
+  'transaction_mechanism', 'permissions', 'classification',
 ];
 export const PERMISSIONS = ['fact_recording', 'descriptive_analysis', 'automated_ingestion', 'calibration', 'public_display', 'private_validation'];
 const CLASSIFICATION = ['lexical', 'semantic', 'industry', 'industry_basis', 'commercial_function', 'structure', 'language', 'extension_fit', 'market_context'];
@@ -44,6 +54,19 @@ const LISTS = new Set(['corroborating_lineages', 'evidence_tags']);
 const NUMBERS = new Set(['sale_price', 'source_reported_usd']);
 const BOOLEANS = new Set(['display_eligible', 'calibration_eligible']);
 export const PRIVATE_LINK = /(docs|drive|sheets)\.google\.com|\/d\/[A-Za-z0-9_-]{25,}|onedrive\.live\.com|sharepoint\.com|dropbox\.com\/(s|scl)\//i;
+
+// Minimum necessary fields for a private package: identity, amount and its basis, completion,
+// mechanism and scope, date kind and bounds, provenance, rights and permission verdicts.
+export const PRIVATE_FIELDS = [
+  'tx_id', 'domain', 'sale_price', 'currency', 'price_precision', 'amount_decimal', 'amount_basis', 'price_derivation',
+  'sale_date', 'sale_date_precision', 'sale_date_upper_bound', 'sale_date_lower_bound', 'sale_date_window_start',
+  'sale_date_window_end', 'reported_date', 'date_kind', 'marketplace', 'venue_class', 'transaction_type',
+  'transaction_mechanism', 'transaction_scope', 'evidence_status', 'evidence_class', 'evidence_quality', 'source_reference',
+  'lineage', 'corroborating_lineages', 'license_basis', 'display_eligible', 'calibration_eligible', 'resale_of',
+  'correction_of', 'permissions',
+];
+const NO_RIGHTS = new Set(['restricted', 'not_established']);
+export const isSyntheticId = id => /(^|-)SYN-/.test(String(id || ''));
 
 const truthy = v => v === true || (typeof v === 'string' && /^(true|yes|y|1)$/i.test(v.trim()));
 const blank = v => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
@@ -112,11 +135,22 @@ export function privateLinks(rec) {
   return hits;
 }
 
-export function selectRecords(records, target) {
+// An explicit allowlist names the approved transaction identities; anything else is left out.
+// It is required for a private package, so a private run is always a named, narrow batch.
+export function parseAllowlist(value) {
+  if (!value) return null;
+  const text = value.startsWith('@') ? fs.readFileSync(value.slice(1), 'utf8') : value;
+  const ids = text.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  return ids.length ? new Set(ids) : null;
+}
+
+export function selectRecords(records, target, allow = null) {
   for (const r of records) delete r._narrowed;
-  const keep = target === 'public'
+  // Permissions are not interchangeable: a private package is for private validation only.
+  const cleared = target === 'public'
     ? r => r.display_eligible === true && r.permissions.public_display && r.permissions.automated_ingestion
-    : r => r.permissions.private_validation || r.permissions.descriptive_analysis;
+    : r => r.permissions.private_validation === true;
+  const keep = r => cleared(r) && (!allow || allow.has(r.tx_id));
   const kept = records.filter(keep);
   const ids = new Set(kept.map(r => r.tx_id));
   // A link to a record that is not exported is removed: the package must not refer to it.
@@ -124,17 +158,40 @@ export function selectRecords(records, target) {
   return { kept: kept.sort((a, b) => a.tx_id.localeCompare(b.tx_id)), excluded: records.length - kept.length };
 }
 
-export function buildPackage(records, { target, packageId, exportVersion, registryAsOf, fx }) {
+// Checks that apply to a private batch before anything is written. Returns error strings that
+// name only allowlisted identities.
+export function privateChecks(records, { synthetic = false } = {}) {
+  const errors = [];
+  for (const r of records) {
+    if (!r.license_basis || NO_RIGHTS.has(r.license_basis)) errors.push(`${r.tx_id}: source rights are not established for this use (license_basis ${r.license_basis || 'missing'})`);
+    if (!r.source_reference?.url && !r.source_reference?.title) errors.push(`${r.tx_id}: no source reference`);
+    if (!r.lineage) errors.push(`${r.tx_id}: no provenance lineage`);
+  }
+  errors.push(...syntheticChecks(records, synthetic));
+  return errors;
+}
+
+export function syntheticChecks(records, synthetic) {
+  const syn = records.filter(r => isSyntheticId(r.tx_id));
+  if (synthetic && syn.length !== records.length) return ['a synthetic package cannot contain records without a SYN- identity'];
+  if (!synthetic && syn.length) return ['SYN- records are synthetic: export them only with --synthetic'];
+  return [];
+}
+
+export const minimise = rec => Object.fromEntries(PRIVATE_FIELDS.filter(f => f in rec).map(f => [f, rec[f]]));
+
+export function buildPackage(records, { target, packageId, exportVersion, registryAsOf, fx, purpose = 'integration', synthetic = false }) {
+  if (target === 'private') records = records.map(minimise);
   const canonical = JSON.stringify(sortKeys(records));
   return {
     schema: 'approved-comps.v1',
-    contract_revision: '1.3',
+    contract_revision: '1.4',
     package_id: packageId,
     export_version: exportVersion,
     registry_as_of: registryAsOf,
-    purpose: target === 'public' ? 'approved_public_export' : 'private_validation',
+    purpose: target === 'public' ? 'approved_public_export' : (purpose === 'holdout' ? 'private_validation' : 'private_integration_check'),
     visibility: target,
-    synthetic: false,
+    synthetic: !!synthetic,
     currency_base: 'USD',
     fx: fx || { method: 'annual average', source: null, rates: {} },
     record_count: records.length,
@@ -149,19 +206,38 @@ function sortKeys(v) {
   return v;
 }
 
-export function insideRepo(p) {
-  const rel = path.relative(ROOT, path.resolve(p));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
+// Resolves a path through every symbolic link in its existing part, so "..", links and
+// relative forms cannot hide where a file really is.
+export function realPath(p) {
+  let cur = path.resolve(p);
+  const rest = [];
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    rest.unshift(path.basename(cur));
+    cur = parent;
+  }
+  return path.join(fs.realpathSync(cur), ...rest);
 }
+const ROOT_REAL = fs.realpathSync(ROOT);
+const within = (p, dir) => { const rel = path.relative(dir, p); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+
+export function insideRepo(p) {
+  return within(realPath(p), ROOT_REAL) || within(path.resolve(p), ROOT);
+}
+
+const isLink = p => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
 export function checkPaths({ input, out, target }) {
   const errors = [];
   if (insideRepo(input)) errors.push('the intake file must be outside the repository');
   if (target === 'private' && insideRepo(out)) errors.push('a private package must be written outside the repository');
   if (target === 'public') {
-    const rel = path.relative(path.join(ROOT, 'data/dive/evidence'), path.resolve(out));
-    if (rel.startsWith('..') || path.isAbsolute(rel) || !rel.endsWith('.json')) errors.push('a public package must be written to data/dive/evidence/*.json');
+    const dir = path.join(ROOT_REAL, 'data/dive/evidence');
+    const real = realPath(out);
+    if (!within(real, dir) || real === dir || !real.endsWith('.json') || path.dirname(real) !== dir) errors.push('a public package must be written to data/dive/evidence/*.json');
   }
+  if (out && isLink(out)) errors.push('the output path is a symbolic link; refusing to write through it');
   return errors;
 }
 
@@ -171,12 +247,15 @@ function arg(name) {
 }
 
 async function main() {
-  const opts = { input: arg('input'), out: arg('out'), target: arg('target'), packageId: arg('package-id'), exportVersion: arg('export-version'), registryAsOf: arg('registry-as-of'), fx: arg('fx') };
+  const opts = { input: arg('input'), out: arg('out'), target: arg('target'), packageId: arg('package-id'), exportVersion: arg('export-version'), registryAsOf: arg('registry-as-of'), fx: arg('fx'), allow: arg('allow'), purpose: arg('purpose') || 'integration', synthetic: process.argv.includes('--synthetic') };
   const missing = ['input', 'out', 'target', 'packageId', 'exportVersion', 'registryAsOf'].filter(k => !opts[k]);
   if (missing.length || !['public', 'private'].includes(opts.target)) {
-    console.error('usage: export_package.mjs --input F --target public|private --out F --package-id ID --export-version V --registry-as-of YYYY-MM-DD [--fx F]');
+    console.error('usage: export_package.mjs --input F --target public|private --out F --package-id ID --export-version V --registry-as-of YYYY-MM-DD [--allow ID,ID|@file] [--fx F]');
     process.exit(2);
   }
+  if (!['integration', 'holdout'].includes(opts.purpose)) { console.error('--purpose must be integration or holdout'); process.exit(2); }
+  const allow = parseAllowlist(opts.allow);
+  if (opts.target === 'private' && !allow) { console.error('a private package needs --allow with the approved transaction identities'); process.exit(2); }
   const pathErrors = checkPaths(opts);
   if (pathErrors.length) { console.error(pathErrors.join('\n')); process.exit(2); }
   const text = fs.readFileSync(opts.input, 'utf8');
@@ -187,13 +266,18 @@ async function main() {
   if (leaks.length) { console.error(`aborted: private document links in ${leaks.length} field(s):\n${leaks.join('\n')}`); process.exit(1); }
   const narrowed = records.filter(r => r._narrowed).length;
   for (const r of records) delete r._narrowed;
-  const { kept, excluded } = selectRecords(records, opts.target);
+  const { kept } = selectRecords(records, opts.target, allow);
+  const batchErrors = opts.target === 'private' ? privateChecks(kept, opts) : syntheticChecks(kept, opts.synthetic);
+  if (batchErrors.length) { console.error(`aborted:\n${batchErrors.join('\n')}`); process.exit(1); }
   const fx = opts.fx ? JSON.parse(fs.readFileSync(opts.fx, 'utf8')) : null;
   const pkg = buildPackage(kept, { ...opts, fx });
   const errors = validatePackage(pkg, { mode: opts.target === 'public' ? 'production' : 'test' });
   if (errors.length) { console.error(`aborted: ${errors.length} contract error(s):\n${errors.slice(0, 50).join('\n')}`); process.exit(1); }
-  fs.writeFileSync(opts.out, JSON.stringify(pkg, null, 1) + '\n');
-  console.log(`${opts.target} package written: ${kept.length} record(s) kept, ${excluded} not cleared for this target, ${dropped.size} non-contract column(s) dropped, ${narrowed} eligibility flag(s) narrowed to their permissions.`);
+  // O_NOFOLLOW: never write through a link created after the path check.
+  const fd = fs.openSync(opts.out, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0), 0o600);
+  try { fs.writeSync(fd, JSON.stringify(pkg, null, 1) + '\n'); } finally { fs.closeSync(fd); }
+  // The message names no withheld record and does not count them.
+  console.log(`${opts.target} package written: ${kept.length} record(s), ${dropped.size} non-contract column(s) dropped, ${narrowed} eligibility flag(s) narrowed to their permissions.`);
   if (opts.target === 'public') console.log('Commit it only through a pull request; CI validates it again.');
   else console.log('Private package: keep it outside the repository; never commit or deploy it.');
 }

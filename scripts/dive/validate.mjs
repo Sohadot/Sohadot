@@ -6,8 +6,13 @@
 //   3. A SYNTHETIC code-path run (clearly labelled) proving the estimator,
 //      interval and metric code work end to end. Not evidence of accuracy.
 //   4. Ownership neutrality: paired probes and a scan of curated lists.
-//   5. Optional private holdout (--private-package): see privateHoldout() below.
+//   5. Optional private runs on a private package, kept apart:
+//      --private-integration: integration-path verification only (contract, permissions,
+//        normalisation, blockers). No prices, no estimates, no performance metrics.
+//      --private-package: financial holdout, only for a real (non-synthetic) package
+//        exported with --purpose holdout. See privateHoldout() below.
 // Usage: node scripts/dive/validate.mjs [--json path]
+//        node scripts/dive/validate.mjs --private-integration <pkg.json> --private-out <report.json>
 //        node scripts/dive/validate.mjs --private-package <pkg.json> --private-out <report.json>
 //        (both paths outside the repository; the public report is not touched)
 import fs from 'node:fs';
@@ -18,23 +23,74 @@ import { createEngine } from '../../js/dive/engine.js';
 import { profileDomain, relevance, findComparables } from '../../js/dive/comparables.js';
 import { ownHistoryPairs, temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles, evaluateHypotheses, cohenKappa, judgeHypothesis, wilson } from '../../js/dive/validation.js';
 import { normalizePackage, validatePackage } from '../../js/dive/evidence.js';
+import { insideRepo, realPath } from './export_package.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NOW = new Date('2026-12-09T00:00:00Z');
 const fetchJson = nodeFetchJson(ROOT, fs, path);
 const flag = name => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : null; };
-const insideRepo = p => { const rel = path.relative(ROOT, path.resolve(p)); return !rel.startsWith('..') && !path.isAbsolute(rel); };
+const isLink = p => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
+function privatePaths(pkgPath, outPath) {
+  if (!pkgPath || !outPath) throw new Error('a private package and --private-out are both required');
+  if (insideRepo(pkgPath) || insideRepo(outPath)) throw new Error('private packages and private reports must stay outside the repository');
+  if (isLink(outPath)) throw new Error('the report path is a symbolic link; refusing to write through it');
+}
+function writePrivate(outPath, obj) {
+  const fd = fs.openSync(outPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0), 0o600);
+  try { fs.writeSync(fd, JSON.stringify(obj, null, 1) + '\n'); } finally { fs.closeSync(fd); }
+}
+function readPrivatePackage(pkgPath) {
+  const pkg = JSON.parse(fs.readFileSync(realPath(pkgPath), 'utf8'));
+  if (pkg.visibility !== 'private') throw new Error('not a private package');
+  const errors = validatePackage(pkg, { mode: 'test' });
+  if (errors.length) throw new Error(`private package failed the contract: ${errors.length} error(s)`);
+  return pkg;
+}
+
+// Integration-path verification: proves that an approved private package travels through the
+// contract, the permission checks and normalisation as expected. It reads no price into any
+// estimate, computes no performance metric and writes only counts of outcomes.
+async function privateIntegration(pkgPath, outPath) {
+  privatePaths(pkgPath, outPath);
+  const pkg = readPrivatePackage(pkgPath);
+  if (!['private_integration_check', 'private_validation'].includes(pkg.purpose)) throw new Error(`package purpose ${pkg.purpose} is not a private validation purpose`);
+  const priv = normalizePackage(pkg, { context: 'private' });
+  const pub = normalizePackage(pkg, { context: 'public' });
+  const blockers = {};
+  for (const r of priv.records) for (const b of r.blockers || []) {
+    const k = String(b).replace(/[A-Z]{2,}[A-Z0-9-]*-\d+[A-Z0-9-]*/g, '<id>');
+    blockers[k] = (blockers[k] || 0) + 1;
+  }
+  const checks = {
+    contract_valid: true,
+    record_count_matches: pkg.record_count === pkg.records.length,
+    every_record_has_private_validation_permission: pkg.records.every(r => r.permissions?.private_validation === true),
+    nothing_usable_in_public_context: pub.records.every(r => !r.usable_for_validation && !r.usable_for_calibration && !r.usable_for_display),
+    no_links_outside_package: pkg.records.every(r => ['resale_of', 'correction_of'].every(f => !r[f] || pkg.records.some(x => x.tx_id === r[f]))),
+  };
+  const out = {
+    kind: 'private integration-path verification', generated_for: NOW.toISOString().slice(0, 10),
+    package: { package_id: pkg.package_id, export_version: pkg.export_version, purpose: pkg.purpose, synthetic: !!pkg.synthetic, content_sha256: pkg.content_sha256 },
+    records: pkg.records.length,
+    usable_for_validation: priv.records.filter(r => r.usable_for_validation).length,
+    not_usable_reasons: blockers,
+    checks,
+    passed: Object.values(checks).every(Boolean),
+    note: 'Integration-path verification only: no prices were evaluated and no performance was measured. Not evidence of valuation accuracy.',
+  };
+  writePrivate(outPath, out);
+  console.log(`private integration check: ${out.passed ? 'passed' : 'FAILED'}; report written outside the repository.`);
+  if (!out.passed) process.exitCode = 1;
+}
 
 // Private holdout: records of a private package cleared for private validation are scored
 // against the PUBLIC engine and its approved evidence. Only aggregate metrics are written,
 // and only outside the repository. Nothing enters the public engine, calibration or display.
 async function privateHoldout(pkgPath, outPath) {
-  if (!pkgPath || !outPath) throw new Error('--private-package and --private-out are both required');
-  if (insideRepo(pkgPath) || insideRepo(outPath)) throw new Error('private packages and private reports must stay outside the repository');
-  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  const errors = validatePackage(pkg, { mode: 'test' });
-  if (errors.length) throw new Error(`private package failed the contract: ${errors.length} error(s)`);
+  privatePaths(pkgPath, outPath);
+  const pkg = readPrivatePackage(pkgPath);
   if (pkg.synthetic) throw new Error('synthetic packages are not real holdout evidence');
+  if (pkg.purpose !== 'private_validation') throw new Error(`a financial holdout needs a package exported with --purpose holdout (this one is ${pkg.purpose})`);
   const norm = normalizePackage(pkg, { context: 'private' });
   const holdout = norm.records.filter(r => r.usable_for_validation && r.price_usd);
   const eng = await createEngine(fetchJson);
@@ -61,8 +117,12 @@ async function privateHoldout(pkgPath, outPath) {
     metrics: priceMetrics([...ev, ...rows.filter(r => r.abstained)], { minSample: 30 }),
     note: 'Aggregate metrics only. Calibration stays inactive: a holdout result is evidence for review, not an activation decision.',
   };
-  fs.writeFileSync(outPath, JSON.stringify(out, null, 1) + '\n');
+  writePrivate(outPath, out);
   console.log(`private holdout: ${lk.test.length} record(s) scored; report written outside the repository.`);
+}
+if (process.argv.includes('--private-integration')) {
+  await privateIntegration(flag('private-integration'), flag('private-out'));
+  process.exit(process.exitCode || 0);
 }
 if (process.argv.includes('--private-package')) {
   await privateHoldout(flag('private-package'), flag('private-out'));
