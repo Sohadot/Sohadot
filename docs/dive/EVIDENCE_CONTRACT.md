@@ -107,6 +107,11 @@ match. Aggregate statistics are never records in this package.
   republication is not a second sale) and superseded corrections are blocked;
   conflicting prices on the same basis within 2 months are blocked on both
   sides; later sales of the same domain are kept as legitimate resales.
+- Recorded prices and dates are never changed by the engine. Repeat sales of
+  the same domain are reported by the market module as consecutive pairs in
+  nominal USD (dates, years between, ratio, direction, and whether market
+  side, venue type or amount basis differ). No inflation adjustment,
+  appreciation rate or trend is derived from them.
 - One sale reported on different amount bases (for example the buyer's gross
   price and the seller's net proceeds) is not a conflict. Both observations
   are kept and linked. The buyer-price observation represents the sale; the

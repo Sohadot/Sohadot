@@ -11,13 +11,23 @@ runner `scripts/dive/validate.mjs`, report `research/dive/validation-report.v1.j
 | Leakage | test sales of a name, or of the same label on another extension, seen in training are removed (`leakageControl`); duplicates and corrections are blocked by the evidence contract |
 | Retrieval | labelled query–candidate pairs (A–E): precision of shown comparables, irrelevant-comparable rejection, recall of relevant ones, calibration-pool precision, exact-class agreement, nDCG@5 |
 | Price accuracy | log10 error of the geometric centre, median absolute error, signed bias, over/undervaluation beyond 2×, share within 2×, interval coverage, abstention rate, all with sample sizes and a minimum (`priceMetrics`) |
-| Segments | by extension, language, category and confidence (`breakdown`) |
+| Segments | by extension, language, category, confidence and sale year (`breakdown`); one group per sale year, with no fixed dividing year |
 | Intervals | residual quantiles measured on independent evidence (`residualQuantiles`) |
 | Neutrality | SOHADOT-held names paired with structurally matched independent names must receive identical treatment; no module may read portfolio data; no curated term may match an owned non-dictionary label |
 
 The independent holdout must contain names outside the SOHADOT portfolio and
 real, eligible transactions; synthetic data is never evidence of accuracy, and
 no expected valuation is set for any SOHADOT-held name.
+
+### Time in validation
+
+The holdout cutoff is a validation device that keeps later prices out of
+earlier estimates; it is not a market dividing line. Results are reported for
+every sale year with its own sample size, and once eligible evidence allows,
+the same evaluation should be repeated at several cutoff years so that no
+single period decides the result. Recorded prices are never adjusted:
+validation compares nominal prices, and any inflation or period effect must be
+measured on eligible evidence before it is modelled, not assumed.
 
 ## Gates in CI
 

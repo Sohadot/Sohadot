@@ -82,7 +82,7 @@ for (const r of leak.test) {
   const pool = c.calibrationInputs;
   if (pool.length < 3) { rows.push({ actual: r.price_usd, abstained: true }); continue; }
   const logs = pool.map(p => Math.log10(p.price_usd)).sort((a, b) => a - b);
-  rows.push({ actual: r.price_usd, centerLog10: logs[Math.floor(logs.length / 2)], segment: r.domain.match(/^[a-z]+?(hub|base|works|point|line|zone)/)?.[1] });
+  rows.push({ actual: r.price_usd, centerLog10: logs[Math.floor(logs.length / 2)], segment: r.domain.match(/^[a-z]+?(hub|base|works|point|line|zone)/)?.[1], year: r.year });
 }
 const fitted = rows.filter(r => !r.abstained);
 const resid = residualQuantiles(fitted.slice(0, Math.floor(fitted.length / 2)), 0.8);
@@ -93,6 +93,8 @@ report.financial_synthetic = {
   residuals_from_first_half: resid,
   metrics_second_half: priceMetrics([...evalRows, ...rows.filter(r => r.abstained)], { minSample: 30 }),
   by_segment: breakdown(evalRows, r => r.segment, list => priceMetrics(list, { minSample: 10 })),
+  // Period-level performance: one group per sale year, no fixed dividing year.
+  by_sale_year: breakdown(evalRows, r => r.year, list => priceMetrics(list, { minSample: 10 })),
 };
 report.financial_synthetic.hypotheses_code_path_only = evaluateHypotheses(report.financial_synthetic.metrics_second_half, hyp.hypotheses);
 

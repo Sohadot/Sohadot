@@ -183,3 +183,43 @@ test('contract 1.2: one primary category is derived at read time without changin
   assert.equal(n.primary_category, 'dictionary_word');
   assert.deepEqual(n.classification, r.classification);
 });
+
+test('time: no fixed recency cut-off; equally relevant sales are spread across sale years', async () => {
+  const { spreadByPeriod, periodCoverage, relevance } = await import('../../js/dive/comparables.js');
+  const e = await engine();
+  const q = await profileDomain('paint.com', e.data, e.lexicon);
+  const c = await profileDomain('paints.com', e.data, e.lexicon);
+  for (const sale_date of ['2001-01', '2026-01']) {
+    const r = relevance(q, c, { ...rec({ sale_date }), year: Number(sale_date.slice(0, 4)), flags: [], usable_for_display: true }, { now: NOW });
+    assert.ok(!r.features.includes('recent'));
+  }
+  const it = (domain, year, n = 2) => ({ tx_id: `T-${domain}-${year}`, domain, year, sale_date: year ? `${year}-01` : null, features: Array(n).fill('f') });
+  const out = spreadByPeriod([it('a', 2024), it('b', 2024), it('c', 2024), it('d', 2005), it('e', 2015), it('f', null), it('g', 1999, 3)]);
+  assert.deepEqual(out.map(x => x.domain), ['g', 'd', 'e', 'a', 'f', 'b', 'c']);
+  assert.deepEqual(periodCoverage(out), { earliest: 1999, latest: 2024, distinctYears: 4, undated: 1 });
+});
+
+test('time: repeat sales are reported in nominal USD without trends, rates or adjustment', async () => {
+  const { analyzeMarket } = await import('../../js/dive/market.js');
+  const n = normalizePackage(pkg([
+    rec({ tx_id: 'TST-TX-000001', sale_date: '2012-05', sale_price: 10000 }),
+    rec({ tx_id: 'TST-TX-000002', sale_date: '2019-05', sale_price: 50000, market_side: 'wholesale' }),
+    rec({ tx_id: 'TST-TX-000003', sale_date: '2019-06', sale_price: 50000 }),
+    rec({ tx_id: 'TST-TX-000004', sale_date: '2025-02', sale_price: 50000 }),
+    rec({ tx_id: 'TST-TX-000005', domain: 'lawn.com', sale_date: '2018-01' }),
+  ]));
+  const before = n.records.map(r => [r.tx_id, r.sale_price, r.price_usd]);
+  const m = analyzeMarket(n);
+  assert.deepEqual(n.records.map(r => [r.tx_id, r.sale_price, r.price_usd]), before, 'recorded prices are never changed');
+  const rs = m.repeatSales.domains;
+  assert.equal(rs.length, 1);
+  assert.equal(rs[0].domain, 'paint.com');
+  assert.equal(rs[0].sales, 3, 'the republication within two months is a duplicate and is not a sale');
+  assert.deepEqual(rs[0].steps.map(s => [s.direction, s.years, s.nominalRatio]), [['higher', 7, 5], ['unchanged', 6, 1]]);
+  assert.deepEqual(rs[0].steps[0].comparability, ['different market sides']);
+  assert.ok(rs[0].steps.every(s => !('annualRate' in s) && !('trend' in s)));
+  assert.match(m.repeatSales.note, /not adjusted for inflation/);
+  assert.deepEqual([m.periodCoverage.earliest, m.periodCoverage.latest, m.periodCoverage.distinctYears], [2012, 2025, 4]);
+  assert.match(m.periodCoverage.note, /No trend is inferred/);
+  assert.equal(analyzeMarket(normalizePackage(pkg([rec()]))).repeatSales.domains.length, 0);
+});

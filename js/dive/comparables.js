@@ -12,8 +12,10 @@
 //                 no shared meaning) — never displayed as a comparable
 //   E Excluded    no relation, or not a domain-only sale, or evidence not
 //                 displayable
-// Ordering within a class: number of matching relevance features, then
-// recency, then name. Price is never used to rank or select.
+// Ordering within a class: number of matching relevance features; equally
+// relevant sales are then interleaved across sale years (oldest first within
+// each round), so no period is preferred and no fixed cut-off year is used.
+// Price is never used to rank or select. Sale dates are shown unchanged.
 // Only A/B records that are also calibration-eligible may reach the
 // financial calibration module. Unrelated sales are never substituted.
 
@@ -65,9 +67,10 @@ export function relevance(query, cand, record, { now = new Date() } = {}) {
   if (sharedInd.length) { features.push('shared_industry'); reasons.push(`same industry: ${sharedInd.join(', ')}`); }
   if (sameStruct) { features.push('same_structure'); reasons.push(`same structure (${qStruct})`); }
   if (sameLen) features.push('similar_length');
+  // The sale's age is reported, but it is not a relevance feature: older and
+  // recent sales of related names are equally relevant evidence of their time.
   const year = record.year;
   const age = year ? now.getUTCFullYear() - year : null;
-  if (age !== null && age <= 5) features.push('recent');
 
   // Exclusions first: they do not depend on relevance.
   const exclusions = [];
@@ -90,6 +93,36 @@ export function relevance(query, cand, record, { now = new Date() } = {}) {
   if (cls === 'E' && !exclusions.length) exclusions.push('no semantic, commercial or structural relation');
   if (sameLabel && !sameExt && cls === 'C') reasons.push('different extension: shown as context only; no cross-extension price transfer is applied');
   return { cls, features, reasons, exclusions, age };
+}
+
+// Equally relevant items are interleaved by sale year: one per year per round,
+// years ascending, undated items last. Deterministic and price-blind.
+export function spreadByPeriod(items) {
+  const tiers = new Map();
+  for (const it of items) {
+    const k = it.features.length;
+    if (!tiers.has(k)) tiers.set(k, []);
+    tiers.get(k).push(it);
+  }
+  const out = [];
+  for (const k of [...tiers.keys()].sort((a, b) => b - a)) {
+    const byYear = new Map();
+    for (const it of tiers.get(k).sort((a, b) => (a.sale_date || '').localeCompare(b.sale_date || '') || a.domain.localeCompare(b.domain) || a.tx_id.localeCompare(b.tx_id))) {
+      const y = it.year ?? 'undated';
+      if (!byYear.has(y)) byYear.set(y, []);
+      byYear.get(y).push(it);
+    }
+    const queues = [...byYear.entries()].sort(([a], [b]) => (a === 'undated') - (b === 'undated') || (a < b ? -1 : a > b ? 1 : 0)).map(([, l]) => l);
+    while (queues.some(q => q.length)) for (const q of queues) if (q.length) out.push(q.shift());
+  }
+  return out;
+}
+
+// Period coverage of the shown comparables: how many distinct sale years are
+// represented. Descriptive only; it is not a trend.
+export function periodCoverage(items) {
+  const years = [...new Set(items.map(i => i.year).filter(Boolean))].sort((a, b) => a - b);
+  return { earliest: years[0] ?? null, latest: years[years.length - 1] ?? null, distinctYears: years.length, undated: items.filter(i => !i.year).length };
 }
 
 function setsEqual(a, b) {
@@ -115,7 +148,7 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
     const item = {
       tx_id: record.tx_id, domain: record.domain, displayDomain: cand.identity.registrable?.unicode || record.domain,
       price_usd: record.price_usd, price_original: record.currency !== 'USD' ? `${record.sale_price.toLocaleString('en-US')} ${record.currency}` : null,
-      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision,
+      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision, year: record.year ?? null,
       marketplace: record.marketplace, venue_class: record.venue_class, market_side: record.market_side,
       evidence_status: record.evidence_status, source_reference: record.source_reference, price_precision: record.price_precision,
       relevance: rel.cls, relevanceLabel: CLASS_LABELS[rel.cls], reasons: rel.reasons, features: rel.features, exclusions: rel.exclusions,
@@ -128,9 +161,9 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
     else if (rel.cls === 'D') out.weakCount++;
     else out.excludedCount++;
   }
-  const order = (a, b) => b.features.length - a.features.length || (b.sale_date || '').localeCompare(a.sale_date || '') || a.domain.localeCompare(b.domain);
-  for (const k of ['direct', 'strong', 'context']) out[k].sort(order);
+  for (const k of ['direct', 'strong', 'context']) out[k] = spreadByPeriod(out[k]);
   out.context = out.context.slice(0, 8);
+  out.periodCoverage = periodCoverage([...out.direct, ...out.strong, ...out.context]);
   out.calibrationInputs = [...out.direct, ...out.strong].filter(x => x.calibrationEligible);
   const ab = out.direct.length + out.strong.length;
   if (ab && out.calibrationInputs.length) out.state = 'calibration_evidence';

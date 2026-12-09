@@ -148,7 +148,7 @@ function renderComparables(r) {
     .filter(([, l]) => l.length).map(([h, l]) => `<div class="dv-label">${esc(h)}</div><ul class="dv-comps">${l.map(compRow).join('')}</ul>`).join('');
   return `<p><strong>${esc(c.explanation)}</strong></p>
     ${groups || '<p class="dv-empty">Insufficient comparable sales evidence. No unrelated sale is substituted.</p>'}
-    <p class="dv-src">${esc(c.considered)} approved transactions considered · ${esc(c.weakCount)} weak (class D, never used) · ${esc(c.excludedCount)} excluded (class E). Comparables are ranked by relevance, never by price. Individual source provenance has not yet been independently verified for every sales record.</p>`;
+    <p class="dv-src">${esc(c.considered)} approved transactions considered · ${esc(c.weakCount)} weak (class D, never used) · ${esc(c.excludedCount)} excluded (class E). Comparables are ranked by relevance, never by price; equally relevant sales are spread across sale years${c.periodCoverage?.earliest ? ` (shown: ${esc(c.periodCoverage.earliest)} – ${esc(c.periodCoverage.latest)})` : ''}. Individual source provenance has not yet been independently verified for every sales record.</p>`;
 }
 
 function renderMarket(r) {
@@ -164,8 +164,11 @@ function renderMarket(r) {
       <dt>Venues</dt><dd>${kv(m.byVenue)}</dd>
       <dt>Market side</dt><dd>${kv(m.byMarketSide)}</dd>
       <dt>Evidence status</dt><dd>${kv(m.byEvidence)}</dd>
+      <dt>Periods</dt><dd>${m.periodCoverage.earliest ? `${esc(m.periodCoverage.earliest)} – ${esc(m.periodCoverage.latest)} · ${esc(m.periodCoverage.distinctYears)} distinct sale year(s)` : 'no dated sales'}${m.periodCoverage.undated ? ` · ${esc(m.periodCoverage.undated)} undated` : ''}</dd>
+      <dt>Repeat sales</dt><dd>${m.repeatSales.domains.length ? m.repeatSales.domains.map(d => `${esc(d.domain)}: ${d.steps.map(st => `${esc(st.from.sale_date)} ${usd(st.from.price_usd)} → ${esc(st.to.sale_date)} ${usd(st.to.price_usd)} (${esc(st.direction)}${st.comparability.length ? `; ${esc(st.comparability.join(', '))}` : ''})`).join('; ')}`).join(' · ') : 'none documented'}</dd>
       <dt>For this name</dt><dd>${esc(m.queryContext.sameExtension)} on the same extension · ${esc(m.queryContext.relatedIndustry)} in a related industry · evidence density ${words(m.queryContext.density)}</dd>
     </dl>
+    <p class="dv-src">${esc(m.periodCoverage.note)} ${esc(m.repeatSales.note)}</p>
     <p class="dv-note">${esc(m.selectionBias)}</p>
     <p class="dv-src">${esc(m.wholesaleRetail)} Package ${esc(m.package?.package_id)} v${esc(m.package?.export_version)}.</p>
     ${limitations(m.limitations)}`;
