@@ -63,3 +63,26 @@ test('commercial intelligence gives reasoned categories, never identified buyers
   const h = await e.analyze('healthpilot.com', { now: NOW });
   assert.ok(h.commercial.buyers.some(b => /health/i.test(b.category)));
 });
+
+test('threshold hypotheses are judged on 95% intervals, never on point values alone', async () => {
+  const { wilson, bootstrapMedian, cohenKappa, judgeHypothesis, evaluateHypotheses, priceMetrics } = await import('../../js/dive/validation.js');
+  const [lo, hi] = wilson(80, 100);
+  assert.ok(lo > 0.70 && lo < 0.72 && hi > 0.86 && hi < 0.88, `${lo} ${hi}`);
+  assert.equal(wilson(0, 0), null);
+  const ci = bootstrapMedian([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(ci, bootstrapMedian([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 'bootstrap is reproducible');
+  assert.ok(ci[0] <= 5.5 && ci[1] >= 5.5);
+  assert.equal(judgeHypothesis({ interval: [0.75, 0.85], n: 100, minSample: 30, min: 0.7, max: 0.9 }), 'SUPPORTED');
+  assert.equal(judgeHypothesis({ interval: [0.65, 0.85], n: 100, minSample: 30, min: 0.7, max: 0.9 }), 'INCONCLUSIVE');
+  assert.equal(judgeHypothesis({ interval: [0.40, 0.60], n: 100, minSample: 30, min: 0.7, max: 0.9 }), 'CONTRADICTED');
+  assert.equal(judgeHypothesis({ interval: [0.75, 0.85], n: 10, minSample: 30, min: 0.7, max: 0.9 }), 'NOT_TESTED');
+  // A point value inside the region with a wide interval is not support.
+  const rows = Array.from({ length: 12 }, (_, i) => ({ actual: 1000, low: 500 + i * 100, high: 2000 + i * 100 }));
+  const m = priceMetrics(rows, { minSample: 30 });
+  assert.ok(evaluateHypotheses(m, [{ id: 'H3', metric: 'intervalCoverage', min: 0.7, max: 0.9, min_sample: 30 }]).every(h => h.result === 'NOT_TESTED'));
+  const k = cohenKappa([['A', 'A'], ['B', 'B'], ['E', 'E'], ['E', 'D'], ['C', 'C'], ['E', 'E']]);
+  assert.equal(k.n, 6);
+  assert.equal(k.disagreements, 1);
+  assert.ok(k.kappa > 0.7 && k.kappa < 0.85);
+  assert.ok(Array.isArray(k.kappaCI));
+});

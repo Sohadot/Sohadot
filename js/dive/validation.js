@@ -54,12 +54,83 @@ export function retrievalMetrics(judgements) {
   };
 }
 
+// ---- Statistical interpretation ------------------------------------------------
+// Point metrics alone cannot show whether a threshold is met: with small samples the
+// uncertainty is wider than the criterion. Every metric used to test a threshold
+// hypothesis therefore carries a 95% interval, and a hypothesis is judged on the
+// interval, not on the point value.
+
+// Wilson score interval for a proportion k/n.
+export function wilson(k, n, z = 1.959964) {
+  if (!n) return null;
+  const p = k / n, d = 1 + z * z / n;
+  const centre = (p + z * z / (2 * n)) / d;
+  const half = (z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d;
+  return [Math.max(0, centre - half), Math.min(1, centre + half)];
+}
+
+// Deterministic generator so the bootstrap is reproducible run to run.
+function lcg(seed) { let s = seed >>> 0 || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
+
+// Percentile bootstrap interval for any statistic of a sample.
+export function bootstrap(items, stat, { reps = 2000, seed = 20261209, level = 0.95 } = {}) {
+  if (items.length < 2) return null;
+  const rnd = lcg(seed), out = [];
+  for (let i = 0; i < reps; i++) {
+    const v = stat(Array.from({ length: items.length }, () => items[Math.floor(rnd() * items.length)]));
+    if (Number.isFinite(v)) out.push(v);
+  }
+  if (!out.length) return null;
+  out.sort((a, b) => a - b);
+  return [quantile(out, (1 - level) / 2), quantile(out, 1 - (1 - level) / 2)];
+}
+
+// Percentile bootstrap interval for the median.
+export function bootstrapMedian(values, opts) {
+  return bootstrap(values, sample => quantile([...sample].sort((a, b) => a - b), 0.5), opts);
+}
+
+// Cohen's kappa for two reviewers' labels on the same items (relevance classes A–E).
+export function cohenKappa(pairs) {
+  const n = pairs.length;
+  if (!n) return null;
+  const cats = [...new Set(pairs.flat())];
+  const po = pairs.filter(([a, b]) => a === b).length / n;
+  const pe = cats.reduce((s, c) => s + (pairs.filter(([a]) => a === c).length / n) * (pairs.filter(([, b]) => b === c).length / n), 0);
+  const kappa = pe === 1 ? 1 : (po - pe) / (1 - pe);
+  const point = p => { const o = p.filter(([a, b]) => a === b).length / p.length; const e = cats.reduce((s, c) => s + (p.filter(([a]) => a === c).length / p.length) * (p.filter(([, b]) => b === c).length / p.length), 0); return e === 1 ? 1 : (o - e) / (1 - e); };
+  return { n, observed: po, expected: pe, kappa, kappaCI: bootstrap(pairs, point, { reps: 1000 }), disagreements: pairs.filter(([a, b]) => a !== b).length };
+}
+
+// Judge one hypothesis against an interval: SUPPORTED only when the whole interval lies
+// inside the hypothesised region, CONTRADICTED when the whole interval lies outside it,
+// otherwise INCONCLUSIVE; NOT_TESTED below the minimum sample or without an interval.
+export function judgeHypothesis({ interval, n, minSample, min = -Infinity, max = Infinity }) {
+  if (!interval || n < minSample) return 'NOT_TESTED';
+  const [lo, hi] = interval;
+  if (lo >= min && hi <= max) return 'SUPPORTED';
+  if (hi < min || lo > max) return 'CONTRADICTED';
+  return 'INCONCLUSIVE';
+}
+
+export function evaluateHypotheses(metrics, hypotheses) {
+  return hypotheses.map(h => {
+    const m = metrics[h.metric];
+    const interval = metrics[`${h.metric}CI`] ?? null;
+    return { id: h.id, metric: h.metric, point: m ?? null, interval, n: metrics.answered ?? metrics.n ?? 0, region: [h.min ?? null, h.max ?? null],
+      result: judgeHypothesis({ interval, n: metrics.answered ?? metrics.n ?? 0, minSample: h.min_sample ?? 0, min: h.min ?? -Infinity, max: h.max ?? Infinity }) };
+  });
+}
+
 export function priceMetrics(rows, { minSample = 30 } = {}) {
   // rows: [{ actual, low, high, abstained, segment, confidence, extension }]
   const answered = rows.filter(r => !r.abstained && r.low && r.high);
   const errs = answered.map(r => Math.log10(Math.sqrt(r.low * r.high)) - Math.log10(r.actual)).sort((a, b) => a - b);
   const abs = errs.map(Math.abs).sort((a, b) => a - b);
+  const covered = answered.filter(r => r.actual >= r.low && r.actual <= r.high).length;
   return {
+    medianAbsLog10ErrorCI: bootstrapMedian(abs), medianSignedLog10ErrorCI: bootstrapMedian(errs),
+    intervalCoverageCI: wilson(covered, answered.length), abstentionRateCI: wilson(rows.length - answered.length, rows.length),
     n: rows.length, answered: answered.length, abstentionRate: rows.length ? 1 - answered.length / rows.length : null,
     sufficient: answered.length >= minSample, minSample,
     medianAbsLog10Error: quantile(abs, 0.5), medianSignedLog10Error: quantile(errs, 0.5),

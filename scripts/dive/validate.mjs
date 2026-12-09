@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { nodeFetchJson } from '../../js/dive/data.js';
 import { createEngine } from '../../js/dive/engine.js';
 import { profileDomain, relevance, findComparables } from '../../js/dive/comparables.js';
-import { temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles } from '../../js/dive/validation.js';
+import { temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles, evaluateHypotheses, cohenKappa, judgeHypothesis, wilson } from '../../js/dive/validation.js';
 import { normalizePackage, validatePackage } from '../../js/dive/evidence.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -37,7 +37,27 @@ for (const [query, labelled] of Object.entries(labels.queries)) {
     judgements.push({ query, candidate: rec.domain, label: labelled[rec.domain] || 'E', predicted: rel.cls, rank: idx >= 0 ? idx : null, excludedFor: rel.exclusions });
   }
 }
-report.retrieval = { labels: 'v0, single reviewer', ...retrievalMetrics(judgements), disagreements: judgements.filter(j => j.label !== j.predicted).map(j => ({ query: j.query, candidate: j.candidate, label: j.label, predicted: j.predicted, note: j.excludedFor.join('; ') || null })) };
+const hyp = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/dive/threshold-hypotheses.v1.json'), 'utf8'));
+// Second, independent reviewer: an optional file with labels for the same pairs, written
+// without access to the first reviewer's labels. Agreement is reported with Cohen's kappa
+// and every material disagreement (a pair one reviewer would show and the other would not)
+// is listed for resolution; neither reviewer's labels are overwritten.
+const secondPath = path.join(ROOT, 'tests/fixtures/dive/relevance-labels.v0.second-reviewer.json');
+let secondReview = { status: 'PENDING: no independent second-reviewer label file yet' };
+if (fs.existsSync(secondPath)) {
+  const second = JSON.parse(fs.readFileSync(secondPath, 'utf8'));
+  const pairs = [], material = [];
+  for (const j of judgements) {
+    const b = second.queries?.[j.query]?.[j.candidate] || 'E';
+    pairs.push([j.label, b]);
+    if (['A', 'B', 'C'].includes(j.label) !== ['A', 'B', 'C'].includes(b)) material.push({ query: j.query, candidate: j.candidate, reviewer_a: j.label, reviewer_b: b });
+  }
+  const k = cohenKappa(pairs);
+  const h = hyp.relevance_hypotheses[0];
+  secondReview = { status: 'COMPARED', reviewer_b: second.reviewer || 'unnamed', ...k, material_disagreements: material,
+    [h.id]: judgeHypothesis({ interval: k?.kappaCI ?? null, n: k?.n || 0, minSample: h.min_sample, min: h.min }) };
+}
+report.retrieval = { labels: 'v0, single reviewer', second_review: secondReview, ...retrievalMetrics(judgements), disagreements: judgements.filter(j => j.label !== j.predicted).map(j => ({ query: j.query, candidate: j.candidate, label: j.label, predicted: j.predicted, note: j.excludedFor.join('; ') || null })) };
 
 // 2. Financial estimation on production evidence
 const prodCal = engine.evidence.records.filter(r => r.usable_for_calibration);
@@ -45,6 +65,7 @@ report.financial_production = {
   calibration_eligible_records: prodCal.length,
   activation: engine.activation,
   result: prodCal.length < 2 ? 'NOT RUN: insufficient sample (no calibration-eligible transactions in the approved package)' : 'see metrics',
+  hypotheses: evaluateHypotheses({ answered: 0 }, hyp.hypotheses),
 };
 
 // 3. Synthetic code-path run (leave-one-out style on a temporal split)
@@ -73,6 +94,7 @@ report.financial_synthetic = {
   metrics_second_half: priceMetrics([...evalRows, ...rows.filter(r => r.abstained)], { minSample: 30 }),
   by_segment: breakdown(evalRows, r => r.segment, list => priceMetrics(list, { minSample: 10 })),
 };
+report.financial_synthetic.hypotheses_code_path_only = evaluateHypotheses(report.financial_synthetic.metrics_second_half, hyp.hypotheses);
 
 // 4. Ownership neutrality: each SOHADOT-owned probe is paired with the first
 // non-owned word from the extended list that has the same length, lexical
@@ -113,6 +135,9 @@ console.log(`  retrieval (labels v0, ${r.queries} queries, ${r.n} pairs): precis
 console.log(`  financial (production): ${report.financial_production.result}`);
 const s = report.financial_synthetic.metrics_second_half;
 console.log(`  financial (SYNTHETIC code path): answered ${s.answered}/${s.n}, coverage ${fmt(s.intervalCoverage)}, median |log10 err| ${fmt(s.medianAbsLog10Error)}`);
+console.log(`  threshold hypotheses (production): ${report.financial_production.hypotheses.map(h => `${h.id} ${h.result}`).join(', ')}`);
+console.log(`  threshold hypotheses (SYNTHETIC code path only): ${report.financial_synthetic.hypotheses_code_path_only.map(h => `${h.id} ${h.result}`).join(', ')}`);
+console.log(`  second relevance review: ${secondReview.status}${secondReview.kappa != null ? `, kappa ${fmt(secondReview.kappa)}, ${secondReview.material_disagreements.length} material disagreement(s)` : ''}`);
 console.log(`  ownership neutrality: ${report.neutrality.passed ? 'PASS' : 'FAIL'}`);
 function fmt(x) { return x == null ? 'n/a' : (Math.round(x * 1000) / 1000).toString(); }
 // Gates: ownership neutrality, and no irrelevant comparable may be shown.

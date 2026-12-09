@@ -67,35 +67,67 @@ the build if the status changes without them.
 7. **Re-validation.** Required for every new package version that adds
    eligible records, every method change, and at least once a year.
 
-## Proposed thresholds and acceptance criteria (not active)
+## Experimental threshold hypotheses (not activation criteria)
 
-These are proposals for General Management. They are **not** written into
-`calibration.json`, where every threshold remains `null`, and they activate
-nothing.
+The figures below are **experimental hypotheses**, recorded in
+`research/dive/threshold-hypotheses.v1.json`. They are not production
+activation criteria: they never change `calibration.json`, where every
+threshold remains `null`, and they activate nothing. They will be tested on
+eligible independent evidence before any final threshold is proposed.
 
-| Threshold | Proposal | Reason |
-|---|---|---|
-| `min_comparables_per_estimate` | 5, at least 3 of them Class A, from at least 2 independent sources and 2 calendar years | a median of fewer than 5 sales is driven by one or two transactions; the source and year spread guards against one reporter or one market cycle. The code enforces the count today; the class, source and year conditions would be added before activation |
-| `min_segment_validation_sample` | 30 holdout sales | below this a segment's error quantiles are too unstable; the segment uses the overall interval and says so (already the code's default minimum in `priceMetrics`) |
-| `max_interval_ratio` | 4 (upper bound at most 4× the lower bound) | a wider range carries too little information to state as a price; the result is shown as insufficient evidence instead |
+| Hypothesis | Metric | Region | Minimum sample |
+|---|---|---|---|
+| H1 | median absolute log10 error | ≤ 0.30 (within about 2×) | 30 answered sales |
+| H2 | median signed log10 error | −0.10 to +0.10 (no bias beyond about 26%) | 30 answered sales |
+| H3 | coverage of the nominal 80% interval | 0.70 to 0.90 | 30 answered sales |
+| H4 | two-reviewer agreement on relevance classes (Cohen's kappa) | ≥ 0.60 | 50 labelled pairs |
 
-A validation report would be proposed for acceptance only if, on the frozen
-holdout:
+Structural proposals tested alongside them: at least 5 comparables per
+estimate (at least 3 Class A, from at least 2 independent lineages and 2
+calendar years); at least 30 holdout sales before a segment gets its own
+interval; an upper bound at most 4× the lower bound; a holdout of at least
+100 eligible sales. The code enforces only the comparable count today.
 
-| Criterion | Proposal |
-|---|---|
-| Holdout size | at least 100 eligible sales overall |
-| Median absolute log10 error | at most 0.30 (within about 2×) |
-| Signed bias (median log10 error) | between −0.10 and +0.10 (no systematic over- or undervaluation beyond about 26%) |
-| Coverage of the nominal 80% interval | between 0.70 and 0.90 |
-| Precision of shown comparables | at least 0.95, with irrelevant-comparable rejection at 1.0 |
-| Relevance-label agreement | Cohen's kappa at least 0.6 between the two reviewers |
-| Ownership neutrality | PASS |
+### Statistical interpretation
 
-Segments that miss a criterion stay in the insufficient-evidence state even
-if the overall report is accepted.
+- Every tested metric carries a 95% interval: the Wilson score interval
+  for proportions (coverage, abstention) and a seeded percentile bootstrap
+  with 2,000 resamples for medians and 1,000 for kappa, so a run is
+  reproducible.
+- **SUPPORTED** means the whole interval lies inside the hypothesised
+  region; **CONTRADICTED** means the whole interval lies outside it;
+  **INCONCLUSIVE** means the interval straddles a bound; **NOT_TESTED**
+  means the sample is below its minimum. A point value inside the region
+  with an interval that crosses a bound is not support.
+- Precision limits are explicit: with 100 holdout sales, an observed
+  coverage of 0.80 has a 95% interval of about 0.71 to 0.87, so H3 can only
+  be supported with at least that many sales, and narrower regions would
+  need far more.
+- Results from the synthetic fixture are reported as "code path only" and
+  never count for or against a hypothesis.
+- Segments are judged separately. Many segments are tested at once, so a
+  single SUPPORTED segment among many is treated as exploratory, not as
+  evidence for that segment.
+- Final thresholds are proposed only from SUPPORTED results on a frozen,
+  independent holdout, and then set by General Management.
+
+### Current status (engine 3.0.0)
+
+H1 to H3: NOT_TESTED on production evidence (no calibration-eligible sales)
+and NOT_TESTED on the synthetic code path (29 answered sales, below 30).
+H4: pending an independent second reviewer.
+
+## Second relevance review
+
+A second reviewer labels the same query–candidate pairs in
+`tests/fixtures/dive/relevance-labels.v0.second-reviewer.json`, without
+seeing the first labels. `scripts/dive/validate.mjs` reports Cohen's kappa
+with its interval and lists every material disagreement (one reviewer would
+show the candidate as A to C and the other would not). Neither file is
+overwritten; disagreements are resolved by recorded decision, not by
+averaging.
 
 ## Open items
 
-- A second independent reviewer for the relevance labels.
+- The second relevance review (H4).
 - An independent holdout drawn from approved exports of the private registry.
