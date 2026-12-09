@@ -58,7 +58,7 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
         onProgress?.({ stage: 'registration', result: next.registration });
       }
       if (crossTld) {
-        next.crossTld = await analyzeCrossTld(report.identity, report.semantic, data, { extensions, fetchImpl, limiter, usageEndpoint, includeDns, now, onProgress: row => onProgress?.({ stage: 'crossTld', row }) });
+        next.crossTld = await analyzeCrossTld(report.identity, report.semantic, data, { extensions, lexical: report.lexical, fetchImpl, limiter, usageEndpoint, includeDns, now, onProgress: row => onProgress?.({ stage: 'crossTld', row }) });
       }
       if (next.registration?.state === 'registered' && next.registration.parkingIndicator) next.usage = { state: 'parked', source: 'RDAP nameservers' };
       return assemble(next, engine);

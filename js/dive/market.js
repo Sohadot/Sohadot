@@ -17,7 +17,7 @@
 // of the same domain observe one asset at two dates, and even a repeat-sale
 // pair is a single observation, not a trend.
 
-import { PRICE_TIERS } from './evidence.js';
+import { PRICE_TIERS, ESTABLISHED_MECHANISMS } from './evidence.js';
 
 const BANDS = PRICE_TIERS;
 
@@ -42,7 +42,9 @@ function groupCount(records, key) {
 // (`resale_of`) between two distinct transaction identities; a shared name and two dates are
 // not enough. Unlinked sales of the same name are listed as unresolved, without any comparison.
 // A linked step is compared only when both observations are commensurable: same original
-// currency, same transaction type, same amount basis, domain-only scope and disclosed amounts.
+// currency, same transaction classification, same amount basis, the same established detailed
+// mechanism (an auction is not compared with a direct sale; an unknown mechanism is never
+// assumed), domain-only scope and disclosed amounts.
 // Otherwise the step is indeterminate and no ratio or direction is given. Amounts stay in their
 // original currency and are never converted, adjusted for inflation or annualised.
 const APPROX = ['rounded', 'approximate'];
@@ -53,7 +55,7 @@ function obs(r) {
   return { tx_id: r.tx_id, sale_date: r.sale_date || null, date_precision: r.sale_date_precision || r.date_precision, date_kind: r.date_kind || null,
     reported_date: r.reported_date || null, date_bounds: r.date_bounds || null,
     amount: r.sale_price, currency: r.currency, price_precision: r.price_precision || 'exact',
-    transaction_type: r.transaction_type || null, amount_basis: r.amount_basis || null, transaction_scope: r.transaction_scope,
+    transaction_type: r.transaction_type || null, transaction_mechanism: r.transaction_mechanism || null, amount_basis: r.amount_basis || null, transaction_scope: r.transaction_scope,
     market_side: r.market_side || null, venue_class: r.venue_class || null, marketplace: r.marketplace || null,
     source_reference: r.source_reference || null, lineage: r.lineage || null };
 }
@@ -71,7 +73,12 @@ export function elapsedMonths(a, b) {
 function step(a, b) {
   const reasons = [];
   if (a.currency !== b.currency) reasons.push(`different currencies (${a.currency}, ${b.currency})`);
-  if ((a.transaction_type || null) !== (b.transaction_type || null)) reasons.push('different transaction mechanisms');
+  // The general classification and the detailed mechanism are separate conditions: matching
+  // classifications (e.g. both settled domain-only sales) say nothing about how each was sold.
+  if ((a.transaction_type || null) !== (b.transaction_type || null)) reasons.push('different transaction classifications');
+  const ma = a.transaction_mechanism || null, mb = b.transaction_mechanism || null;
+  if (!ESTABLISHED_MECHANISMS.includes(ma) || !ESTABLISHED_MECHANISMS.includes(mb)) reasons.push('detailed transaction mechanism not established for both sales');
+  else if (ma !== mb) reasons.push(`different transaction mechanisms (${ma.replace(/_/g, ' ')}, ${mb.replace(/_/g, ' ')})`);
   if ((a.amount_basis || null) !== (b.amount_basis || null)) reasons.push('different amount bases');
   if (a.transaction_scope !== 'domain_only' || b.transaction_scope !== 'domain_only') reasons.push('not both domain-only');
   if ([a, b].some(r => r.sale_price == null || r.price_precision === 'undisclosed')) reasons.push('amount not disclosed');
@@ -124,7 +131,7 @@ export function repeatSales(records) {
   return {
     domains: chains, unresolved, counts,
     note: chains.length
-      ? 'Linked repeat sales only, in original currency as recorded; not converted, not adjusted for inflation and not annualised. A step is compared only when currency, transaction mechanism and amount basis match. The change can also reflect the buyer, venue, development of the name and which sales were reported. One pair, or a few, is not a market trend.'
+      ? 'Linked repeat sales only, in original currency as recorded; not converted, not adjusted for inflation and not annualised. A step is compared only when currency, transaction classification, amount basis and the detailed transaction mechanism match, and both mechanisms are established. The change can also reflect the buyer, venue, development of the name and which sales were reported. One pair, or a few, is not a market trend.'
       : 'No linked repeat sales of the same domain are available in the approved package.',
   };
 }
