@@ -64,22 +64,50 @@ function registrarOf(entities) {
 
 const CAUTION_STATUSES = ['pending delete', 'redemption period', 'server hold', 'client hold', 'inactive', 'pending transfer', 'pending restore', 'auto renew period'];
 
+// Lifecycle stage of the current registration, read from RDAP status codes (RFC 8056
+// mapping of EPP statuses) and the published expiry date. Each stage says what it means
+// and what it does not.
+const LIFECYCLE = [
+  ['pending_delete', s => s.some(x => x.includes('pending delete')), 'The registry has scheduled the name for deletion.', 'Deletion is not certain until it happens, and the name may be restricted or re-registered immediately afterwards.'],
+  ['redemption', s => s.some(x => x.includes('redemption period') || x.includes('pending restore')), 'The registration has been deleted by the registrar and can still be restored by the registrant.', 'The name is not available while it can be restored.'],
+  ['on_hold', s => s.some(x => x.includes('server hold') || x.includes('client hold')), 'The name is on hold and does not resolve in DNS.', 'A hold has many causes (unpaid renewal, dispute, verification); the reason is not published.'],
+  ['transfer_pending', s => s.some(x => x.includes('pending transfer')), 'A registrar transfer is in progress.', 'A registrar transfer is not necessarily a change of owner.'],
+  ['grace', s => s.some(x => x.includes('auto renew period') || x.includes('renew period')), 'The registration is in a renewal grace period.', 'The registrant can usually still renew; the outcome is not known.'],
+];
+
+export function lifecycleOf(status, expires, now = new Date()) {
+  for (const [stage, test, meaning, limit] of LIFECYCLE) if (test(status)) return { stage, meaning, limit, basis: 'RDAP status codes' };
+  if (expires && new Date(expires) < now) return { stage: 'past_expiry', meaning: 'The published expiry date has passed.', limit: 'Registries often publish the expiry date late; the name may already be renewed.', basis: 'RDAP expiration event' };
+  const days = expires ? Math.floor((new Date(expires) - now) / 864e5) : null;
+  const locked = status.some(x => x.includes('transfer prohibited'));
+  return {
+    stage: 'active',
+    meaning: `The registration is active${days !== null ? ` and expires in ${days} days` : ''}.${locked ? ' Transfers are locked, which is a common default protection.' : ''}`,
+    limit: 'An active registration says nothing about how the name is used.',
+    basis: expires ? 'RDAP status codes and expiration event' : 'RDAP status codes',
+    expiresInDays: days,
+  };
+}
+
 export function parseRdapDomain(json, { now = new Date(), parkingSuffixes = [] } = {}) {
   const created = eventDate(json.events, 'registration');
   const expires = eventDate(json.events, 'expiration');
   const changed = eventDate(json.events, 'last changed');
+  const reregistered = eventDate(json.events, 'reregistration');
+  const transferred = eventDate(json.events, 'transfer');
   const status = (json.status || []).map(s => String(s).toLowerCase()).slice(0, 20);
   const nameservers = (json.nameservers || []).map(n => String(n.ldhName || '').toLowerCase()).filter(Boolean).slice(0, 13);
   const parking = nameservers.map(ns => parkingSuffixes.find(p => ns === p || ns.endsWith('.' + p))).find(Boolean) || null;
   const ageYears = created ? (now - new Date(created)) / (365.25 * 864e5) : null;
   return {
     ldhName: json.ldhName ? String(json.ldhName).toLowerCase() : null,
-    created, expires, changed,
+    created, expires, changed, reregistered, transferred,
     currentRegistrationAgeYears: ageYears !== null && ageYears >= 0 ? Math.floor(ageYears * 10) / 10 : null,
     registrar: registrarOf(json.entities),
     status, flags: status.filter(s => CAUTION_STATUSES.some(c => s.includes(c))),
     nameservers, parkingIndicator: parking,
     dnssec: json.secureDNS?.delegationSigned ?? null,
+    lifecycle: lifecycleOf(status, expires, now),
   };
 }
 
@@ -127,8 +155,51 @@ export async function lookupRegistration(asciiDomain, data, { fetchImpl = global
     ...out, state: 'registered', ...facts,
     interpretation: {
       age: facts.created ? `The current registration began on ${facts.created.slice(0, 10)}. Earlier registrations, if any, are not visible in RDAP.` : 'The registry did not publish a creation date.',
+      reregistration: facts.reregistered ? `The registry records a re-registration on ${facts.reregistered.slice(0, 10)}: the name was registered before, deleted and registered again.` : null,
+      transfer: facts.transferred ? `The registry records a registrar transfer on ${facts.transferred.slice(0, 10)}. A registrar transfer is not necessarily a change of owner.` : null,
       firstRegistration: 'Not established: the earliest documented registration requires historical sources that are not integrated.',
       continuity: 'Not verified: continuous registration since the creation date cannot be confirmed from RDAP alone.',
     },
   };
+}
+
+// Registration history: what the current registry record shows, set against the earliest
+// documented evidence available here (the domain's own documented sales, already filtered
+// by display permission). The current creation date is never presented as the first-ever
+// registration; a documented sale before it is reported as evidence of an earlier one.
+export function registrationHistory(registration, ownHistory = []) {
+  const created = registration?.state === 'registered' ? registration.created : null;
+  const dated = (ownHistory || []).filter(s => s.date_bounds?.lo || s.sale_date);
+  const lo = s => s.date_bounds?.lo || s.sale_date?.slice(0, 7);
+  const hi = s => s.date_bounds?.hi || s.sale_date?.slice(0, 7);
+  const earliest = dated.slice().sort((a, b) => lo(a).localeCompare(lo(b)))[0] || null;
+  const out = {
+    currentCreated: created,
+    earliestDocumented: earliest ? { kind: 'documented sale', from: lo(earliest), to: hi(earliest), domain: earliest.domain, tx_id: earliest.tx_id, source: earliest.source_reference?.title || earliest.marketplace || 'documented sale' } : null,
+    relation: 'unknown',
+    facts: [],
+    interpretations: [],
+    gaps: [],
+  };
+  if (created) out.facts.push({ fact: `Current registration created ${created.slice(0, 10)}`, source: 'RDAP' });
+  if (registration?.reregistered) out.facts.push({ fact: `Re-registration recorded ${registration.reregistered.slice(0, 10)}`, source: 'RDAP' });
+  if (earliest) out.facts.push({ fact: `Earliest documented sale of this domain: ${out.earliestDocumented.from === out.earliestDocumented.to ? out.earliestDocumented.from : `between ${out.earliestDocumented.from} and ${out.earliestDocumented.to}`}`, source: out.earliestDocumented.source });
+  if (earliest && created) {
+    const c = created.slice(0, 7);
+    if (hi(earliest) < c) {
+      out.relation = 'evidence_predates_current_registration';
+      out.interpretations.push(`A documented sale (${hi(earliest)} at the latest) predates the current registration (${c}). The name was held before the current record began: the current record follows a later re-registration, or the registry reset its creation date.`);
+    } else if (lo(earliest) >= c) {
+      out.relation = 'evidence_within_current_registration';
+      out.interpretations.push('The documented sales fall within the current registration. Whether the name was registered before it is not established.');
+    } else {
+      out.relation = 'overlapping';
+      out.interpretations.push('The date of the earliest documented sale overlaps the start of the current registration; their order cannot be determined.');
+    }
+  }
+  if (!created && registration?.state !== 'registered') out.gaps.push('The current registry record was not retrieved.');
+  out.gaps.push('No independent historical source (web archive or historical registration records) is integrated, so the first-ever registration date is not established.');
+  if (!earliest) out.gaps.push('No documented sale of this domain is available here.');
+  out.gaps.push('Continuous registration between dates cannot be verified from these sources.');
+  return out;
 }

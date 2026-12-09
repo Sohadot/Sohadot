@@ -179,7 +179,7 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
     const item = {
       tx_id: record.tx_id, domain: record.domain, displayDomain: cand.identity.registrable?.unicode || record.domain,
       price_usd: record.price_usd, price_original: record.currency !== 'USD' ? `${record.sale_price.toLocaleString('en-US')} ${record.currency}` : null,
-      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision, year: record.year ?? null,
+      fx_method: record.fx_method, sale_date: record.sale_date, date_precision: record.date_precision, date_bounds: record.date_bounds || null, year: record.year ?? null,
       marketplace: record.marketplace, venue_class: record.venue_class, market_side: record.market_side,
       evidence_status: record.evidence_status, source_reference: record.source_reference, price_precision: record.price_precision,
       relevance: rel.cls, semanticClass: rel.semanticClass, relevanceLabel: CLASS_LABELS[rel.cls], reasons: rel.reasons, features: rel.features, exclusions: rel.exclusions,
