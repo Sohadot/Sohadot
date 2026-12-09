@@ -22,6 +22,15 @@ const MORPH_RULES = [
   ['er', ''], ['er', 'e'], ['est', ''], ['est', 'e'], ['ly', ''],
 ];
 
+// Regular plural and inflection endings of the languages in the common-word list
+// (fr, es, de, it, pt), applied only to a word that nothing else recognises and only
+// when the remaining base is itself on that list. German umlauts reach this point with
+// their diacritics removed ("bücher" -> "bucher") or written out ("buecher").
+const FOREIGN_FORM_RULES = [
+  ['nen', ''], ['en', ''], ['er', ''], ['es', ''], ['n', ''], ['e', ''], ['s', ''], ['x', ''],
+  ['i', 'o'], ['e', 'a'],
+];
+
 export function characterProfile(label) {
   const chars = Array.from(label);
   const letters = chars.filter(c => /[a-z]/.test(c)).length;
@@ -133,12 +142,38 @@ export class Lexicon {
     const given = this.names.given.has(word), surname = this.names.surnames.has(word);
     const geo = this.lex.geo.get(word) || null;
     const acronym = this.lex.acronyms.get(word) || null;
-    if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) return null;
+    if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) {
+      const form = this.foreignForm(word);
+      if (!form) return null;
+      return {
+        word, lemma: form, wordnet: null, common: false, extended: false, multilingual: true, inflected: true,
+        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0,
+        sources: [`form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`],
+      };
+    }
     return {
       word, lemma, wordnet: entry, common, extended, multilingual,
       given, surname, geo, acronym, sources, alternative,
       frequency: entry ? entry.f : 0,
     };
+  }
+
+  // A regular inflected form of a word on the common-word list, or null. Bases shorter
+  // than four letters are not accepted, so short fragments are not read as foreign words.
+  foreignForm(word) {
+    if (word.length < 5) return null;
+    const variants = [word];
+    const unfolded = word.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+    if (unfolded !== word) variants.push(unfolded);
+    for (const v of variants) {
+      if (v !== word && v.length >= 4 && this.multi.words.has(v)) return v;
+      for (const [suffix, repl] of FOREIGN_FORM_RULES) {
+        if (!v.endsWith(suffix)) continue;
+        const base = v.slice(0, -suffix.length) + repl;
+        if (base.length >= 4 && base !== v && this.multi.words.has(base)) return base;
+      }
+    }
+    return null;
   }
 
   // Cost of using `word` as one segment; lower is better. Unknown chunks are
@@ -154,7 +189,7 @@ export class Lexicon {
     if (info.wordnet) return 1.35;
     if (info.geo || info.given || info.surname) return 1.3;
     if (info.extended) return 1.6;
-    if (info.multilingual) return 1.8;
+    if (info.multilingual) return info.inflected ? 2.1 : 1.8;
     return 3;
   }
 
@@ -163,9 +198,14 @@ export class Lexicon {
     // near-best segmentations (ambiguity).
     const n = text.length;
     const infos = new Map();
+    // An inflected foreign form is accepted only for the whole run: inside a split it
+    // too easily turns a fragment of an unknown word into a foreign plural.
     const get = async (i, j) => {
       const key = `${i}:${j}`;
-      if (!infos.has(key)) infos.set(key, await this.lookup(text.slice(i, j)));
+      if (!infos.has(key)) {
+        const info = await this.lookup(text.slice(i, j));
+        infos.set(key, info?.inflected && !(i === 0 && j === n) ? null : info);
+      }
       return infos.get(key);
     };
     const best = Array(n + 1).fill(null);
@@ -177,7 +217,9 @@ export class Lexicon {
         const word = text.slice(i, j);
         const info = await get(i, j);
         if (!info && word.length > 1 && j - i < n && !(i === 0 || j === n)) continue;
-        const c = this.segmentCost(info, word);
+        // An interior "n" between two words is read as the contraction of "and"
+        // ("rock n roll", "bio n tech"); elsewhere a single letter keeps its high cost.
+        const c = word === 'n' && i > 0 && j < n ? 3 : this.segmentCost(info, word);
         for (const prev of best[i]) candidates.push({ cost: prev.cost + c, parts: [...prev.parts, [i, j]] });
       }
       candidates.sort((a, b) => a.cost - b.cost);
@@ -187,7 +229,11 @@ export class Lexicon {
     const out = [];
     for (const cand of finals) {
       const segs = [];
-      for (const [i, j] of cand.parts) segs.push({ text: text.slice(i, j), info: await get(i, j) });
+      for (const [i, j] of cand.parts) {
+        const seg = { text: text.slice(i, j), info: await get(i, j) };
+        if (seg.text === 'n' && i > 0 && j < n) seg.connector = 'and';
+        segs.push(seg);
+      }
       out.push({ cost: Math.round(cand.cost * 100) / 100, segments: segs });
     }
     return out;
@@ -285,7 +331,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
       if (/^\d+$/.test(run)) { segments.push({ text: run, kind: 'number', info: null }); continue; }
       const segs = await lx.segment(run);
       const top = segs[0];
-      top.segments.forEach(s => segments.push({ ...s, kind: s.info ? 'word' : 'unknown' }));
+      top.segments.forEach(s => segments.push({ ...s, kind: s.connector ? 'connector' : s.info ? 'word' : 'unknown' }));
       for (const alt of segs.slice(1)) {
         const fullyKnown = alt.segments.every(s => s.info);
         if (fullyKnown && alt.cost - top.cost <= 0.7 && alt.segments.length > 0) {
@@ -321,6 +367,11 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     result.pronounceability = { level: worst.level === 'difficult' && result.segments.some(s => s.acronym) ? 'pronounceable' : worst.level, reasons: worst.reasons, basis: 'judged per word' };
   }
   knownWords.length = 0; knownWords.push(...knownWordsNow);
+  result.segments.forEach((s, i) => {
+    if (s.kind !== 'connector') return;
+    const before = result.segments[i - 1]?.text, after = result.segments[i + 1]?.text;
+    result.interpretations.push(`The single "${s.text}" between "${before}" and "${after}" may be a contraction of "${s.reading}" (as in "rock n roll"); it may also be an abbreviation. This reading is uncertain.`);
+  });
   const isSingle = result.segments.length === 1 && knownWords.length === 1;
   const knownLetters = knownWords.reduce((n, s) => n + s.text.length, 0);
   unknown = result.segments.filter(s => s.kind === 'unknown');
@@ -426,12 +477,15 @@ export async function analyzeLexical(identity, data, lexicon = null) {
 function describeSegment(s, lex) {
   if (s.kind === 'number') return { text: s.text, kind: 'number', sources: ['character analysis'] };
   const info = s.info;
+  if (s.kind === 'connector') {
+    return { text: s.text, kind: 'connector', reading: s.connector, sources: [`possibly a contraction of "${s.connector}"`] };
+  }
   if (!info) return { text: s.text, kind: 'unknown', sources: [] };
   const reg = registerOf(info, lex);
   return {
     text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
     common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual,
-    given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
+    inflected: !!info.inflected, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
     collocation: info.wordnet?.c || null,
