@@ -28,6 +28,20 @@ const DISCLOSURE = {
 let engine = null;
 let current = null;
 
+// Evidence kinds shown next to each list, so a reader can tell what was observed from what
+// was reasoned. Text labels, not colour alone, carry the distinction.
+export const EVIDENCE_KINDS = {
+  fact: ['Recorded fact', 'Read from a cited reference or registry record (dictionary, registry, character analysis).'],
+  reported: ['Reported evidence', 'A sale or event as reported by its source; not every report has been independently verified.'],
+  interpretation: ['Interpretation', 'Reasoned by the engine from the facts; a possibility, not an observation.'],
+  context: ['Context', 'Background observations about the market; not evidence about this name.'],
+  unknown: ['Unknown', 'Not established by the available sources.'],
+  insufficient: ['Insufficient evidence', 'The evidence needed for this conclusion is not available; nothing is substituted.'],
+};
+const kind = k => `<span class="dv-kind dv-kind-${k}" title="${esc(EVIDENCE_KINDS[k][1])}">${esc(EVIDENCE_KINDS[k][0])}</span>`;
+const kindLegend = () => `<details class="dv-legend"><summary>How to read the labels</summary><dl class="dv-dl">${Object.keys(EVIDENCE_KINDS).map(k => `<dt>${kind(k)}</dt><dd>${esc(EVIDENCE_KINDS[k][1])}</dd>`).join('')}</dl></details>`;
+const DIM_KIND = { assessed: 'interpretation', estimated: 'interpretation', evidence_insufficient: 'insufficient', indicators_only: 'interpretation', not_applicable: 'unknown' };
+
 function section(id, kicker, title, body, { open = true } = {}) {
   return `<details class="dv-section" id="dv-${id}"${open ? ' open' : ''}>
     <summary><span class="block-kicker">${esc(kicker)}</span><span class="dv-title">${esc(title)}</span></summary>
@@ -49,9 +63,9 @@ function renderIdentity(r) {
     ['Script', esc(id.scripts.scripts.join(', ')) + (id.scripts.mixed ? ' · mixed scripts' : '') + (id.scripts.confusable ? ' · contains look-alike characters' : '')],
   ];
   if (id.subdomain) rows.push(['Subdomain removed', esc(id.subdomain)]);
-  return `<dl class="dv-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
+  return `<p>${kind('fact')} <span class="dv-src">from the registry's RDAP record</span></p><dl class="dv-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
     ${id.notes?.length ? `<div class="dv-note">${list(id.notes, esc)}</div>` : ''}
-    ${factList(id.facts)}`;
+    ${id.facts?.length ? `<div class="dv-label">${kind('fact')}</div>` : ''}${factList(id.facts)}`;
 }
 
 function renderLexical(r) {
@@ -76,18 +90,18 @@ function renderLexical(r) {
       </dl></div>
     </div>
     ${segRows ? `<div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Word</th><th>Rarity</th><th>Register</th><th>Source</th></tr></thead><tbody>${segRows}</tbody></table></div>` : ''}
-    ${meanings ? `<div class="dv-label">Meanings (observed)</div>${meanings}` : ''}
-    ${sm.industries.length ? `<div class="dv-label">Industry relevance</div>${list(sm.industries, i => `<strong>${esc(i.label)}</strong> ${level(i.strength)} <span class="dv-src">${esc((i.evidence || []).map(e => e.via).join('; '))}</span>`)}` : ''}
-    ${sm.interpretations?.length || lx.interpretations?.length ? `<div class="dv-label">Interpretation (reasoned, not observed)</div>${list([...(lx.interpretations || []), ...(sm.interpretations || [])], esc)}` : ''}
+    ${meanings ? `<div class="dv-label">${kind('fact')} Meanings</div>${meanings}` : ''}
+    ${sm.industries.length ? `<div class="dv-label">${kind('interpretation')} Industry relevance</div>${list(sm.industries, i => `<strong>${esc(i.label)}</strong> ${level(i.strength)} <span class="dv-src">${esc((i.evidence || []).map(e => e.via).join('; '))}</span>`)}` : ''}
+    ${sm.interpretations?.length || lx.interpretations?.length ? `<div class="dv-label">${kind('interpretation')} Interpretation</div>${list([...(lx.interpretations || []), ...(sm.interpretations || [])], esc)}` : ''}
     ${limitations([...(lx.limitations || []), ...(sm.limitations || [])])}`;
 }
 
 function historyHtml(h) {
   if (!h) return '';
   return `<div class="dv-label">Registration history</div>
-    ${h.facts.length ? `<p class="dv-src">Recorded facts</p>${factList(h.facts)}` : ''}
-    ${h.interpretations.length ? `<p class="dv-src">Interpretation</p>${list(h.interpretations, esc)}` : ''}
-    <p class="dv-src">Not established</p>${list(h.gaps, esc)}`;
+    ${h.facts.length ? `<p>${kind(h.facts.some(f => f.source !== 'RDAP') ? 'reported' : 'fact')}</p>${factList(h.facts)}` : ''}
+    ${h.interpretations.length ? `<p>${kind('interpretation')}</p>${list(h.interpretations, esc)}` : ''}
+    <p>${kind('unknown')}</p>${list(h.gaps, esc)}`;
 }
 
 function renderRegistration(r) {
@@ -132,10 +146,10 @@ function renderCommercial(r) {
   const c = r.commercial;
   const suit = Object.entries(c.suitability).map(([k, v]) => `<dt>${esc(k)} naming</dt><dd>${level(v.level)} <span class="dv-src">${esc(v.reasons.join(', '))}</span></dd>`).join('');
   return `<dl class="dv-dl">${suit}<dt>Market breadth</dt><dd>${words(c.breadth.level)} <span class="dv-src">${esc(c.breadth.reason)}</span></dd></dl>
-    ${c.buyers.length ? `<div class="dv-label">Possible buyer categories (reasoned possibilities, not identified buyers)</div>${list(c.buyers, b => `${esc(b.category)} <span class="dv-src">${esc(b.basis)}</span>`)}` : '<p>No buyer category follows from the name\'s meaning.</p>'}
-    ${c.useCases.length ? `<div class="dv-label">Use cases</div>${list(c.useCases, u => `${esc(u.useCase)} <span class="dv-src">${esc(u.basis)}</span>`)}` : ''}
-    ${c.brandArchitecture.length ? `<div class="dv-label">Brand architecture</div>${list(c.brandArchitecture, b => `${esc(b.option)} <span class="dv-src">${esc(b.basis)}</span>`)}` : ''}
-    ${c.strategic.length ? `<div class="dv-label">Strategic indicators</div>${list(c.strategic, s => `${esc(s.indicator)} <span class="dv-src">${esc(s.meaning)}</span>`)}` : ''}
+    ${c.buyers.length ? `<div class="dv-label">${kind('interpretation')} Possible buyer categories (not identified buyers)</div>${list(c.buyers, b => `${esc(b.category)} <span class="dv-src">${esc(b.basis)}</span>`)}` : '<p>No buyer category follows from the name\'s meaning.</p>'}
+    ${c.useCases.length ? `<div class="dv-label">${kind('interpretation')} Use cases</div>${list(c.useCases, u => `${esc(u.useCase)} <span class="dv-src">${esc(u.basis)}</span>`)}` : ''}
+    ${c.brandArchitecture.length ? `<div class="dv-label">${kind('interpretation')} Brand architecture</div>${list(c.brandArchitecture, b => `${esc(b.option)} <span class="dv-src">${esc(b.basis)}</span>`)}` : ''}
+    ${c.strategic.length ? `<div class="dv-label">${kind('interpretation')} Strategic indicators</div>${list(c.strategic, s => `${esc(s.indicator)} <span class="dv-src">${esc(s.meaning)}</span>`)}` : ''}
     ${limitations(c.limitations)}`;
 }
 
@@ -156,17 +170,17 @@ function compRow(c, { own = false } = {}) {
 
 function renderComparables(r) {
   const c = r.comparables;
-  const groups = [['Direct comparables (A)', c.direct], ['Strong comparables (B)', c.strong], ['Contextual comparables (C) — market context only', c.context]]
-    .filter(([, l]) => l.length).map(([h, l]) => `<div class="dv-label">${esc(h)}</div><ul class="dv-comps">${l.map(x => compRow(x)).join('')}</ul>`).join('');
+  const groups = [['Direct comparables (A)', c.direct, 'reported'], ['Strong comparables (B)', c.strong, 'reported'], ['Contextual comparables (C) — market context only', c.context, 'context']]
+    .filter(([, l]) => l.length).map(([h, l, k]) => `<div class="dv-label">${kind(k)} ${esc(h)}</div><ul class="dv-comps">${l.map(x => compRow(x)).join('')}</ul>`).join('');
   const own = c.ownHistory.length
-    ? `<div class="dv-label">Documented sales of this domain</div><ul class="dv-comps">${c.ownHistory.map(x => compRow(x, { own: true })).join('')}</ul>`
+    ? `<div class="dv-label">${kind('reported')} Documented sales of this domain</div><ul class="dv-comps">${c.ownHistory.map(x => compRow(x, { own: true })).join('')}</ul>`
     : '';
   const excl = c.excludedRelevant.length
     ? `<p class="dv-src">Related by meaning but excluded from comparison: ${c.excludedRelevant.map(x => `${esc(x.displayDomain)} (${esc(x.exclusions.join('; '))})`).join(' · ')}.</p>`
     : '';
   return `<p><strong>${esc(c.explanation)}</strong></p>
     ${own}
-    ${groups || '<p class="dv-empty">Insufficient comparable sales evidence. No unrelated sale is substituted.</p>'}
+    ${groups || `<p class="dv-empty">${kind('insufficient')} Insufficient comparable sales evidence. No unrelated sale is substituted.</p>`}
     ${excl}
     <p class="dv-src">${esc(c.considered)} approved transactions considered · ${esc(c.weakCount)} weak (class D, never used) · ${esc(c.excludedCount)} excluded (class E). Comparables are ranked by relevance, never by price; equally relevant sales are spread across sale years${c.periodCoverage?.earliest ? ` (shown: ${esc(c.periodCoverage.earliest)} – ${esc(c.periodCoverage.latest)})` : ''}. Individual source provenance has not yet been independently verified for every sales record.</p>`;
 }
@@ -186,7 +200,7 @@ function repeatSalesHtml(rs) {
 
 function renderMarket(r) {
   const m = r.market;
-  if (m.state !== 'descriptive') return `<p>${esc(m.note || 'No approved market evidence is loaded.')}</p>${limitations(m.limitations)}`;
+  if (m.state !== 'descriptive') return `<p>${kind('context')} <span class="dv-src">Market-wide observations from the approved evidence; they describe the sample, not this name.</span></p><p>${esc(m.note || 'No approved market evidence is loaded.')}</p>${limitations(m.limitations)}`;
   const d = m.priceDistribution;
   const kv = arr => esc(arr.map(x => `${x.key || x.band}: ${x.n}`).join(' · '));
   return `<p>${esc(m.note)}</p>
@@ -210,7 +224,7 @@ function renderMarket(r) {
 function renderValuation(r) {
   const v = r.valuation;
   const cards = v.dimensions.map(d => `<div class="value-box dv-dim dv-dim-${esc(d.state)}">
-      <div class="vb-label">${esc(d.title)}</div>
+      <div class="vb-label">${esc(d.title)}</div><div>${kind(DIM_KIND[d.state] || 'interpretation')}</div>
       <div class="dv-dim-sum">${esc(d.summary)}</div>
       ${d.definition ? `<div class="vb-sub">${esc(d.definition)}</div>` : ''}
       ${d.detail?.factors ? list(d.detail.factors, f => `${level(f.effect)} <strong>${esc(f.name)}</strong>: ${esc(f.value)} <span class="dv-src">${esc(f.basis)}</span>`) : ''}
@@ -229,12 +243,12 @@ function renderLiquidityRisk(r) {
   const l = r.liquidity, k = r.risk;
   const links = k.searchLinks.map(s => { const u = safeUrl(s.url); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(s.name)}</a>` : esc(s.name); }).join(' · ');
   return `<div class="dv-grid2"><div>
-      <div class="dv-label">Liquidity indicators</div><div class="dv-big">${words(l.level)}</div>
+      <div class="dv-label">${kind('interpretation')} Liquidity indicators</div><div class="dv-big">${words(l.level)}</div>
       ${list(l.factors, f => `${level(f.level)} ${esc(f.name)} <span class="dv-src">${esc(f.basis)}</span>`)}
       <p class="dv-src">${esc(l.evidenceNote || '')} ${esc(l.rule)}</p>
       <div class="dv-label">Value–Liquidity Matrix</div><p><strong>${esc(l.matrix.cell)}</strong></p><p class="dv-src">${esc(l.matrix.explanation)}</p>
     </div><div>
-      <div class="dv-label">Risk indicators</div>
+      <div class="dv-label">${kind('interpretation')} Risk indicators (automated)</div>
       ${k.items.length ? list(k.items, i => `${level(i.level)} <strong>${esc(i.finding)}</strong> <span class="dv-src">${esc(i.basis)}${i.note ? ' — ' + esc(i.note) : ''}</span>`) : '<p>No automated risk indicator was triggered.</p>'}
       <p class="dv-src">Search trademark registers yourself: ${links}</p>
       ${limitations(k.limitations)}
@@ -245,7 +259,7 @@ function renderDevelopment(r) {
   const d = r.development;
   return `<p><strong>Development stage:</strong> ${esc(d.stageLabel)}</p>
     ${d.evidence?.length ? factList(d.evidence) : ''}
-    ${d.possibilities.length ? `<div class="dv-label">Defensible development paths (concepts, not realised value)</div>${list(d.possibilities, p => `<strong>${esc(p.label)}</strong> <span class="dv-src">${esc(p.rationale)}</span>`)}` : '<p>No clear development path follows from the name\'s meaning.</p>'}
+    ${d.possibilities.length ? `<div class="dv-label">${kind('interpretation')} Defensible development paths (concepts, not realised value)</div>${list(d.possibilities, p => `<strong>${esc(p.label)}</strong> <span class="dv-src">${esc(p.rationale)}</span>`)}` : '<p>No clear development path follows from the name\'s meaning.</p>'}
     ${limitations(d.limitations)}`;
 }
 
@@ -255,12 +269,12 @@ function renderConfidence(r) {
   return `<p class="dv-note">Confidence is reported separately from value. Each line says how well supported one part of the analysis is.</p>
     <div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Component</th><th>Confidence</th><th>Basis</th></tr></thead><tbody>${conf}</tbody></table></div>
     <details class="dv-trace"><summary>Full trace: facts, calculations, assumptions, interpretations</summary>
-      <div class="dv-label">Observed facts</div>${factList(t.facts)}
+      <div class="dv-label">${kind('fact')} Observed facts</div>${factList(t.facts)}
       <div class="dv-label">Calculated characteristics</div>${list(t.calculated, c => `${esc(c.item)} <span class="dv-src">${esc(c.method)}</span>`)}
-      ${t.evidence.length ? `<div class="dv-label">Documented evidence</div>${list(t.evidence, e => `${esc(e.item)} <span class="dv-src">${esc(e.source)}</span>`)}` : ''}
+      ${t.evidence.length ? `<div class="dv-label">${kind('reported')} Documented evidence</div>${list(t.evidence, e => `${esc(e.item)} <span class="dv-src">${esc(e.source)}</span>`)}` : ''}
       <div class="dv-label">Explicit assumptions</div>${list(t.assumptions, esc)}
-      ${t.interpretations.length ? `<div class="dv-label">Reasoned interpretations</div>${list(t.interpretations, esc)}` : ''}
-      <div class="dv-label">Known limitations</div>${list(t.limitations, esc)}
+      ${t.interpretations.length ? `<div class="dv-label">${kind('interpretation')} Reasoned interpretations</div>${list(t.interpretations, esc)}` : ''}
+      <div class="dv-label">${kind('unknown')} Known limitations</div>${list(t.limitations, esc)}
     </details>
     <p class="dv-src">SOHADOT DIVE ${esc(r.version)} · PSL ${esc(r.dataVersions.psl)} · lexicon ${esc(r.dataVersions.lexicon)} · evidence ${esc(r.dataVersions.evidence)} · calibration ${esc(r.dataVersions.calibration)} · ${esc(r.generatedAt)}</p>`;
 }
@@ -287,6 +301,7 @@ export async function renderReport(r, exts = []) {
     <div class="result-domain"><div class="result-name">${esc(r.identity.labelUnicode)}<span class="tld-part">.${esc(r.identity.suffixUnicode)}</span></div></div>
     ${r.identity.status !== 'valid' && r.identity.notes?.length ? `<div class="disclaimer dv-status">${list(r.identity.notes, esc)}</div>` : ''}
     <p class="dv-summary">${esc(r.summary)}</p>
+    ${kindLegend()}
     ${section('identity', 'Domain identity', 'Identity and normalisation', renderIdentity(r), { open: false })}
     ${section('lexical', 'Lexical & semantic', 'What the name is', renderLexical(r))}
     ${section('registration', 'Registration intelligence', 'Registry record', `<div id="dvRegBody">${renderRegistration(r)}</div>${r.registration?.state === 'not_requested' ? lookupControls(exts) : ''}`)}

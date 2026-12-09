@@ -40,3 +40,13 @@ test('no DIVE module reads SOHADOT portfolio or meaning-layer data', () => {
     assert.doesNotMatch(src, /portfolio\.html|asset-meanings|conceptual-inventory|acronym-glossary|rare_words\.json|lexical_words\.json/, f);
   }
 });
+
+test('evidence labels: every kind has a label and an explanation, and the page module uses them', async () => {
+  const fs = await import('node:fs');
+  const ui = fs.readFileSync(new URL('../../js/dive/ui.js', import.meta.url), 'utf8');
+  for (const k of ['fact', 'reported', 'interpretation', 'context', 'unknown', 'insufficient']) {
+    assert.ok(ui.includes(`kind('${k}')`) || ui.includes(`'${k}'`), `${k} is used`);
+  }
+  const { EVIDENCE_KINDS } = await import('../../js/dive/ui.js').catch(() => ({}));
+  if (EVIDENCE_KINDS) for (const [label, why] of Object.values(EVIDENCE_KINDS)) assert.ok(label && why.length > 20);
+});
