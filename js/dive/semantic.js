@@ -62,6 +62,13 @@ export async function analyzeSemantic(identity, lexical, data) {
     for (const key of new Set([w.text, w.lemma])) {
       for (const id of lex.keywordIndex.get(key) || []) { add(id, w.text, `"${key}" is an industry term`, 'direct'); direct = true; }
     }
+    // A word that is itself the name of a WordNet subject field ("medicine", "law", "music")
+    // belongs to that field directly; WordNet does not list a field as its own topic.
+    if (!direct && !w.acronym) {
+      for (const key of new Set([w.text, w.lemma])) {
+        for (const id of lex.topicIndex.get(key) || []) { add(id, w.text, `"${key}" names the WordNet subject field "${key}"`, 'direct'); direct = true; }
+      }
+    }
     // A word with a commercial industry term takes that sense; WordNet topics
     // of other senses ("bank" as sloping land) are not added on top.
     if (direct) continue;

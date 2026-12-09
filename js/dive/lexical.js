@@ -98,6 +98,23 @@ export class Lexicon {
     } else if (entry && entry.s.length) {
       sources.push('WordNet 3.0');
     }
+    // WordNet folds proper nouns into lower case: "banks" is listed only as a person (the
+    // botanist), which would hide the plural of "bank". When an exact entry is unranked (no
+    // frequency) and names only a person or a place, a regular inflection whose base is a ranked
+    // common word is taken as the main reading; the proper-noun reading is kept as an alternative.
+    let alternative = null;
+    if (entry && entry.s.length && !entry.f && entry.s.every(s => ['noun.person', 'noun.location'].includes(s[1])) && word.length > 3) {
+      for (const [suffix, repl] of MORPH_RULES) {
+        if (!word.endsWith(suffix) || word.length - suffix.length < 2) continue;
+        const base = word.slice(0, -suffix.length) + repl;
+        const be = await this.wn(base);
+        if (be && be.s.length && be.f > 0) {
+          alternative = { reading: word, gloss: entry.s[0][3] || null, category: entry.s[0][1], source: 'WordNet 3.0' };
+          entry = be; lemma = base; sources.length = 0; sources.push(`WordNet (form of "${base}")`);
+          break;
+        }
+      }
+    }
     if ((!entry || !entry.s.length) && word.length > 3) {
       for (const [suffix, repl] of MORPH_RULES) {
         if (!word.endsWith(suffix) || word.length - suffix.length < 2) continue;
@@ -131,7 +148,7 @@ export class Lexicon {
     }
     return {
       word, lemma, wordnet: entry, common, extended, multilingual,
-      given, surname, geo, acronym, sources,
+      given, surname, geo, acronym, sources, alternative,
       frequency: entry ? entry.f : 0,
     };
   }
@@ -416,6 +433,9 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   if (result.register.register && result.register.register !== 'general') {
     result.interpretations.push(`Specialist ${result.register.register} vocabulary (${result.register.basis}). Specialisation is not the same as rarity.`);
   }
+  for (const seg of result.segments.filter(x => x.alternative)) {
+    result.interpretations.push(`"${seg.text}" is read as a form of "${seg.lemma}"; it is also listed as a ${seg.alternative.category === 'noun.person' ? 'person' : 'place'} name (${seg.alternative.gloss}).`);
+  }
   if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
   result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words without language identification.');
   return result;
@@ -427,7 +447,7 @@ function describeSegment(s, lex) {
   if (!info) return { text: s.text, kind: 'unknown', sources: [] };
   const reg = registerOf(info, lex);
   return {
-    text: s.text, kind: 'word', lemma: info.lemma,
+    text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
     common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
     given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
