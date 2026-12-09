@@ -97,6 +97,27 @@ No string field may begin with `=`, `+`, `@`, a tab or a carriage return
 (spreadsheet formula guard). A package may state `record_count`, which must
 match. Aggregate statistics are never records in this package.
 
+### Repeat sales and purpose-specific use (contract revision 1.3)
+
+| Field | Rule |
+|---|---|
+| `resale_of` | the `tx_id` of the earlier sale of the same domain. It links two distinct transaction identities; it must point to a record in the package, of the same domain, not to itself, not dated after this sale, and not in a cycle. Only a link establishes a repeat sale: the same name at two dates without a link is a possible resale and is never compared |
+| `permissions.private_validation` | optional sixth permission, `true` or `false`; absent means not granted. It allows use as a private validation holdout in an offline run and never opens ingestion into the public engine, calibration or display |
+
+Each purpose is decided on its own permission:
+
+| Use | Requires |
+|---|---|
+| Any use in the public engine | `automated_ingestion` |
+| Public display of a sale | `public_display`, a display right and a converted price |
+| Sales history (original currency) | `descriptive_analysis`; in the public engine also the display right |
+| Market statistics | `descriptive_analysis` and a converted price; in the public engine also the display right |
+| Private validation holdout | the private context and `private_validation`; not `calibration` |
+| Financial calibration | `calibration`, `calibration_eligible` and the calibration evidence rules |
+
+The private context exists only for offline runs on private packages outside
+the public repository. A private package is never committed or deployed.
+
 ## Engine-side normalisation
 
 - Currency converted only with the package's own rates and only when the
@@ -106,12 +127,18 @@ match. Aggregate statistics are never records in this package.
 - Duplicates (same domain, ≤ 2 months, same price, whatever the venue, so a
   republication is not a second sale) and superseded corrections are blocked;
   conflicting prices on the same basis within 2 months are blocked on both
-  sides; later sales of the same domain are kept as legitimate resales.
-- Recorded prices and dates are never changed by the engine. Repeat sales of
-  the same domain are reported by the market module as consecutive pairs in
-  nominal USD (dates, years between, ratio, direction, and whether market
-  side, venue type or amount basis differ). No inflation adjustment,
-  appreciation rate or trend is derived from them.
+  sides, unless one record declares the other as `resale_of`, which settles the
+  relation even within the window and at an equal price. Later sales of the
+  same name without a link are flagged as possible resales, not compared.
+- Recorded amounts, currencies, dates, date precision and mechanisms are
+  never changed by the engine. Linked repeat sales are reported step by step
+  in the original currency. A step is compared only when both sales share the
+  currency, transaction type and amount basis, are domain-only and disclose
+  their amounts; otherwise it is indeterminate and has no ratio or direction.
+  Directions are higher, lower, unchanged (equal exact amounts) or
+  approximately unchanged (equal amounts, at least one rounded or
+  approximate). No conversion, inflation adjustment, annualised rate or trend
+  is derived.
 - One sale reported on different amount bases (for example the buyer's gross
   price and the seller's net proceeds) is not a conflict. Both observations
   are kept and linked. The buyer-price observation represents the sale; the

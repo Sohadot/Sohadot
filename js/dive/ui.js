@@ -127,15 +127,15 @@ function renderCommercial(r) {
     ${limitations(c.limitations)}`;
 }
 
-function compRow(c) {
+function compRow(c, { own = false } = {}) {
   const src = safeUrl(c.source_reference?.url);
   const title = esc(c.source_reference?.title || 'source');
   return `<li class="dv-comp">
     <div class="dv-comp-head"><span class="comp-name">${esc(c.displayDomain)}</span>
-      <span class="dv-class dv-class-${esc(c.relevance)}">Class ${esc(c.relevance)} · ${esc(c.relevanceLabel)}</span>
+      ${own ? '<span class="dv-class">Sale of this domain</span>' : `<span class="dv-class dv-class-${esc(c.relevance)}">Class ${esc(c.relevance)} · ${esc(c.relevanceLabel)}</span>`}
       <span class="comp-price">${usd(c.price_usd)}</span></div>
     <div class="dv-src">${esc(c.sale_date)} (${esc(c.date_precision)}) · ${words(c.venue_class)} · ${words(c.market_side)} · evidence: ${words(c.evidence_status)}${c.fx_method && c.fx_method !== 'reported in USD' ? ` · ${esc(c.fx_method)}` : ''}</div>
-    <div>Why selected: ${esc(c.reasons.join('; '))}</div>
+    ${own ? '' : `<div>Why selected: ${esc(c.reasons.join('; '))}</div>`}
     ${c.exclusions?.length ? `<div class="dv-src">Limits: ${esc(c.exclusions.join('; '))}</div>` : ''}
     <div class="dv-src">Source: ${src ? `<a href="${src}" rel="noopener nofollow" target="_blank">${title}</a>` : title}${c.calibrationEligible ? '' : ' · not cleared for financial calibration'}</div>
     ${c.notes_public ? `<div class="dv-src">${esc(c.notes_public)}</div>` : ''}
@@ -145,10 +145,29 @@ function compRow(c) {
 function renderComparables(r) {
   const c = r.comparables;
   const groups = [['Direct comparables (A)', c.direct], ['Strong comparables (B)', c.strong], ['Contextual comparables (C) — market context only', c.context]]
-    .filter(([, l]) => l.length).map(([h, l]) => `<div class="dv-label">${esc(h)}</div><ul class="dv-comps">${l.map(compRow).join('')}</ul>`).join('');
+    .filter(([, l]) => l.length).map(([h, l]) => `<div class="dv-label">${esc(h)}</div><ul class="dv-comps">${l.map(x => compRow(x)).join('')}</ul>`).join('');
+  const own = c.ownHistory.length
+    ? `<div class="dv-label">Documented sales of this domain</div><ul class="dv-comps">${c.ownHistory.map(x => compRow(x, { own: true })).join('')}</ul>`
+    : '';
+  const withheld = c.ownHistoryWithheld ? `<p class="dv-src">${esc(c.ownHistoryWithheld)} further record(s) of this domain are not cleared for display.</p>` : '';
+  const excl = c.excludedRelevant.length
+    ? `<p class="dv-src">Related by meaning but excluded from comparison: ${c.excludedRelevant.map(x => `${esc(x.displayDomain)} (${esc(x.exclusions.join('; '))})`).join(' · ')}.</p>`
+    : '';
   return `<p><strong>${esc(c.explanation)}</strong></p>
+    ${own}${withheld}
     ${groups || '<p class="dv-empty">Insufficient comparable sales evidence. No unrelated sale is substituted.</p>'}
+    ${excl}
     <p class="dv-src">${esc(c.considered)} approved transactions considered · ${esc(c.weakCount)} weak (class D, never used) · ${esc(c.excludedCount)} excluded (class E). Comparables are ranked by relevance, never by price; equally relevant sales are spread across sale years${c.periodCoverage?.earliest ? ` (shown: ${esc(c.periodCoverage.earliest)} – ${esc(c.periodCoverage.latest)})` : ''}. Individual source provenance has not yet been independently verified for every sales record.</p>`;
+}
+
+function repeatSalesHtml(rs) {
+  const amt = o => `${esc(o.amount.toLocaleString('en-US'))} ${esc(o.currency)}`;
+  const when = o => esc(o.sale_date || (o.sale_date_upper_bound ? `by ${o.sale_date_upper_bound}` : o.reported_date ? `reported ${o.reported_date}` : 'date unknown'));
+  const chains = rs.domains.map(d => `${esc(d.domain)}: ${d.steps.map(st => `${when(st.from)} ${amt(st.from)} → ${when(st.to)} ${amt(st.to)} (${st.status === 'compared'
+    ? `${words(st.direction)}${st.caveats.length ? `; ${esc(st.caveats.join(', '))}` : ''}`
+    : `not compared: ${esc(st.reasons.join(', '))}`})`).join('; ')}`);
+  const open = rs.unresolved.map(u => `${esc(u.domain)} (${esc(u.tx_ids.length)} unlinked sale records, not compared)`);
+  return [...chains, ...open].join(' · ') || 'none documented';
 }
 
 function renderMarket(r) {
@@ -165,7 +184,7 @@ function renderMarket(r) {
       <dt>Market side</dt><dd>${kv(m.byMarketSide)}</dd>
       <dt>Evidence status</dt><dd>${kv(m.byEvidence)}</dd>
       <dt>Periods</dt><dd>${m.periodCoverage.earliest ? `${esc(m.periodCoverage.earliest)} – ${esc(m.periodCoverage.latest)} · ${esc(m.periodCoverage.distinctYears)} distinct sale year(s)` : 'no dated sales'}${m.periodCoverage.undated ? ` · ${esc(m.periodCoverage.undated)} undated` : ''}</dd>
-      <dt>Repeat sales</dt><dd>${m.repeatSales.domains.length ? m.repeatSales.domains.map(d => `${esc(d.domain)}: ${d.steps.map(st => `${esc(st.from.sale_date)} ${usd(st.from.price_usd)} → ${esc(st.to.sale_date)} ${usd(st.to.price_usd)} (${esc(st.direction)}${st.comparability.length ? `; ${esc(st.comparability.join(', '))}` : ''})`).join('; ')}`).join(' · ') : 'none documented'}</dd>
+      <dt>Repeat sales</dt><dd>${repeatSalesHtml(m.repeatSales)}</dd>
       <dt>For this name</dt><dd>${esc(m.queryContext.sameExtension)} on the same extension · ${esc(m.queryContext.relatedIndustry)} in a related industry · evidence density ${words(m.queryContext.density)}</dd>
     </dl>
     <p class="dv-src">${esc(m.periodCoverage.note)} ${esc(m.repeatSales.note)}</p>

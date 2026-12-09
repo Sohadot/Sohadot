@@ -29,12 +29,15 @@ const judgements = [];
 for (const [query, labelled] of Object.entries(labels.queries)) {
   const q = await profileDomain(query, engine.data, engine.lexicon);
   const comps = await findComparables(q, engine.evidence, engine.data, engine.lexicon, { now: NOW });
-  const ranked = [...comps.direct, ...comps.strong, ...comps.context];
+  // The queried name's own sales are listed first as its sales history.
+  const ranked = [...comps.ownHistory, ...comps.direct, ...comps.strong, ...comps.context];
   for (const rec of engine.evidence.records) {
     const cand = await profileDomain(rec.domain, engine.data, engine.lexicon);
     const rel = relevance(q, cand, rec, { now: NOW });
     const idx = ranked.findIndex(r => r.tx_id === rec.tx_id);
-    judgements.push({ query, candidate: rec.domain, label: labelled[rec.domain] || 'E', predicted: rel.cls, rank: idx >= 0 ? idx : null, excludedFor: rel.exclusions });
+    // predicted: what the engine shows (eligibility applied). semantic: the relevance class before
+    // eligibility, which is what a reviewer labels; the two are reported separately.
+    judgements.push({ query, candidate: rec.domain, label: labelled[rec.domain] || 'E', predicted: rel.cls, semantic: rel.semanticClass, rank: idx >= 0 ? idx : null, excludedFor: rel.exclusions });
   }
 }
 const hyp = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/dive/threshold-hypotheses.v1.json'), 'utf8'));
@@ -46,18 +49,25 @@ const secondPath = path.join(ROOT, 'tests/fixtures/dive/relevance-labels.v0.seco
 let secondReview = { status: 'PENDING: no independent second-reviewer label file yet' };
 if (fs.existsSync(secondPath)) {
   const second = JSON.parse(fs.readFileSync(secondPath, 'utf8'));
-  const pairs = [], material = [];
+  const pairs = [], gatePairs = [], material = [];
+  const gate = l => (['A', 'B', 'C'].includes(l) ? 'context_or_better' : 'not_shown');
   for (const j of judgements) {
     const b = second.queries?.[j.query]?.[j.candidate] || 'E';
     pairs.push([j.label, b]);
+    gatePairs.push([gate(j.label), gate(b)]);
     if (['A', 'B', 'C'].includes(j.label) !== ['A', 'B', 'C'].includes(b)) material.push({ query: j.query, candidate: j.candidate, reviewer_a: j.label, reviewer_b: b });
   }
   const k = cohenKappa(pairs);
   const h = hyp.relevance_hypotheses[0];
-  secondReview = { status: 'COMPARED', reviewer_b: second.reviewer || 'unnamed', ...k, material_disagreements: material,
+  // Full A–E agreement is sensitive to how unlabelled pairs default (E versus D); the display gate
+  // (A–C versus D–E) is the decision that matters for what users see. Both are reported.
+  secondReview = { status: 'COMPARED', reviewer_b: second.reviewer || 'unnamed', ...k, display_gate: cohenKappa(gatePairs), material_disagreements: material,
     [h.id]: judgeHypothesis({ interval: k?.kappaCI ?? null, n: k?.n || 0, minSample: h.min_sample, min: h.min }) };
 }
-report.retrieval = { labels: 'v0, single reviewer', second_review: secondReview, ...retrievalMetrics(judgements), disagreements: judgements.filter(j => j.label !== j.predicted).map(j => ({ query: j.query, candidate: j.candidate, label: j.label, predicted: j.predicted, note: j.excludedFor.join('; ') || null })) };
+const semanticAgreement = judgements.filter(j => j.semantic === j.label).length / judgements.length;
+const gateOf = l => ['A', 'B', 'C'].includes(l);
+const semanticGateAgreement = judgements.filter(j => gateOf(j.semantic) === gateOf(j.label)).length / judgements.length;
+report.retrieval = { labels: 'v0, single reviewer', second_review: secondReview, semantic_label_agreement: { exact_class: semanticAgreement, display_gate: semanticGateAgreement, note: 'Engine relevance before eligibility (scope, rights, evidence status) compared with reviewer labels.' }, ...retrievalMetrics(judgements), disagreements: judgements.filter(j => j.label !== j.predicted).map(j => ({ query: j.query, candidate: j.candidate, label: j.label, predicted: j.predicted, note: j.excludedFor.join('; ') || null })) };
 
 // 2. Financial estimation on production evidence
 const prodCal = engine.evidence.records.filter(r => r.usable_for_calibration);
@@ -74,7 +84,7 @@ const synthErrors = validatePackage(synth, { mode: 'test' });
 const norm = normalizePackage(synth);
 const { train, test } = temporalSplit(norm.records, '2023-01');
 const leak = leakageControl(train, test);
-const synthEngine = await createEngine(fetchJson, { evidenceOverride: { ...synth, records: train.map(({ flags, blockers, usable_for_calibration, usable_for_display, price_usd, fx_method, sld, extension, date_precision, year, ...r }) => r) }, evidenceMode: 'test' });
+const synthEngine = await createEngine(fetchJson, { evidenceOverride: { ...synth, records: train.map(({ flags, blockers, usable_for_calibration, usable_for_display, usable_for_description, usable_for_sale_history, usable_for_validation, ingestible, not_a_sale, primary_category, price_usd, fx_method, sld, extension, date_precision, year, ...r }) => r) }, evidenceMode: 'test' });
 const rows = [];
 for (const r of leak.test) {
   const q = await profileDomain(r.domain, synthEngine.data, synthEngine.lexicon);
@@ -97,6 +107,30 @@ report.financial_synthetic = {
   by_sale_year: breakdown(evalRows, r => r.year, list => priceMetrics(list, { minSample: 10 })),
 };
 report.financial_synthetic.hypotheses_code_path_only = evaluateHypotheses(report.financial_synthetic.metrics_second_half, hyp.hypotheses);
+
+// Temporal validation at several cutoffs: no single cutoff year decides the result. Each run
+// trains only on sales before its cutoff and tests on later sales, with the same leakage control.
+async function cutoffRun(cutoff) {
+  const { train: tr, test: te } = temporalSplit(norm.records, cutoff);
+  const lk = leakageControl(tr, te);
+  if (!tr.length || !lk.test.length) return { cutoff, train: tr.length, test: lk.test.length, result: 'NOT RUN: empty train or test set' };
+  const eng = await createEngine(fetchJson, { evidenceOverride: { ...synth, records: tr.map(({ flags, blockers, usable_for_calibration, usable_for_display, usable_for_description, usable_for_sale_history, usable_for_validation, ingestible, not_a_sale, primary_category, price_usd, fx_method, sld, extension, date_precision, year, ...r }) => r) }, evidenceMode: 'test' });
+  const rws = [];
+  for (const r of lk.test) {
+    const q = await profileDomain(r.domain, eng.data, eng.lexicon);
+    const c = await findComparables(q, eng.evidence, eng.data, eng.lexicon, { now: NOW });
+    const pool = c.calibrationInputs;
+    if (pool.length < 3) { rws.push({ actual: r.price_usd, abstained: true }); continue; }
+    const logs = pool.map(p => Math.log10(p.price_usd)).sort((a, b) => a - b);
+    rws.push({ actual: r.price_usd, centerLog10: logs[Math.floor(logs.length / 2)] });
+  }
+  const fit = rws.filter(r => !r.abstained);
+  const rq = residualQuantiles(fit.slice(0, Math.floor(fit.length / 2)), 0.8);
+  const ev = fit.slice(Math.floor(fit.length / 2)).map(r => ({ ...r, low: 10 ** (r.centerLog10 + rq.q_low), high: 10 ** (r.centerLog10 + rq.q_high) }));
+  return { cutoff, train: tr.length, test: lk.test.length, leakage_removed: lk.removed.length, metrics: priceMetrics([...ev, ...rws.filter(r => r.abstained)], { minSample: 30 }) };
+}
+report.financial_synthetic.multiple_cutoffs = [];
+for (const cutoff of ['2019-01', '2022-01', '2024-01']) report.financial_synthetic.multiple_cutoffs.push(await cutoffRun(cutoff));
 
 // 4. Ownership neutrality: each SOHADOT-owned probe is paired with the first
 // non-owned word from the extended list that has the same length, lexical

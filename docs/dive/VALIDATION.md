@@ -24,10 +24,21 @@ no expected valuation is set for any SOHADOT-held name.
 The holdout cutoff is a validation device that keeps later prices out of
 earlier estimates; it is not a market dividing line. Results are reported for
 every sale year with its own sample size, and once eligible evidence allows,
-the same evaluation should be repeated at several cutoff years so that no
-single period decides the result. Recorded prices are never adjusted:
+the same evaluation is repeated at several cutoff years so that no single
+period decides the result (`multiple_cutoffs` in the report; on synthetic
+data only, until an eligible holdout exists). Recorded prices are never adjusted:
 validation compares nominal prices, and any inflation or period effect must be
 measured on eligible evidence before it is modelled, not assumed.
+
+### Relevance labels versus eligibility
+
+Reviewers label relevance by meaning, industry, structure and extension. The
+engine therefore reports its relevance class before eligibility
+(`semanticClass`) separately from what it shows after scope, rights and
+evidence rules: a related bundle sale keeps its semantic class but is
+excluded from comparison. Label agreement is reported on the full A–E scale
+and on the display gate (A–C shown as context or better, D–E not shown),
+because the full scale is sensitive to how unlabelled pairs default (E or D).
 
 ## Gates in CI
 

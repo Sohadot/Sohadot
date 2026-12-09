@@ -99,6 +99,7 @@ export function strategicSummary(ctx) {
   const retail = valuation.dimensions.find(d => d.id === 'retail');
   parts.push(retail.state === 'estimated' ? `Validated retail range: ${retail.summary}.` : 'No market price is stated: validated comparable evidence is not yet sufficient.');
   if (comparables.state === 'context_only' || comparables.state === 'relevant_not_calibration_eligible') parts.push('Related transactions are shown as market context.');
+  if (comparables.ownHistory?.length) parts.push(`${comparables.ownHistory.length} documented sale(s) of this domain are listed as its own sales history, separately from comparables.`);
   parts.push(`Liquidity indicators: ${liquidity.level}.`);
   if (risk.summary.high) parts.push(`${risk.summary.high} high-level risk indicator(s) need review.`);
   if (development.possibilities.length) parts.push(`Most defensible development path: ${development.possibilities[0].label.toLowerCase()}.`);

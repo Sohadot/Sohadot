@@ -163,9 +163,13 @@ test('contract 1.2: evidence quality, transaction type, permissions and classifi
   assert.ok(errs({ permissions: { public_display: true } }).some(e => /permissions must state/.test(e)));
   assert.ok(errs({ permissions: { ...all, public_display: false }, calibration_eligible: false }).some(e => /public_display permission/.test(e)));
   assert.ok(errs({ classification: { buyer_country: 'x' } }).some(e => /classification axes/.test(e)));
-  const n = normalizePackage(pkg([rec({ calibration_eligible: false, permissions: { ...all, descriptive_analysis: false } })]));
+  const n = normalizePackage(pkg([rec({ calibration_eligible: false, permissions: { ...all, automated_ingestion: true, descriptive_analysis: false } })]));
   assert.equal(n.records[0].usable_for_display, true);
   assert.equal(n.records[0].usable_for_description, false);
+  // Revision 1.3: the public engine needs the automated-ingestion permission for any use.
+  const noIngest = normalizePackage(pkg([rec({ calibration_eligible: false, permissions: { ...all } })])).records[0];
+  assert.deepEqual([noIngest.usable_for_display, noIngest.usable_for_description, noIngest.usable_for_sale_history, noIngest.usable_for_calibration], [false, false, false, false]);
+  assert.ok(noIngest.blockers.includes('no automated ingestion permission'));
 });
 
 test('contract 1.2: one primary category is derived at read time without changing the stored axes', () => {
@@ -184,8 +188,8 @@ test('contract 1.2: one primary category is derived at read time without changin
   assert.deepEqual(n.classification, r.classification);
 });
 
-test('time: no fixed recency cut-off; equally relevant sales are spread across sale years', async () => {
-  const { spreadByPeriod, periodCoverage, relevance } = await import('../../js/dive/comparables.js');
+test('time: no fixed recency cut-off; a display limit favours neither older nor newer sales', async () => {
+  const { spreadByPeriod, periodCoverage, relevance, balancedOrder } = await import('../../js/dive/comparables.js');
   const e = await engine();
   const q = await profileDomain('paint.com', e.data, e.lexicon);
   const c = await profileDomain('paints.com', e.data, e.lexicon);
@@ -193,33 +197,125 @@ test('time: no fixed recency cut-off; equally relevant sales are spread across s
     const r = relevance(q, c, { ...rec({ sale_date }), year: Number(sale_date.slice(0, 4)), flags: [], usable_for_display: true }, { now: NOW });
     assert.ok(!r.features.includes('recent'));
   }
+  assert.deepEqual(balancedOrder(5), [0, 4, 2, 1, 3]);
   const it = (domain, year, n = 2) => ({ tx_id: `T-${domain}-${year}`, domain, year, sale_date: year ? `${year}-01` : null, features: Array(n).fill('f') });
   const out = spreadByPeriod([it('a', 2024), it('b', 2024), it('c', 2024), it('d', 2005), it('e', 2015), it('f', null), it('g', 1999, 3)]);
-  assert.deepEqual(out.map(x => x.domain), ['g', 'd', 'e', 'a', 'f', 'b', 'c']);
+  assert.deepEqual(out.map(x => x.domain), ['g', 'd', 'a', 'e', 'f', 'b', 'c']);
   assert.deepEqual(periodCoverage(out), { earliest: 1999, latest: 2024, distinctYears: 4, undated: 1 });
+  // Mirror test: with one sale per year, the first two shown are the oldest and the newest, and
+  // the first k shown are symmetric about the middle of the period.
+  const many = Array.from({ length: 21 }, (_, k) => it(`n${k}`, 2000 + k));
+  const first = spreadByPeriod(many).slice(0, 5).map(x => x.year);
+  assert.deepEqual(first.slice(0, 2), [2000, 2020]);
+  const mean = first.reduce((a, b) => a + b, 0) / first.length;
+  assert.ok(Math.abs(mean - 2010) <= 1, `prefix mean ${mean}`);
 });
 
-test('time: repeat sales are reported in nominal USD without trends, rates or adjustment', async () => {
+test('repeat sales: only explicit links between distinct transactions are compared', async () => {
   const { analyzeMarket } = await import('../../js/dive/market.js');
+  const P = { fact_recording: true, descriptive_analysis: true, automated_ingestion: true, calibration: false, public_display: true };
+  const r = o => rec({ calibration_eligible: false, permissions: P, ...o });
   const n = normalizePackage(pkg([
-    rec({ tx_id: 'TST-TX-000001', sale_date: '2012-05', sale_price: 10000 }),
-    rec({ tx_id: 'TST-TX-000002', sale_date: '2019-05', sale_price: 50000, market_side: 'wholesale' }),
-    rec({ tx_id: 'TST-TX-000003', sale_date: '2019-06', sale_price: 50000 }),
-    rec({ tx_id: 'TST-TX-000004', sale_date: '2025-02', sale_price: 50000 }),
-    rec({ tx_id: 'TST-TX-000005', domain: 'lawn.com', sale_date: '2018-01' }),
-  ]));
-  const before = n.records.map(r => [r.tx_id, r.sale_price, r.price_usd]);
+    // Linked chain in EUR without any FX rate: compared in its original currency.
+    r({ tx_id: 'TST-TX-000001', domain: 'kaffee.de', currency: 'EUR', sale_price: 100000, sale_date: '2014' }),
+    r({ tx_id: 'TST-TX-000002', domain: 'kaffee.de', currency: 'EUR', sale_price: 200000, sale_date: '2017', resale_of: 'TST-TX-000001' }),
+    // Same name, distant dates, no link: unresolved, never compared.
+    r({ tx_id: 'TST-TX-000003', domain: 'lawn.com', sale_date: '2009', sale_price: 5000 }),
+    r({ tx_id: 'TST-TX-000004', domain: 'lawn.com', sale_date: '2019', sale_price: 9000 }),
+    // Linked within two months at the same price: a resale, not a duplicate.
+    r({ tx_id: 'TST-TX-000005', domain: 'flip.com', sale_date: '2021-03', sale_price: 4000 }),
+    r({ tx_id: 'TST-TX-000006', domain: 'flip.com', sale_date: '2021-04', sale_price: 4000, resale_of: 'TST-TX-000005' }),
+    // Approximate equality is not exact stability.
+    r({ tx_id: 'TST-TX-000007', domain: 'medicine.org', sale_date: '2005', sale_price: 80000, price_precision: 'rounded' }),
+    r({ tx_id: 'TST-TX-000008', domain: 'medicine.org', sale_date: '2013', sale_price: 80000, resale_of: 'TST-TX-000007' }),
+  ]), {});
+  const before = JSON.stringify(n.records.map(x => [x.tx_id, x.sale_price, x.currency, x.sale_date]));
   const m = analyzeMarket(n);
-  assert.deepEqual(n.records.map(r => [r.tx_id, r.sale_price, r.price_usd]), before, 'recorded prices are never changed');
-  const rs = m.repeatSales.domains;
-  assert.equal(rs.length, 1);
-  assert.equal(rs[0].domain, 'paint.com');
-  assert.equal(rs[0].sales, 3, 'the republication within two months is a duplicate and is not a sale');
-  assert.deepEqual(rs[0].steps.map(s => [s.direction, s.years, s.nominalRatio]), [['higher', 7, 5], ['unchanged', 6, 1]]);
-  assert.deepEqual(rs[0].steps[0].comparability, ['different market sides']);
-  assert.ok(rs[0].steps.every(s => !('annualRate' in s) && !('trend' in s)));
-  assert.match(m.repeatSales.note, /not adjusted for inflation/);
-  assert.deepEqual([m.periodCoverage.earliest, m.periodCoverage.latest, m.periodCoverage.distinctYears], [2012, 2025, 4]);
-  assert.match(m.periodCoverage.note, /No trend is inferred/);
-  assert.equal(analyzeMarket(normalizePackage(pkg([rec()]))).repeatSales.domains.length, 0);
+  assert.equal(JSON.stringify(n.records.map(x => [x.tx_id, x.sale_price, x.currency, x.sale_date])), before, 'recorded amounts, currencies and dates are never changed');
+  const by = Object.fromEntries(m.repeatSales.domains.map(d => [d.domain, d.steps]));
+  assert.deepEqual([by['kaffee.de'][0].status, by['kaffee.de'][0].direction, by['kaffee.de'][0].nominalRatio, by['kaffee.de'][0].from.currency], ['compared', 'higher', 2, 'EUR']);
+  assert.deepEqual([by['flip.com'][0].status, by['flip.com'][0].direction], ['compared', 'unchanged']);
+  assert.ok(!n.records.find(x => x.tx_id === 'TST-TX-000006').flags.some(f => /duplicate/.test(f)));
+  assert.deepEqual([by['medicine.org'][0].direction, by['medicine.org'][0].approximate], ['approximately_unchanged', true]);
+  assert.equal(by['lawn.com'], undefined);
+  assert.deepEqual(m.repeatSales.unresolved.map(u => [u.domain, u.tx_ids]), [['lawn.com', ['TST-TX-000003', 'TST-TX-000004']]]);
+  assert.ok(n.records.find(x => x.tx_id === 'TST-TX-000004').flags.some(f => /possible resale .*not linked/.test(f)));
+  assert.ok(m.repeatSales.domains.every(d => d.steps.every(st => !('annualRate' in st) && !('trend' in st) && !('inflationAdjusted' in st))));
+  assert.deepEqual(m.repeatSales.counts, { higher: 1, lower: 0, unchanged: 1, approximately_unchanged: 1, indeterminate: 0 });
+});
+
+test('repeat sales: incommensurable steps get no ratio or direction', async () => {
+  const { repeatSales } = await import('../../js/dive/market.js');
+  const P = { fact_recording: true, descriptive_analysis: true, automated_ingestion: true, calibration: false, public_display: true };
+  const pair = (a, b) => repeatSales(normalizePackage(pkg([
+    rec({ tx_id: 'TST-TX-000001', calibration_eligible: false, permissions: P, sale_date: '2010', ...a }),
+    rec({ tx_id: 'TST-TX-000002', calibration_eligible: false, permissions: P, sale_date: '2018', resale_of: 'TST-TX-000001', ...b }),
+  ])).records).domains[0]?.steps[0];
+  const cases = [
+    [{ currency: 'EUR' }, {}, /different currencies/],
+    [{ transaction_type: 'lease_to_own', evidence_class: 'lease_to_own', amount_basis: 'lease_to_own_total' }, { transaction_type: 'domain_only_settled' }, /mechanisms|amount bases|not available/],
+    [{}, { amount_basis: 'net_cash_proceeds' }, /amount bases|not available/],
+    [{ transaction_scope: 'bundle' }, {}, /domain-only|not available/],
+  ];
+  for (const [a, b, why] of cases) {
+    const st = pair(a, b);
+    assert.ok(st, `no step for ${JSON.stringify(a)} ${JSON.stringify(b)}`);
+    assert.equal(st.status, 'indeterminate');
+    assert.equal(st.direction, null);
+    assert.equal(st.nominalRatio, null);
+    assert.ok(st.reasons.some(x => why.test(x)), st.reasons.join('; '));
+  }
+  assert.equal(pair({ currency: 'EUR' }, {}).status, 'indeterminate');
+});
+
+test('resale links are validated: distinct identity, same domain, earlier date, no cycles', () => {
+  const errs = recs => validatePackage(pkg(recs), { mode: 'test' });
+  const a = rec({ tx_id: 'TST-TX-000001', sale_date: '2012' });
+  assert.ok(errs([a, rec({ tx_id: 'TST-TX-000002', resale_of: 'TST-TX-000009' })]).some(e => /not in the package/.test(e)));
+  assert.ok(errs([a, rec({ tx_id: 'TST-TX-000002', domain: 'lawn.com', resale_of: 'TST-TX-000001' })]).some(e => /different domain/.test(e)));
+  assert.ok(errs([rec({ tx_id: 'TST-TX-000001', resale_of: 'TST-TX-000001' })]).some(e => /itself/.test(e)));
+  assert.ok(errs([a, rec({ tx_id: 'TST-TX-000002', sale_date: '2010', resale_of: 'TST-TX-000001' })]).some(e => /dated after/.test(e)));
+  assert.ok(errs([rec({ tx_id: 'TST-TX-000001', sale_date: null, date_kind: 'unknown', calibration_eligible: false, resale_of: 'TST-TX-000002' }), rec({ tx_id: 'TST-TX-000002', sale_date: null, date_kind: 'unknown', calibration_eligible: false, resale_of: 'TST-TX-000001' })]).some(e => /circular/.test(e)));
+  assert.deepEqual(errs([a, rec({ tx_id: 'TST-TX-000002', sale_date: '2019', resale_of: 'TST-TX-000001' })]), []);
+});
+
+test('permissions are purpose-specific: descriptive, validation, ingestion, calibration and display', () => {
+  const base = { fact_recording: true, descriptive_analysis: true, automated_ingestion: false, calibration: false, public_display: false };
+  const r = (perm, o = {}) => rec({ calibration_eligible: false, display_eligible: false, permissions: { ...base, ...perm }, ...o });
+  const get = (perm, context, o) => normalizePackage(pkg([r(perm, o)]), { context }).records[0];
+  // Private descriptive analysis does not open public use.
+  const privDesc = get({}, 'private');
+  assert.deepEqual([privDesc.usable_for_description, privDesc.usable_for_sale_history, privDesc.usable_for_display, privDesc.usable_for_validation, privDesc.usable_for_calibration], [true, true, false, false, false]);
+  const pubDesc = get({}, 'public');
+  assert.deepEqual([pubDesc.usable_for_description, pubDesc.usable_for_sale_history, pubDesc.usable_for_display], [false, false, false]);
+  // Private validation needs its own permission and the private context; it does not need calibration.
+  assert.equal(get({ private_validation: true }, 'private').usable_for_validation, true);
+  assert.equal(get({ private_validation: true }, 'public').usable_for_validation, false);
+  assert.equal(get({}, 'private').usable_for_validation, false);
+  assert.equal(get({ private_validation: true, descriptive_analysis: false }, 'private').usable_for_description, false);
+  // Validation never opens calibration or display.
+  const v = get({ private_validation: true }, 'private');
+  assert.deepEqual([v.usable_for_calibration, v.usable_for_display], [false, false]);
+  assert.ok(validatePackage(pkg([r({ private_validation: 'yes' })]), { mode: 'test' }).some(e => /non-boolean/.test(e)));
+  assert.ok(validatePackage(pkg([r({ resale: true })]), { mode: 'test' }).some(e => /unknown permission/.test(e)));
+  assert.throws(() => normalizePackage(pkg([rec()]), { context: 'staging' }));
+});
+
+test('own sales history is separate from comparables; semantic relevance is kept apart from eligibility', async () => {
+  const e = await engine();
+  const P = { fact_recording: true, descriptive_analysis: true, automated_ingestion: true, calibration: false, public_display: true };
+  const ev = normalizePackage(pkg([
+    rec({ tx_id: 'TST-TX-000001', domain: 'paint.com', sale_date: '2011', calibration_eligible: false, permissions: P }),
+    rec({ tx_id: 'TST-TX-000002', domain: 'paint.com', sale_date: '2020', resale_of: 'TST-TX-000001', calibration_eligible: false, permissions: { ...P, public_display: false }, display_eligible: false }),
+    rec({ tx_id: 'TST-TX-000003', domain: 'paints.com', sale_date: '2016', transaction_scope: 'bundle', calibration_eligible: false, permissions: P }),
+  ]));
+  const q = await profileDomain('paint.com', e.data, e.lexicon);
+  const c = await findComparables(q, { ...ev, records: ev.records }, e.data, e.lexicon, { now: NOW });
+  assert.deepEqual(c.ownHistory.map(x => x.tx_id), ['TST-TX-000001']);
+  assert.equal(c.ownHistoryWithheld, 1);
+  assert.ok(![...c.direct, ...c.strong, ...c.context].some(x => x.domain === 'paint.com'));
+  assert.ok(c.calibrationInputs.every(x => x.domain !== 'paint.com'));
+  const bundle = c.excludedRelevant.find(x => x.domain === 'paints.com');
+  assert.ok(bundle && ['A', 'B', 'C'].includes(bundle.semanticClass) && bundle.exclusions.some(x => /domain-only/.test(x)));
+  assert.ok(![...c.direct, ...c.strong, ...c.context].some(x => x.domain === 'paints.com'));
 });

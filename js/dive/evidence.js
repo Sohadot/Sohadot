@@ -47,6 +47,13 @@ const CALIBRATION_QUALITY = ['primary_source_verified', 'independently_corrobora
 const EVIDENCE_TAGS = ['party_reported', 'party_corroborated', 'venue_reported', 'explicit_completion'];
 // The five independent permissions. Each is checked on its own; none implies another.
 export const PERMISSIONS = ['fact_recording', 'descriptive_analysis', 'automated_ingestion', 'calibration', 'public_display'];
+// Optional sixth permission (contract revision 1.3): use as a private validation holdout. Absent
+// means not granted. It never opens ingestion into the public engine, calibration or display.
+export const OPTIONAL_PERMISSIONS = ['private_validation'];
+// Processing contexts. "public" is the engine behind the public page: it needs the automated
+// ingestion permission and shows only what may be displayed. "private" is an offline run on a
+// private package outside the public repository (descriptive analysis or validation).
+export const CONTEXTS = ['public', 'private'];
 const CLASSIFICATION_AXES = ['lexical', 'semantic', 'industry', 'industry_basis', 'commercial_function', 'structure', 'language', 'extension_fit', 'market_context'];
 // Representative order when one sale is reported on several amount bases.
 const BASIS_ORDER = ['gross_venue_display', 'total_consideration', 'net_cash_proceeds', 'lease_to_own_total', 'conditional', 'noncash', 'quoted_conversion', 'unknown'];
@@ -111,6 +118,7 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
     }
     if (r.permissions !== undefined) {
       if (!r.permissions || typeof r.permissions !== 'object' || PERMISSIONS.some(p => typeof r.permissions[p] !== 'boolean')) errors.push(`${where}: permissions must state ${PERMISSIONS.join(', ')} as true or false`);
+      else if (Object.keys(r.permissions).some(k => !PERMISSIONS.includes(k) && !OPTIONAL_PERMISSIONS.includes(k)) || OPTIONAL_PERMISSIONS.some(k => k in r.permissions && typeof r.permissions[k] !== 'boolean')) errors.push(`${where}: unknown permission or non-boolean ${OPTIONAL_PERMISSIONS.join(', ')}`);
       else {
         if (r.display_eligible && !r.permissions.public_display) errors.push(`${where}: display_eligible requires the public_display permission`);
         if (r.calibration_eligible && !r.permissions.calibration) errors.push(`${where}: calibration_eligible requires the calibration permission`);
@@ -126,6 +134,27 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
       const missing = ['amount_basis', 'date_kind', 'evidence_class'].filter(k => !r[k]);
       if (missing.length) errors.push(`${where}: calibration_eligible requires ${missing.join(', ')}`);
       else if (r.date_kind !== 'closing_date' || !PRICE_BASES.includes(r.amount_basis) || !SALE_CLASSES.includes(r.evidence_class) || (r.price_derivation && r.price_derivation !== 'stated')) errors.push(`${where}: calibration_eligible requires a closing date, a buyer-price amount basis and a completed domain-only sale class`);
+    }
+  }
+  // Revision 1.3: an explicit resale link. A repeat sale is established by two distinct
+  // transaction identities linked by the registry, never by a shared name and two dates alone.
+  const byId = new Map((pkg.records || []).map(r => [r.tx_id, r]));
+  for (const [i, r] of (pkg.records || []).entries()) {
+    if (r.resale_of === undefined || r.resale_of === null) continue;
+    const where = `records[${i}]`;
+    const prev = byId.get(r.resale_of);
+    if (typeof r.resale_of !== 'string' || !TX_ID.test(r.resale_of)) errors.push(`${where}: resale_of must be a tx_id`);
+    else if (r.resale_of === r.tx_id) errors.push(`${where}: resale_of cannot point to the record itself`);
+    else if (!prev) errors.push(`${where}: resale_of ${r.resale_of} is not in the package`);
+    else if (prev.domain !== r.domain) errors.push(`${where}: resale_of ${r.resale_of} is a sale of a different domain`);
+    else if (r.correction_of === r.resale_of) errors.push(`${where}: a record cannot both correct and resell ${r.resale_of}`);
+    else if (prev.sale_date && r.sale_date && prev.sale_date.slice(0, Math.min(prev.sale_date.length, r.sale_date.length)) > r.sale_date.slice(0, Math.min(prev.sale_date.length, r.sale_date.length))) errors.push(`${where}: resale_of ${r.resale_of} is dated after this sale`);
+  }
+  for (const r of pkg.records || []) {
+    const seen = new Set();
+    for (let cur = r; cur?.resale_of; cur = byId.get(cur.resale_of)) {
+      if (seen.has(cur.tx_id)) { errors.push(`resale chain through ${r.tx_id} is circular`); break; }
+      seen.add(cur.tx_id);
     }
   }
   if ('record_count' in pkg && pkg.record_count !== (pkg.records || []).length) errors.push(`record_count ${pkg.record_count} does not match ${(pkg.records || []).length} records`);
@@ -153,7 +182,8 @@ function monthsBetween(a, b) {
   return Math.abs((pa[0] - pb[0]) * 12 + ((pa[1] || 6) - (pb[1] || 6)));
 }
 
-export function normalizePackage(pkg) {
+export function normalizePackage(pkg, { context = 'public' } = {}) {
+  if (!CONTEXTS.includes(context)) throw new Error(`unknown context ${context}`);
   const records = (pkg.records || []).map(r => {
     const fx = toUsd(r, pkg.fx);
     return {
@@ -181,10 +211,21 @@ export function normalizePackage(pkg) {
     list.sort((a, b) => (a.sale_date || '').localeCompare(b.sale_date || '') || a.tx_id.localeCompare(b.tx_id));
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
-      if (!a.sale_date || !b.sale_date) continue;
+      if (!a.sale_date || !b.sale_date) {
+        if (b.resale_of === a.tx_id) b.flags.push(`resale of ${a.tx_id}`);
+        else if (a.resale_of === b.tx_id) a.flags.push(`resale of ${b.tx_id}`);
+        continue;
+      }
       const close = monthsBetween(a.sale_date, b.sale_date) <= 2;
       // Same name, compatible dates and the same price: one event reported twice (for example a
       // venue statement and a republication), whatever the venue. Same lineage is never corroboration.
+      // An explicit resale link between distinct transactions settles the relation, even within the
+      // duplicate window and at an equal price.
+      if (b.resale_of === a.tx_id || a.resale_of === b.tx_id) {
+        const [earlier, later] = b.resale_of === a.tx_id ? [a, b] : [b, a];
+        later.flags.push(`resale of ${earlier.tx_id}`);
+        continue;
+      }
       if (close && a.price_usd === b.price_usd) b.flags.push(`duplicate of ${a.tx_id}`);
       else if (close && a.amount_basis && b.amount_basis && a.amount_basis !== b.amount_basis) {
         // One sale reported on two bases (for example the buyer's gross price and the seller's net
@@ -196,7 +237,8 @@ export function normalizePackage(pkg) {
         other.secondary_observation = true;
       }
       else if (close) { a.flags.push(`conflicts with ${b.tx_id}`); b.flags.push(`conflicts with ${a.tx_id}`); }
-      else b.flags.push(`resale (earlier sale ${a.tx_id})`);
+      // Same name, distant dates, no registry link: a possible repeat sale, not an established one.
+      else b.flags.push(`possible resale (earlier sale ${a.tx_id}; not linked)`);
     }
   }
   for (const r of records) {
@@ -213,16 +255,33 @@ export function normalizePackage(pkg) {
     if (r.evidence_quality && !CALIBRATION_QUALITY.includes(r.evidence_quality)) blockers.push(`evidence quality: ${r.evidence_quality.replace(/_/g, ' ')}`);
     if (r.transaction_type && r.transaction_type !== 'domain_only_settled') blockers.push(`transaction type: ${r.transaction_type.replace(/_/g, ' ')}`);
     if (r.permissions && !r.permissions.calibration) blockers.push('no calibration permission');
+    const perm = p => !r.permissions || r.permissions[p] === true;
+    // Each purpose is decided on its own permission; none is inferred from another.
+    const ingestible = context === 'private' || perm('automated_ingestion');
     const notASale = NOT_A_SALE.includes(r.evidence_class) || ['unverified', 'conflicting', 'rejected'].includes(r.evidence_quality) || r.transaction_type === 'ask_bid_or_pending';
     r.primary_category = r.classification ? primaryCategory(r) : null;
-    r.usable_for_display = !!r.display_eligible && !notASale && !(r.permissions && !r.permissions.public_display) && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b)) && r.price_usd != null;
+    r.not_a_sale = notASale;
+    r.ingestible = ingestible;
+    // Display rights are judged apart from currency conversion: an original-currency amount may be
+    // shown in a sales history even where no USD conversion exists.
+    const displayRight = ingestible && !!r.display_eligible && !notASale && !(r.permissions && !r.permissions.public_display) && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b));
+    r.usable_for_display = displayRight && r.price_usd != null;
     // Aggregate description (market statistics) needs its own permission and counts each sale once.
-    r.usable_for_description = r.usable_for_display && !r.secondary_observation && !(r.permissions && !r.permissions.descriptive_analysis) && (!r.amount_basis || PRICE_BASES.includes(r.amount_basis));
-    r.usable_for_calibration = !!r.calibration_eligible && r.evidence_status === 'VERIFIED' && blockers.length === 0 && ['exact', 'rounded'].includes(r.price_precision || 'exact')
+    // In the public context it is also published, so it needs the display right as well.
+    const describable = ingestible && !notASale && perm('descriptive_analysis') && !blockers.some(b => /duplicate|superseded/.test(b)) && (context === 'private' || displayRight);
+    r.usable_for_description = describable && r.price_usd != null && !r.secondary_observation && (!r.amount_basis || PRICE_BASES.includes(r.amount_basis));
+    // Repeat-sale description compares original amounts, so it does not need a USD conversion.
+    r.usable_for_sale_history = describable && r.sale_price != null && !r.secondary_observation && !r.flags.some(f => /^conflicts/.test(f));
+    // Private validation: only in the private context, only with its own permission, and only for
+    // records that could describe a completed domain-only sale. It does not need the calibration right.
+    const saleBlockers = blockers.filter(b => !/calibration permission/.test(b));
+    r.usable_for_validation = context === 'private' && r.permissions?.private_validation === true && saleBlockers.length === 0 && r.date_kind === 'closing_date' && PRICE_BASES.includes(r.amount_basis) && SALE_CLASSES.includes(r.evidence_class);
+    if (!ingestible) blockers.push('no automated ingestion permission');
+    r.usable_for_calibration = ingestible && !!r.calibration_eligible && r.evidence_status === 'VERIFIED' && blockers.length === 0 && ['exact', 'rounded'].includes(r.price_precision || 'exact')
       && r.date_kind === 'closing_date' && PRICE_BASES.includes(r.amount_basis) && SALE_CLASSES.includes(r.evidence_class);
     r.blockers = blockers;
   }
-  return { ...pkg, records };
+  return { ...pkg, context, records };
 }
 
 // One primary display category, derived at read time from the independent axes and never stored
@@ -247,12 +306,12 @@ export function primaryCategory(r) {
   return 'unclassified';
 }
 
-export async function loadEvidence(data, { mode = 'production' } = {}) {
+export async function loadEvidence(data, { mode = 'production', context = 'public' } = {}) {
   let pkg;
   try { pkg = await data.evidence(); } catch { return { state: 'unavailable', records: [], errors: ['evidence package could not be loaded'] }; }
   const errors = validatePackage(pkg, { mode });
   if (errors.length) return { state: 'rejected', records: [], errors, meta: pkg?.package_id || null };
-  const norm = normalizePackage(pkg);
+  const norm = normalizePackage(pkg, { context });
   const calibration = norm.records.filter(r => r.usable_for_calibration).length;
   return {
     state: norm.records.length ? 'loaded' : 'empty',

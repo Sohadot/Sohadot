@@ -6,6 +6,11 @@
   "second_review": {
    "status": "PENDING: no independent second-reviewer label file yet"
   },
+  "semantic_label_agreement": {
+   "exact_class": 0.1021671826625387,
+   "display_gate": 0.9938080495356038,
+   "note": "Engine relevance before eligibility (scope, rights, evidence status) compared with reviewer labels."
+  },
   "n": 323,
   "queries": 19,
   "confusion": {
@@ -1868,6 +1873,113 @@
      0.9
     ],
     "result": "NOT_TESTED"
+   }
+  ],
+  "multiple_cutoffs": [
+   {
+    "cutoff": "2019-01",
+    "train": 60,
+    "test": 180,
+    "leakage_removed": 0,
+    "metrics": {
+     "medianAbsLog10ErrorCI": [
+      0.16381722083569047,
+      0.2589417592188203
+     ],
+     "medianSignedLog10ErrorCI": [
+      -0.2597971203044073,
+      -0.09772122493478275
+     ],
+     "intervalCoverageCI": [
+      0.37445539263036776,
+      0.5810217328548156
+     ],
+     "abstentionRateCI": [
+      0.050644233781376814,
+      0.17033043745983362
+     ],
+     "n": 95,
+     "answered": 86,
+     "abstentionRate": 0.09473684210526312,
+     "sufficient": true,
+     "minSample": 30,
+     "medianAbsLog10Error": 0.20539147811855374,
+     "medianSignedLog10Error": -0.1734121209654731,
+     "overvaluedShare": 0,
+     "undervaluedShare": 0.27906976744186046,
+     "within2x": 0.7209302325581395,
+     "intervalCoverage": 0.47674418604651164
+    }
+   },
+   {
+    "cutoff": "2022-01",
+    "train": 120,
+    "test": 120,
+    "leakage_removed": 0,
+    "metrics": {
+     "medianAbsLog10ErrorCI": [
+      0.152911744376667,
+      0.22846246906320644
+     ],
+     "medianSignedLog10ErrorCI": [
+      -0.17781010201449554,
+      -0.004305099845955951
+     ],
+     "intervalCoverageCI": [
+      0.48429732814302073,
+      0.7293727619408397
+     ],
+     "abstentionRateCI": [
+      0.04438348401747483,
+      0.19261701157956032
+     ],
+     "n": 63,
+     "answered": 57,
+     "abstentionRate": 0.09523809523809523,
+     "sufficient": true,
+     "minSample": 30,
+     "medianAbsLog10Error": 0.17010365487733647,
+     "medianSignedLog10Error": -0.09831391168838266,
+     "overvaluedShare": 0.017543859649122806,
+     "undervaluedShare": 0.15789473684210525,
+     "within2x": 0.8245614035087719,
+     "intervalCoverage": 0.6140350877192983
+    }
+   },
+   {
+    "cutoff": "2024-01",
+    "train": 180,
+    "test": 60,
+    "leakage_removed": 0,
+    "metrics": {
+     "medianAbsLog10ErrorCI": [
+      0.13762351016559426,
+      0.2733740296928038
+     ],
+     "medianSignedLog10ErrorCI": [
+      -0.2722720737658668,
+      -0.04865769386189012
+     ],
+     "intervalCoverageCI": [
+      0.28413167912771287,
+      0.6245203691615131
+     ],
+     "abstentionRateCI": [
+      0.03240155104567083,
+      0.24218154876313192
+     ],
+     "n": 32,
+     "answered": 29,
+     "abstentionRate": 0.09375,
+     "sufficient": false,
+     "minSample": 30,
+     "medianAbsLog10Error": 0.2210105807784437,
+     "medianSignedLog10Error": -0.17302105501387244,
+     "overvaluedShare": 0,
+     "undervaluedShare": 0.2413793103448276,
+     "within2x": 0.7586206896551724,
+     "intervalCoverage": 0.4482758620689655
+    }
    }
   ]
  },
