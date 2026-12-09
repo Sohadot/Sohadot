@@ -190,7 +190,7 @@ function repeatSalesHtml(rs) {
   const amt = o => `${esc(o.amount.toLocaleString('en-US'))} ${esc(o.currency)}`;
   const when = o => esc(o.sale_date
     || (o.date_bounds?.lo && o.date_bounds?.hi ? (o.date_bounds.lo === o.date_bounds.hi ? o.date_bounds.lo : `between ${o.date_bounds.lo} and ${o.date_bounds.hi}`)
-      : o.date_bounds?.hi ? `by ${o.date_bounds.hi}` : o.date_bounds?.lo ? `after ${o.date_bounds.lo}` : 'date unknown'));
+      : o.date_bounds?.hi ? `on or before ${o.date_bounds.hi}` : o.date_bounds?.lo ? `on or after ${o.date_bounds.lo}` : 'date unknown'));
   const gap = st => (st.elapsed ? (st.elapsed.exact ? `${st.elapsed.min} months` : `${st.elapsed.min}–${st.elapsed.max} months`) : 'interval not established');
   const chains = rs.domains.map(d => `${esc(d.domain)}: ${d.steps.map(st => `${when(st.from)} ${amt(st.from)} → ${when(st.to)} ${amt(st.to)} (${st.status === 'compared'
     ? `${words(st.direction)}, ${esc(gap(st))}${st.caveats.length ? `; ${esc(st.caveats.join(', '))}` : ''}`
