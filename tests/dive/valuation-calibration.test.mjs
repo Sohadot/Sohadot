@@ -85,7 +85,7 @@ test('development stage is never asserted without usage evidence', async () => {
 test('brand indicators separate ordinary meaning, known identities, distinctive marks, conflicts and documented trademarks', async () => {
   // Synthetic identity list (not real Wikidata records) injected in place of data/dive/brands.json.
   const fixture = {
-    source: 'Wikidata', license: 'CC0 1.0 (Wikidata data)', retrieved: '2026-12-09', criteria: { min_sitelinks: 30 },
+    status: 'built', source: 'Wikidata', license: 'CC0 1.0 (Wikidata data)', retrieved: '2026-12-09', criteria: { min_sitelinks: 30 },
     entries: [
       { keys: ['zentrovax'], label: 'Zentrovax SE', qid: 'Q9000001', sitelinks: 45, website_host: 'zentrovax.example', classes: ['public company'] },
       { keys: ['harbor'], label: 'Harbor Inc.', qid: 'Q9000002', sitelinks: 31, website_host: null, classes: ['business'] },
@@ -115,4 +115,31 @@ test('brand indicators separate ordinary meaning, known identities, distinctive 
   // No price or score effect: the intrinsic profile treats a recognised mark as neutral.
   const v = (await e.analyze('zentrovax.com', { now: NOW })).valuation;
   assert.equal(v.dimensions[0].detail.factors.find(f => f.name === 'Lexical status').effect, 'neutral');
+});
+
+test('brand indicators degrade gracefully when the identity list is missing or not built', async () => {
+  const missing = rel => rel === 'data/dive/brands.json' ? Promise.reject(new Error('404')) : fetchJson(rel);
+  const placeholder = await readJson('data/dive/brands.json');
+  for (const fj of [missing, fetchJson]) {
+    const r = await (await createEngine(fj)).analyze('quillmeadow.com', { now: NOW });
+    assert.equal(r.risk.brand.identityList.status, placeholder.status === 'built' ? 'available' : 'unavailable');
+    assert.equal(r.risk.brand.documented.status, 'not_checked');
+    assert.match(r.risk.brand.disclaimer, /not trademark clearance/);
+  }
+  // The curated list still works without the identity list.
+  const g = (await (await createEngine(missing)).analyze('google.com', { now: NOW })).risk.brand;
+  assert.equal(g.identityList.status, 'unavailable');
+  assert.equal(g.conflict.level, 'high');
+});
+
+test('the production identity list contains no synthetic fixtures and states the notability heuristic', async () => {
+  const b = await readJson('data/dive/brands.json');
+  assert.ok(['built', 'not_built'].includes(b.status));
+  if (b.status === 'not_built') assert.equal(b.entries.length, 0);
+  for (const e of b.entries) {
+    assert.match(e.qid, /^Q\d+$/);
+    assert.ok(!/^Q9\d{6}$/.test(e.qid) && !/\.example$/.test(e.website_host || ''), `synthetic fixture in production data: ${e.qid}`);
+    assert.ok(e.sitelinks >= b.criteria.min_sitelinks);
+  }
+  if (b.status === 'built') assert.match(b.criteria.note, /not evidence of trademark rights, commercial importance or legal risk/);
 });

@@ -96,7 +96,10 @@ export function brandIndicators(lexical, lexicon) {
       registers: TRADEMARK_SEARCH_LINKS,
     },
     items: [],
-    sources: [lexicon.identitySource ? `${lexicon.identitySource.source} (${lexicon.identitySource.license}), retrieved ${lexicon.identitySource.retrieved}, at least ${lexicon.identitySource.criteria?.min_sitelinks} language editions` : null, 'DIVE famous-marks indicator list'].filter(Boolean),
+    identityList: lexicon.identitySource
+      ? { status: 'available', text: `Known-identity list from ${lexicon.identitySource.source}, retrieved ${lexicon.identitySource.retrieved}. Inclusion requires articles in at least ${lexicon.identitySource.criteria?.min_sitelinks} Wikipedia language editions: a notability heuristic only, not evidence of trademark rights, commercial importance or legal risk.` }
+      : { status: 'unavailable', text: 'The known-identity list is not available, so only the short curated list of widely known marks was checked.' },
+    sources: [lexicon.identitySource ? `${lexicon.identitySource.source} (${lexicon.identitySource.license}), retrieved ${lexicon.identitySource.retrieved}` : null, 'DIVE famous-marks indicator list'].filter(Boolean),
     disclaimer: 'Automated indicators only: not a legal determination, not proof of infringement and not trademark clearance. They do not change any price or score.',
   };
   const exactKnown = exactIds.length || exactCurated;

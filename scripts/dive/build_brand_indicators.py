@@ -7,8 +7,14 @@ Source: Wikidata (https://www.wikidata.org), whose data is published under
 CC0. One general criterion is applied, with no name-specific additions:
 an item that is an instance of one of the business or brand classes below
 and has an article in at least N Wikipedia and other Wikimedia language
-editions (sitelinks, default 30). The number of sitelinks is used only as a
-public proxy for how widely an identity is known.
+editions (sitelinks, default 30). The number of sitelinks is an initial
+notability heuristic only: it is not evidence of trademark rights,
+commercial importance or legal risk.
+
+The script respects Wikidata Query Service limits: one query per class,
+spaced at least a minute apart, with longer waits after a refusal. Until it
+has run, data/dive/brands.json is an empty placeholder (status "not_built")
+and the engine falls back to the curated marks list.
 
 Each entry records the Wikidata item, its English label, its sitelink count
 and the host of its official website, so every indicator can be traced to
@@ -124,13 +130,14 @@ SELECT ?x ?label ?s ?web WHERE {{
                             "website_host": host, "classes": sorted(it["classes"])})
     out = {
         "version": "dive-brands/1.0",
+        "status": "built",
         "source": "Wikidata",
         "license": "CC0 1.0 (Wikidata data)",
         "retrieved": datetime.date.today().isoformat(),
         "criteria": {
             "instance_of": CLASSES,
             "min_sitelinks": args.min_sitelinks,
-            "note": "Sitelinks (Wikimedia language editions with an article) are a public proxy for how widely an identity is known.",
+            "note": "Sitelinks (Wikipedia language editions with an article) are an initial notability heuristic only. They are not evidence of trademark rights, commercial importance or legal risk.",
         },
         "note": "Automated indicator of known commercial identities. Presence is not a legal determination; absence is not trademark clearance. No registration, owner or class data.",
         "entries": entries,

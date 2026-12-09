@@ -201,16 +201,17 @@ function brandHtml(b) {
   const ids = b.identities.map(i => {
     const u = i.qid ? safeUrl(`https://www.wikidata.org/wiki/${i.qid}`) : null;
     const name = u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(i.label)}</a>` : esc(i.label);
-    return `${name} <span class="dv-src">${esc(i.match === 'exact' ? 'whole name' : `word "${i.key}"`)}${i.sitelinks ? `, ${i.sitelinks} language editions` : ''}</span>`;
+    return `${name} <span class="dv-src">${esc(i.match === 'exact' ? 'whole name' : `word "${i.key}"`)}${i.sitelinks ? `, articles in ${i.sitelinks} Wikipedia editions` : ''}</span>`;
   });
   return `<div class="dv-label">Brand and trademark indicators</div>
       <dl class="dv-dl">
         <dt>Ordinary meaning</dt><dd>${b.ordinaryMeaning ? 'Yes: the name reads as ordinary words' : 'No ordinary dictionary meaning found'}</dd>
-        <dt>Known commercial identity</dt><dd>${ids.length ? ids.join('; ') : (b.curatedMark ? 'Listed as a widely known mark' : 'None found in the indicator lists')}</dd>
+        <dt>Known commercial identity</dt><dd>${ids.length ? ids.join('; ') : (b.curatedMark ? 'Listed as a widely known mark' : (b.identityList.status === 'available' ? 'None found in the indicator lists' : 'None found in the curated list (the wider identity list is unavailable)'))}</dd>
         <dt>Distinctive mark</dt><dd>${b.distinctive ? esc(b.distinctive.reason) : 'Not indicated'}</dd>
         <dt>Potential conflict</dt><dd>${esc(CONFLICT_TEXT[b.conflict.level] || b.conflict.level)}</dd>
         <dt>Documented trademark information</dt><dd>${esc(b.documented.text)}</dd>
       </dl>
+      <p class="dv-src">${esc(b.identityList.text)}</p>
       <p class="dv-src">${esc(b.disclaimer)} Sources: ${esc(b.sources.join('; '))}.</p>`;
 }
 

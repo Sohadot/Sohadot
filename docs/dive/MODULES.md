@@ -33,7 +33,7 @@ assembles them into a trace. Test files are in `tests/dive/`.
 | `wordnet/*.json` | Princeton WordNet 3.0 | WordNet 3.0 licence (`wordnet/LICENSE-WORDNET.txt`) | `scripts/dive/build_wordnet.py` |
 | `rdap_bootstrap.json` | IANA RDAP bootstrap (dns.json) | public registry data | `scripts/dive/build_rdap_bootstrap.py` |
 | `lexicon.json` | curated by SOHADOT | — | edited by review |
-| `brands.json` | Wikidata items that are businesses or brands with articles in at least 30 language editions (one general criterion, no name-specific additions) | CC0 1.0 | `scripts/dive/build_brand_indicators.py` |
+| `brands.json` | Wikidata items that are businesses or brands with articles in at least 30 Wikipedia language editions (one general criterion, no name-specific additions). The edition count is a notability heuristic only, not evidence of trademark rights, commercial importance or legal risk. Until the script has run the file is an empty placeholder (`status: not_built`); the engine then reports the list as unavailable and checks only the curated marks | CC0 1.0 | `scripts/dive/build_brand_indicators.py` |
 | `tld_profiles.json` | curated by SOHADOT | — | edited by review |
 | `calibration.json` | method and activation gate | — | changed only by General Management decision |
 | `evidence/approved-comps.v1.json` | transitional reference package from the public research registry | each record cites its source | `scripts/dive/build_reference_package.py` |

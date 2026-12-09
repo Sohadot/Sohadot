@@ -119,8 +119,10 @@ export function compileLexicon(raw, brands = null) {
     affixRegisters: raw.affix_registers,
     acronyms: new Map(Object.entries(raw.acronyms.terms)),
     famousMarks: new Set(raw.famous_marks.marks),
-    knownIdentities: compileIdentities(brands),
-    identitySource: brands ? { source: brands.source, license: brands.license, retrieved: brands.retrieved, criteria: brands.criteria } : null,
+    knownIdentities: compileIdentities(brands?.status === 'built' ? brands : null),
+    // The identity list is optional: a missing file, an unbuilt placeholder or an empty list
+    // leaves only the curated marks in use, and the report says so.
+    identitySource: brands?.status === 'built' && brands.entries?.length ? { source: brands.source, license: brands.license, retrieved: brands.retrieved, criteria: brands.criteria } : null,
     regulated: new Set(raw.regulated_terms.terms),
     trend: new Set(raw.trend_terms.terms),
     geo,
