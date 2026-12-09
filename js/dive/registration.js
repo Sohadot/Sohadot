@@ -16,7 +16,10 @@ const DEFAULT_TIMEOUT_MS = 8000;
 export class RequestLimiter {
   // Caps concurrent requests, spaces requests to one host and backs off a
   // host that answered 429. Session-scoped; nothing is persisted.
-  constructor({ maxConcurrent = 3, minGapMs = 350, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  // Several extensions often share one registry server (for example .io, .ai, .info and .me),
+  // and some of those servers refuse bursts without CORS headers, which the browser reports
+  // as a network error. Requests to one host are therefore spaced by minGapMs.
+  constructor({ maxConcurrent = 3, minGapMs = 700, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
     this.maxConcurrent = maxConcurrent; this.minGapMs = minGapMs; this.now = now; this.sleep = sleep;
     this.active = 0; this.queue = []; this.lastByHost = new Map(); this.blockedUntil = new Map();
   }
@@ -26,9 +29,13 @@ export class RequestLimiter {
     if (this.active >= this.maxConcurrent) await new Promise(r => this.queue.push(r));
     this.active++;
     try {
-      const wait = (this.lastByHost.get(host) || 0) + this.minGapMs - this.now();
+      // The slot is reserved before waiting, so concurrent requests to one host queue behind
+      // each other instead of all reading the same last-request time and leaving together.
+      const last = this.lastByHost.get(host);
+      const at = last === undefined ? this.now() : Math.max(this.now(), last + this.minGapMs);
+      this.lastByHost.set(host, at);
+      const wait = at - this.now();
       if (wait > 0) await this.sleep(wait);
-      this.lastByHost.set(host, this.now());
       return await task();
     } finally {
       this.active--;
@@ -111,7 +118,47 @@ export function parseRdapDomain(json, { now = new Date(), parkingSuffixes = [] }
   };
 }
 
-export async function lookupRegistration(asciiDomain, data, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = DEFAULT_TIMEOUT_MS, now = new Date() } = {}) {
+// Whether the name is delegated in DNS (NS records at the registry), through Cloudflare's
+// DNS-over-HTTPS JSON API. A delegation shows the name is registered; its absence does not
+// show that it is available, because registered names can exist without DNS.
+export async function dnsDelegation(asciiDomain, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = 6000 } = {}) {
+  const doFetch = async () => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetchImpl(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(asciiDomain)}&type=NS`, { headers: { accept: 'application/dns-json' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl?.signal });
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try {
+    const res = limiter ? await limiter.run('cloudflare-dns.com', doFetch) : await doFetch();
+    if (!res.ok) return 'unknown';
+    const j = await res.json();
+    const name = asciiDomain.toLowerCase().replace(/\.$/, '');
+    if (j.Status === 0 && (j.Answer || []).some(a => a.type === 2 && String(a.name).toLowerCase().replace(/\.$/, '') === name)) return 'delegated';
+    if (j.Status === 3) return 'not_delegated';
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+// When the registry cannot be asked (no public RDAP service, or the request fails), the DNS
+// delegation still answers part of the question. The registry's own reason is kept.
+async function withDnsFallback(result, asciiDomain, opts) {
+  if (!['unsupported', 'error'].includes(result.state) || opts.dnsFallback === false) return result;
+  const dns = await dnsDelegation(asciiDomain, opts);
+  const registryNote = result.message;
+  const source = { ...(result.source || {}), dns: 'DNS delegation via Cloudflare DNS over HTTPS' };
+  if (dns === 'delegated') return { ...result, state: 'registered_dns', source, registryNote, message: 'The name is delegated in DNS, so it is registered. Its registration dates and registrar could not be read from the registry.' };
+  if (dns === 'not_delegated') return { ...result, state: 'not_in_dns', source, registryNote, message: 'No DNS delegation was found. Registered names can exist without DNS, so this does not show that the name is available.' };
+  return result;
+}
+
+export async function lookupRegistration(asciiDomain, data, opts = {}) {
+  return withDnsFallback(await lookupRegistry(asciiDomain, data, opts), asciiDomain, opts);
+}
+
+async function lookupRegistry(asciiDomain, data, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = DEFAULT_TIMEOUT_MS, retryDelayMs = 1500, now = new Date(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   const base = { domain: asciiDomain, retrievedAt: now.toISOString(), source: null };
   const tld = await data.tld();
   const label = asciiDomain.split('.')[0];
@@ -134,7 +181,14 @@ export async function lookupRegistration(asciiDomain, data, { fetchImpl = global
   };
   let res;
   try {
-    res = limiter ? await limiter.run(host, doFetch) : await doFetch();
+    try {
+      res = limiter ? await limiter.run(host, doFetch) : await doFetch();
+    } catch (err) {
+      // A network error may be a rate-limit answer the browser could not read: one retry, later.
+      if (err?.name === 'AbortError' || !retryDelayMs) throw err;
+      await sleep(retryDelayMs);
+      res = limiter ? await limiter.run(host, doFetch) : await doFetch();
+    }
   } catch (err) {
     // Browsers hide 429 responses that lack CORS headers behind a network
     // error, so a failure here may also be a rate limit.

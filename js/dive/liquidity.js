@@ -19,7 +19,9 @@ export function analyzeLiquidity(ctx) {
   if (crossTld?.summary) add('Market concentration', crossTld.summary.active ? 'limits' : 'neutral', crossTld.summary.active ? 'the name is actively used elsewhere: some buyers are already served by another extension' : 'no active use observed on the checked extensions');
   const supports = factors.filter(f => f.level === 'supports').length, limits = factors.filter(f => f.level === 'limits').length;
   const unknown = factors.filter(f => f.level === 'unknown').length;
-  const level = limits >= 2 ? 'restricted' : supports >= 2 && limits === 0 ? 'broader' : 'moderate';
+  // When half or more of the factors cannot be assessed, no level is asserted.
+  const level = unknown * 2 >= factors.length ? 'not determined'
+    : limits >= 2 ? 'restricted' : supports >= 2 && limits === 0 ? 'broader' : 'moderate';
   const valueState = valuation.dimensions.find(d => d.id === 'retail');
   const valueAxis = valueState.state === 'estimated' ? 'established' : 'not established';
   return {
@@ -34,6 +36,6 @@ export function analyzeLiquidity(ctx) {
         ? 'The matrix places the name on the liquidity axis only. Its value position remains open until validated market evidence exists.'
         : 'Value position comes from the validated estimate; liquidity from the factors listed.',
     },
-    rule: 'broader = at least 2 supporting and no limiting factors; restricted = 2 or more limiting factors; otherwise moderate. No probability of sale or time to sale is estimated.',
+    rule: 'not determined = half or more of the factors cannot be assessed; otherwise broader = at least 2 supporting and no limiting factors; restricted = 2 or more limiting factors; otherwise moderate. No probability of sale or time to sale is estimated.',
   };
 }

@@ -64,7 +64,9 @@ test('cross-TLD: states and usage are observational; DNS absence is not availabi
   assert.equal(by.org.usage.state, 'parked');
   assert.equal(by.io.registration.state, 'rate_limited');
   assert.equal(by.xyz.registration.state, 'no_record');
-  assert.equal(by.de.registration.state, 'unsupported');
+  // .de has no public RDAP service; DNS shows no delegation, which is reported without implying availability.
+  assert.equal(by.de.registration.state, 'not_in_dns');
+  assert.match(by.de.registration.message, /does not show that the name is available/);
   assert.equal(ct.usageProbe, 'not_activated');
   assert.match(ct.summary.caution, /no price effect/);
   assert.equal(adoptionSummary([]).registrationLevel, 'not_determined');
@@ -217,4 +219,43 @@ test('extensions are chosen from the name\'s meaning, language, places and scrip
   // The list never exceeds the configured maximum, and meaning-based additions survive trimming.
   const tld = await e.data.tld();
   assert.ok(k.length <= tld.cross_tld.max_extensions);
+});
+
+test('registry lookups fall back to DNS delegation, retry once, and space requests to one host', async () => {
+  const { lookupRegistration, RequestLimiter, dnsDelegation } = await import('../../js/dive/registration.js');
+  const e = await engine();
+  const ns = name => ({ Status: 0, Answer: [{ name: name + '.', type: 2, data: 'ns1.example.net.' }] });
+  // Unsupported extension, delegated in DNS: registered, without invented dates or registrar.
+  const delegated = await lookupRegistration('example-dns.de', e.data, { fetchImpl: async url => mockResponse(200, ns('example-dns.de')), now: NOW });
+  assert.equal(delegated.state, 'registered_dns');
+  assert.equal(delegated.created, undefined);
+  assert.equal(delegated.registrar, undefined);
+  assert.match(delegated.registryNote, /No public RDAP service/);
+  // A registry that fails twice (network error) falls back to DNS; one retry is made first.
+  let calls = 0;
+  const failing = async url => {
+    if (url.includes('cloudflare-dns.com')) return mockResponse(200, { Status: 3 });
+    calls++; throw new TypeError('Failed to fetch');
+  };
+  const r = await lookupRegistration('example-dns.io', e.data, { fetchImpl: failing, retryDelayMs: 1, now: NOW });
+  assert.equal(calls, 2);
+  assert.equal(r.state, 'not_in_dns');
+  assert.match(r.registryNote, /Could not reach/);
+  // A failure that is followed by a successful retry is an ordinary answer.
+  let n = 0;
+  const flaky = async url => (++n === 1 ? Promise.reject(new TypeError('Failed to fetch')) : mockResponse(404, {}));
+  assert.equal((await lookupRegistration('example-dns.io', e.data, { fetchImpl: flaky, retryDelayMs: 1, now: NOW })).state, 'no_record');
+  // An unclear DNS answer leaves the registry's own state unchanged.
+  assert.equal(await dnsDelegation('x.de', { fetchImpl: async () => mockResponse(500, {}) }), 'unknown');
+  const unknown = await lookupRegistration('example-dns.de', e.data, { fetchImpl: async () => mockResponse(500, {}), now: NOW });
+  assert.equal(unknown.state, 'unsupported');
+  // Concurrent requests to one host are spaced, not sent together.
+  // With the clock standing still, each later request must wait for its own reserved slot.
+  const waits = [];
+  const lim = new RequestLimiter({ minGapMs: 700, now: () => 0, sleep: async ms => { waits.push(ms); } });
+  await Promise.all([1, 2, 3].map(() => lim.run('rdap.example', async () => null)));
+  assert.deepEqual(waits.sort((a, b) => a - b), [700, 1400]);
+  // Another host is not held back by the first.
+  await lim.run('rdap.other.example', async () => null);
+  assert.equal(waits.length, 2);
 });

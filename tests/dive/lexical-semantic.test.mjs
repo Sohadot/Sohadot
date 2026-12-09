@@ -150,5 +150,8 @@ test('the most used sense leads across parts of speech, and an unlinked meaning 
   // No linked industry is not evidence of a narrow market: breadth is undetermined and liquidity treats it as unknown.
   assert.equal(r.commercial.breadth.level, 'undetermined');
   assert.equal(r.liquidity.factors.find(f => f.name === 'Buyer breadth').level, 'unknown');
+  // With half or more of the liquidity factors unassessable, no liquidity level is asserted.
+  assert.equal(r.liquidity.level, 'not determined');
+  assert.match(r.summary, /Liquidity is not determined/);
   assert.ok(r.commercial.useCases.every(u => !/\ba [aeiou]/i.test(u.useCase)), JSON.stringify(r.commercial.useCases));
 });
