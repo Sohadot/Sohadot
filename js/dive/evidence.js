@@ -8,7 +8,9 @@
 // whether it may be used for financial calibration.
 
 export const SCHEMA = 'approved-comps.v1';
-export const TX_ID = /^[A-Z]{2,8}-TX-\d{4,9}$/;
+// Stable identifiers: the original PREFIX-TX-NNNN form, or the registry form TX-SOURCE-PART[-PART…]
+// (contract revision 1.4), so registry identities can travel unchanged.
+export const TX_ID = /^(?:[A-Z]{2,8}-TX-\d{4,9}|TX-[A-Z0-9]{2,12}(?:-[A-Z0-9]{1,12}){1,4})$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 const ENUMS = {
@@ -30,7 +32,13 @@ const ENUMS = {
   sale_date_precision: ['day', 'month', 'year', 'upper_bound', 'lower_bound', 'window', 'conflict', 'unknown'],
   evidence_class: ['closed_spot_domain_only', 'venue_reported', 'credible_secondary', 'unconfirmed', 'conflict', 'offer_or_bid', 'lease_to_own', 'registry_first_sale', 'bundle_or_business', 'noncash_or_mixed'],
   price_derivation: ['stated', 'allocated_from_bundle', 'bid', 'benchmark', 'aggregate'],
+  // Revision 1.4: the detailed mechanism of the transaction, separate from the general
+  // transaction_type classification. Two sales are compared only when both mechanisms are
+  // established and identical.
+  transaction_mechanism: ['auction', 'fixed_price', 'negotiated_offer', 'brokered_private', 'direct_private', 'corporate_acquisition', 'court_or_insolvency', 'other', 'unknown'],
 };
+// Detailed mechanisms that establish how a sale was made ("other" and "unknown" do not).
+export const ESTABLISHED_MECHANISMS = ENUMS.transaction_mechanism.filter(m => !['other', 'unknown'].includes(m));
 // Evidence classes whose price can describe a completed domain-only sale.
 export const SALE_CLASSES = ['closed_spot_domain_only', 'venue_reported'];
 // Classes that must not be presented as a sale price at all.

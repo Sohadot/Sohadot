@@ -31,8 +31,8 @@
    "C": {
     "A": 0,
     "B": 1,
-    "C": 4,
-    "D": 1,
+    "C": 5,
+    "D": 0,
     "E": 3
    },
    "D": {
@@ -51,11 +51,11 @@
    }
   },
   "precisionShown": 1,
-  "recallRelevant": 0.7333333333333333,
+  "recallRelevant": 0.8,
   "irrelevantRejection": 1,
   "calibrationPoolPrecision": 0.75,
-  "exactClassAgreement": 0.35294117647058826,
-  "meanNdcgAt5": 0.8030293730687708,
+  "exactClassAgreement": 0.3560371517027864,
+  "meanNdcgAt5": 0.8799524499918476,
   "disagreements": [
    {
     "query": "voice.com",
@@ -1496,13 +1496,6 @@
     "query": "apparelstore.com",
     "candidate": "toys.com",
     "label": "E",
-    "predicted": "D",
-    "note": null
-   },
-   {
-    "query": "apparelstore.com",
-    "candidate": "clothes.com",
-    "label": "C",
     "predicted": "D",
     "note": null
    },
