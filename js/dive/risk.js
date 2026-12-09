@@ -19,12 +19,9 @@ export function analyzeRisk(ctx, lexicon) {
   const words = (lexical.segments || []).filter(s => s.kind === 'word');
   const form = lexical.form || '';
 
-  // Trademark indicators (whole-word matches only, plus exact label).
-  if (lexicon.famousMarks.has(form)) add('trademark', 'high', `"${form}" matches a widely known commercial mark`, 'DIVE famous-marks indicator list', 'Use of a famous mark in a domain can infringe trademark rights or breach dispute policies (e.g. UDRP). This is an automated indicator, not a legal finding.');
-  else {
-    const hits = words.filter(w => lexicon.famousMarks.has(w.text));
-    if (hits.length) add('trademark', 'caution', `Contains the widely known mark(s) ${hits.map(h => `"${h.text}"`).join(', ')}`, 'DIVE famous-marks indicator list (whole-word match)', 'Combining a famous mark with other words can still conflict with the mark. Check official registers.');
-  }
+  // Brand and trademark indicators (exact label and whole-word segments only).
+  const brand = brandIndicators(lexical, lexicon);
+  for (const it of brand.items) add('trademark', it.level, it.finding, it.basis, it.note);
   // Regulated terms.
   const regulated = words.filter(w => lexicon.regulated.has(w.text) || lexicon.regulated.has(w.lemma));
   if (regulated.length) add('misleading_terminology', 'caution', `Contains regulated term(s): ${regulated.map(r => `"${r.text}"`).join(', ')}`, 'DIVE regulated-terms list', 'Many jurisdictions restrict who may present themselves as a bank, insurer, pharmacy, university, licensed professional or similar. A buyer may need a licence to use the name as intended.');
@@ -61,7 +58,77 @@ export function analyzeRisk(ctx, lexicon) {
   return {
     items,
     summary: { high: items.filter(i => i.level === 'high').length, caution: items.filter(i => i.level === 'caution').length, notice: items.filter(i => i.level === 'notice').length },
+    brand,
     searchLinks: TRADEMARK_SEARCH_LINKS,
-    limitations: ['Risk indicators are automated. They are not legal advice or trademark clearance; the bundled mark list is short, and absence of an indicator does not mean a name is free to use.'],
+    limitations: ['Risk indicators are automated. They are not legal advice or trademark clearance; the bundled lists of marks and commercial identities are incomplete, and absence of an indicator does not mean a name is free to use. Brand indicators do not change any price or score.'],
   };
+}
+
+// Ordinary meaning: the label reads as words a buyer could use in their ordinary sense.
+const ORDINARY = new Set(['dictionary_word', 'compound', 'geographic', 'geographic_compound', 'personal_name', 'multilingual_word']);
+const ordinaryWord = w => !!((w.wordnet && w.frequency > 0) || w.geo || w.translation);
+
+function identityText(e) {
+  return `"${e.label}" (Wikidata ${e.qid}, articles in ${e.sitelinks} language editions${e.website_host ? `, website ${e.website_host}` : ''})`;
+}
+
+// Separates five things that are easily confused: an ordinary dictionary meaning, a known
+// commercial identity, a distinctive mark, a potential conflict and documented trademark
+// information. Indicators are never legal determinations and never change a price.
+export function brandIndicators(lexical, lexicon) {
+  const form = lexical.form || '';
+  const words = (lexical.segments || []).filter(s => s.kind === 'word');
+  const ids = lexicon.knownIdentities || new Map();
+  const exactIds = ids.get(form) || [];
+  const exactCurated = lexicon.famousMarks.has(form);
+  // The lexical module already decides whether a known name reads primarily as a mark
+  // (status recognised_mark) or as ordinary words with a ranked dictionary sense.
+  const ordinary = ORDINARY.has(lexical.status);
+  const out = {
+    ordinaryMeaning: ordinary,
+    identities: exactIds.map(e => ({ match: 'exact', key: form, label: e.label, qid: e.qid, sitelinks: e.sitelinks, website: e.website_host })),
+    curatedMark: exactCurated,
+    distinctive: null,
+    conflict: { level: 'none_found', basis: 'no exact or whole-word match in the indicator lists' },
+    documented: {
+      status: 'not_checked',
+      text: 'No trademark register was searched. Whether marks are registered, by whom, for which goods or services and in which territories is unknown.',
+      registers: TRADEMARK_SEARCH_LINKS,
+    },
+    items: [],
+    identityList: lexicon.identitySource
+      ? { status: 'available', text: `Known-identity list from ${lexicon.identitySource.source}, retrieved ${lexicon.identitySource.retrieved}. Inclusion requires articles in at least ${lexicon.identitySource.criteria?.min_sitelinks} Wikipedia language editions: a notability heuristic only, not evidence of trademark rights, commercial importance or legal risk.` }
+      : { status: 'unavailable', text: 'The known-identity list is not available, so only the short curated list of widely known marks was checked.' },
+    sources: [lexicon.identitySource ? `${lexicon.identitySource.source} (${lexicon.identitySource.license}), retrieved ${lexicon.identitySource.retrieved}` : null, 'DIVE famous-marks indicator list'].filter(Boolean),
+    disclaimer: 'Automated indicators only: not a legal determination, not proof of infringement and not trademark clearance. They do not change any price or score.',
+  };
+  const exactKnown = exactIds.length || exactCurated;
+  if (exactKnown && !ordinary) {
+    out.distinctive = { level: 'distinctive', reason: 'the label has no ordinary dictionary meaning and is known as a commercial identity' };
+    out.conflict = { level: 'high', basis: 'the whole label matches a distinctive commercial identity' };
+    out.items.push({ level: 'high', finding: `"${form}" matches ${exactIds.length ? `the commercial identity ${identityText(exactIds[0])}` : 'a widely known commercial mark'}`,
+      basis: exactIds.length ? `Wikidata ${exactIds[0].qid}` : 'DIVE famous-marks indicator list',
+      note: 'Using a distinctive known name in a domain can conflict with trademark rights or dispute policies (e.g. UDRP). This is an automated indicator, not a legal finding.' });
+  } else if (exactKnown) {
+    out.distinctive = { level: 'ordinary_word', reason: 'the label is an ordinary word that is also used as a commercial identity' };
+    out.conflict = { level: 'depends_on_use', basis: 'an ordinary word can be used freely in its ordinary sense; a conflict depends on the field and manner of use' };
+    out.items.push({ level: 'caution', finding: `The ordinary word "${form}" is also the name of ${exactIds.length ? identityText(exactIds[0]) : 'a widely known commercial mark'}`,
+      basis: exactIds.length ? `Wikidata ${exactIds[0].qid}` : 'DIVE famous-marks indicator list',
+      note: 'Use in the field of that business, or in a way that suggests a connection with it, carries more risk than use in the word\'s ordinary sense.' });
+  } else {
+    const hits = [];
+    for (const w of words) {
+      if (w.text.length < 4 || ordinaryWord(w)) continue;
+      const e = ids.get(w.text)?.[0];
+      if (e || lexicon.famousMarks.has(w.text)) hits.push({ w, e });
+    }
+    for (const { w, e } of hits) out.identities.push(e ? { match: 'segment', key: w.text, label: e.label, qid: e.qid, sitelinks: e.sitelinks, website: e.website_host } : { match: 'segment', key: w.text, label: w.text, qid: null });
+    if (hits.length) {
+      out.conflict = { level: 'possible', basis: 'contains a distinctive commercial identity as a whole word' };
+      out.items.push({ level: 'caution', finding: `Contains the distinctive known name(s) ${hits.map(h => h.e ? identityText(h.e) : `"${h.w.text}"`).join(', ')}`,
+        basis: hits.map(h => h.e ? `Wikidata ${h.e.qid}` : 'DIVE famous-marks indicator list').join('; ') + ' (whole-word match)',
+        note: 'Combining a distinctive mark with other words can still conflict with it. Check official registers.' });
+    }
+  }
+  return out;
 }
