@@ -167,15 +167,35 @@ export async function lookupRegistration(asciiDomain, data, { fetchImpl = global
 // documented evidence available here (the domain's own documented sales, already filtered
 // by display permission). The current creation date is never presented as the first-ever
 // registration; a documented sale before it is reported as evidence of an earlier one.
+// Month-level bounds of a sale date. Either side may be open: a lower bound alone ("on or after"),
+// an upper bound alone ("on or before"), or neither (undated). Nothing is compared with a missing side.
+function saleBounds(s) {
+  const norm = (d, end) => (d ? (d.length === 4 ? `${d}-${end ? '12' : '01'}` : d.slice(0, 7)) : null);
+  if (s.date_bounds && (s.date_bounds.lo || s.date_bounds.hi)) return { lo: s.date_bounds.lo || null, hi: s.date_bounds.hi || null };
+  if (s.sale_date) return { lo: norm(s.sale_date, false), hi: norm(s.sale_date, true) };
+  return { lo: null, hi: null };
+}
+
+export function boundsText({ lo, hi }) {
+  if (lo && hi) return lo === hi ? lo : `between ${lo} and ${hi}`;
+  if (lo) return `on or after ${lo}`;
+  if (hi) return `on or before ${hi}`;
+  return 'date unknown';
+}
+
+// A sale counts as verified only when its record says so; otherwise it is a reported sale.
+const saleKind = s => (s.evidence_status === 'VERIFIED' ? 'verified sale' : 'reported sale');
+
 export function registrationHistory(registration, ownHistory = []) {
-  const created = registration?.state === 'registered' ? registration.created : null;
-  const dated = (ownHistory || []).filter(s => s.date_bounds?.lo || s.sale_date);
-  const lo = s => s.date_bounds?.lo || s.sale_date?.slice(0, 7);
-  const hi = s => s.date_bounds?.hi || s.sale_date?.slice(0, 7);
-  const earliest = dated.slice().sort((a, b) => lo(a).localeCompare(lo(b)))[0] || null;
+  const created = registration?.state === 'registered' ? registration.created || null : null;
+  const sales = (ownHistory || []).map(s => ({ s, b: saleBounds(s) }));
+  const dated = sales.filter(x => x.b.lo || x.b.hi);
+  // Earliest by its earliest known bound; an open-ended sale may in fact be earlier or later.
+  const key = x => x.b.lo || x.b.hi;
+  const first = dated.slice().sort((a, b) => key(a).localeCompare(key(b)) || String(a.s.tx_id).localeCompare(String(b.s.tx_id)))[0] || null;
   const out = {
     currentCreated: created,
-    earliestDocumented: earliest ? { kind: 'documented sale', from: lo(earliest), to: hi(earliest), domain: earliest.domain, tx_id: earliest.tx_id, source: earliest.source_reference?.title || earliest.marketplace || 'documented sale' } : null,
+    earliestDocumented: first ? { kind: saleKind(first.s), from: first.b.lo, to: first.b.hi, when: boundsText(first.b), domain: first.s.domain, tx_id: first.s.tx_id, source: first.s.source_reference?.title || first.s.marketplace || 'sale record' } : null,
     relation: 'unknown',
     facts: [],
     interpretations: [],
@@ -183,23 +203,36 @@ export function registrationHistory(registration, ownHistory = []) {
   };
   if (created) out.facts.push({ fact: `Current registration created ${created.slice(0, 10)}`, source: 'RDAP' });
   if (registration?.reregistered) out.facts.push({ fact: `Re-registration recorded ${registration.reregistered.slice(0, 10)}`, source: 'RDAP' });
-  if (earliest) out.facts.push({ fact: `Earliest documented sale of this domain: ${out.earliestDocumented.from === out.earliestDocumented.to ? out.earliestDocumented.from : `between ${out.earliestDocumented.from} and ${out.earliestDocumented.to}`}`, source: out.earliestDocumented.source });
-  if (earliest && created) {
+  if (first) {
+    const e = out.earliestDocumented;
+    out.facts.push({ fact: `Earliest dated ${e.kind} of this domain in the evidence: ${e.when}${e.kind === 'reported sale' ? ' (as reported by its source; not independently verified)' : ''}`, source: e.source });
+  }
+  if (first && created) {
     const c = created.slice(0, 7);
-    if (hi(earliest) < c) {
+    const { lo, hi } = first.b;
+    const claim = first.s.evidence_status === 'VERIFIED' ? 'A verified sale' : 'A reported sale';
+    if (hi && hi < c) {
       out.relation = 'evidence_predates_current_registration';
-      out.interpretations.push(`A documented sale (${hi(earliest)} at the latest) predates the current registration (${c}). The name was held before the current record began: the current record follows a later re-registration, or the registry reset its creation date.`);
-    } else if (lo(earliest) >= c) {
+      out.interpretations.push(`${claim} (${hi} at the latest) predates the current registration (${c}). If the sale record is accurate, the name was held before the current record began: the current record follows a later re-registration, or the registry reset its creation date. Whether it stayed registered in between is not established.`);
+    } else if (lo && lo >= c) {
       out.relation = 'evidence_within_current_registration';
-      out.interpretations.push('The documented sales fall within the current registration. Whether the name was registered before it is not established.');
-    } else {
+      out.interpretations.push('The dated sales fall within the current registration. Whether the name was registered before it is not established.');
+    } else if (lo && hi) {
       out.relation = 'overlapping';
-      out.interpretations.push('The date of the earliest documented sale overlaps the start of the current registration; their order cannot be determined.');
+      out.interpretations.push('The date of the earliest dated sale overlaps the start of the current registration; their order cannot be determined.');
+    } else {
+      out.relation = 'undetermined';
+      out.interpretations.push(`The earliest dated sale is known only as ${boundsText(first.b)}, so its order relative to the current registration (${c}) cannot be determined.`);
     }
   }
-  if (!created && registration?.state !== 'registered') out.gaps.push('The current registry record was not retrieved.');
+  if (!created) {
+    if (registration?.state === 'registered') out.gaps.push('The registry record does not publish a creation date.');
+    else out.gaps.push(`The current registry record was not retrieved${registration?.state && registration.state !== 'not_requested' ? ` (${String(registration.state).replace(/_/g, ' ')})` : ''}.`);
+  }
   out.gaps.push('No independent historical source (web archive or historical registration records) is integrated, so the first-ever registration date is not established.');
-  if (!earliest) out.gaps.push('No documented sale of this domain is available here.');
+  if (!sales.length) out.gaps.push('No sale of this domain is available here.');
+  else if (dated.length < sales.length) out.gaps.push('Some sales of this domain have no usable date and are not placed in time.');
+  if (dated.some(x => !x.b.lo || !x.b.hi)) out.gaps.push('Some sale dates are known only as a lower or upper bound.');
   out.gaps.push('Continuous registration between dates cannot be verified from these sources.');
   return out;
 }
