@@ -155,3 +155,11 @@ test('the most used sense leads across parts of speech, and an unlinked meaning 
   assert.match(r.summary, /Liquidity is not determined/);
   assert.ok(r.commercial.useCases.every(u => !/\ba [aeiou]/i.test(u.useCase)), JSON.stringify(r.commercial.useCases));
 });
+
+test('phrase coherence uses every part of speech a word can take, not only its leading sense', async () => {
+  // "trust" leads with its verb sense but is also a noun, so "trust path" is a modifier + noun phrase.
+  const r = await analyze('trustpath.com');
+  assert.equal(r.semantic.meanings.find(m => m.word === 'trust').gloss, 'have confidence or faith in');
+  assert.equal(r.semantic.coherence.level, 'coherent');
+  assert.ok(r.lexical.segments.find(s => s.text === 'trust').posAll.includes('n'));
+});

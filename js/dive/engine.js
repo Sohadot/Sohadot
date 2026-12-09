@@ -11,7 +11,7 @@ import { analyzeIdentity } from './identity.js';
 import { Lexicon, analyzeLexical } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
 import { analyzeCommercial } from './commercial.js';
-import { lookupRegistration, RequestLimiter, registrationHistory } from './registration.js';
+import { lookupRegistration, RequestLimiter, registrationHistory, archiveEarliest } from './registration.js';
 import { analyzeCrossTld } from './crosstld.js';
 import { loadEvidence } from './evidence.js';
 import { findComparables } from './comparables.js';
@@ -50,11 +50,14 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
       return assemble(base, engine);
     },
 
-    async lookups(report, { fetchImpl = globalThis.fetch, registration = true, crossTld = true, extensions = null, usageEndpoint = null, includeDns = true, onProgress = null, now = new Date() } = {}) {
+    async lookups(report, { fetchImpl = globalThis.fetch, registration = true, archive = true, crossTld = true, extensions = null, usageEndpoint = null, includeDns = true, onProgress = null, now = new Date() } = {}) {
       if (!report.ok) return report;
       const next = { ...report };
       if (registration) {
-        next.registration = await lookupRegistration(report.identity.registrable.ascii, data, { fetchImpl, limiter, now });
+        [next.registration, next.archive] = await Promise.all([
+          lookupRegistration(report.identity.registrable.ascii, data, { fetchImpl, limiter, now }),
+          archive ? archiveEarliest(report.identity.registrable.ascii, { fetchImpl, limiter }) : null,
+        ]);
         onProgress?.({ stage: 'registration', result: next.registration });
       }
       if (crossTld) {
@@ -69,7 +72,7 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
 
 export function assemble(base, engine) {
   const ctx = { ...base };
-  ctx.history = registrationHistory(ctx.registration, ctx.comparables?.ownHistory);
+  ctx.history = registrationHistory(ctx.registration, ctx.comparables?.ownHistory, ctx.archive || null);
   ctx.commercial = analyzeCommercial(ctx.identity, ctx.lexical, ctx.semantic, engine.lexicon.lex, ctx.crossTld);
   ctx.development = analyzeDevelopment(ctx);
   ctx.risk = analyzeRisk(ctx, engine.lexicon.lex);

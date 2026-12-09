@@ -240,7 +240,35 @@ export function boundsText({ lo, hi }) {
 // A sale counts as verified only when its record says so; otherwise it is a reported sale.
 const saleKind = s => (s.evidence_status === 'VERIFIED' ? 'verified sale' : 'reported sale');
 
-export function registrationHistory(registration, ownHistory = []) {
+// Earliest web capture of the name in the Internet Archive (Wayback Machine availability API,
+// free, answered from the visitor's browser). A capture shows the name was in use on that date;
+// it is not evidence of the first registration, and its absence shows nothing.
+export async function archiveEarliest(asciiDomain, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = 9000 } = {}) {
+  const source = 'Internet Archive Wayback Machine';
+  const doFetch = async () => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetchImpl(`https://archive.org/wayback/available?url=${encodeURIComponent(asciiDomain)}&timestamp=19900101`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl?.signal });
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try {
+    const res = limiter ? await limiter.run('archive.org', doFetch) : await doFetch();
+    if (!res.ok) return { state: 'unknown', source, message: `The archive answered HTTP ${res.status}.` };
+    const j = await res.json();
+    const snap = j?.archived_snapshots?.closest;
+    const ts = String(snap?.timestamp || '');
+    if (snap?.available && /^\d{8}/.test(ts)) {
+      return { state: 'found', source, date: `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`, url: /^https?:\/\/web\.archive\.org\//.test(snap.url || '') ? String(snap.url).replace(/^http:/, 'https:') : null };
+    }
+    if (j?.error) return { state: 'unknown', source, message: 'The archive did not answer in time.' };
+    return { state: 'none', source };
+  } catch {
+    return { state: 'unknown', source, message: 'The archive could not be reached.' };
+  }
+}
+
+export function registrationHistory(registration, ownHistory = [], archive = null) {
   const created = registration?.state === 'registered' ? registration.created || null : null;
   const sales = (ownHistory || []).map(s => ({ s, b: saleBounds(s) }));
   const dated = sales.filter(x => x.b.lo || x.b.hi);
@@ -251,6 +279,9 @@ export function registrationHistory(registration, ownHistory = []) {
     currentCreated: created,
     earliestDocumented: first ? { kind: saleKind(first.s), from: first.b.lo, to: first.b.hi, when: boundsText(first.b), domain: first.s.domain, tx_id: first.s.tx_id, source: first.s.source_reference?.title || first.s.marketplace || 'sale record' } : null,
     relation: 'unknown',
+    // No source available here establishes the first-ever registration date.
+    firstRegistration: { established: false },
+    archive: archive && archive.state === 'found' ? { date: archive.date, url: archive.url, source: archive.source } : null,
     facts: [],
     interpretations: [],
     gaps: [],
@@ -279,11 +310,23 @@ export function registrationHistory(registration, ownHistory = []) {
       out.interpretations.push(`The earliest dated sale is known only as ${boundsText(first.b)}, so its order relative to the current registration (${c}) cannot be determined.`);
     }
   }
+  if (archive?.state === 'found') {
+    out.facts.push({ fact: `Earliest web capture of the name: ${archive.date}`, source: archive.source });
+    const a = archive.date.slice(0, 7);
+    if (created && a < created.slice(0, 7)) {
+      if (out.relation === 'unknown' || out.relation === 'evidence_within_current_registration') out.relation = 'evidence_predates_current_registration';
+      out.interpretations.push(`A web capture from ${archive.date} predates the current registration (${created.slice(0, 7)}): the name was in use before the current record began. Whether it stayed registered in between is not established.`);
+    }
+  }
   if (!created) {
     if (registration?.state === 'registered') out.gaps.push('The registry record does not publish a creation date.');
     else out.gaps.push(`The current registry record was not retrieved${registration?.state && registration.state !== 'not_requested' ? ` (${String(registration.state).replace(/_/g, ' ')})` : ''}.`);
   }
-  out.gaps.push('No independent historical source (web archive or historical registration records) is integrated, so the first-ever registration date is not established.');
+  out.gaps.push(archive?.state === 'found'
+    ? 'A web capture shows when the name was in use, not when it was first registered: the first-ever registration date is not established.'
+    : archive?.state === 'none'
+      ? 'The web archive holds no capture of this name, which says nothing about its registration history; the first-ever registration date is not established.'
+      : `The web archive ${archive ? 'did not answer' : 'was not consulted'} and no historical registration records are available, so the first-ever registration date is not established.`);
   if (!sales.length) out.gaps.push('No sale of this domain is available here.');
   else if (dated.length < sales.length) out.gaps.push('Some sales of this domain have no usable date and are not placed in time.');
   if (dated.some(x => !x.b.lo || !x.b.hi)) out.gaps.push('Some sale dates are known only as a lower or upper bound.');

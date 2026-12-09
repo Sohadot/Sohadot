@@ -259,3 +259,23 @@ test('registry lookups fall back to DNS delegation, retry once, and space reques
   await lim.run('rdap.other.example', async () => null);
   assert.equal(waits.length, 2);
 });
+
+test('the earliest web capture is historical evidence, never the first registration', async () => {
+  const { archiveEarliest, registrationHistory } = await import('../../js/dive/registration.js');
+  const found = await archiveEarliest('example-history.com', { fetchImpl: async () => mockResponse(200, { archived_snapshots: { closest: { available: true, status: '200', timestamp: '20010202025900', url: 'http://web.archive.org/web/20010202025900/http://example-history.com/' } } }) });
+  assert.equal(found.state, 'found');
+  assert.equal(found.date, '2001-02-02');
+  assert.match(found.url, /^https:\/\/web\.archive\.org\//);
+  assert.equal((await archiveEarliest('x.com', { fetchImpl: async () => mockResponse(200, { archived_snapshots: {} }) })).state, 'none');
+  assert.equal((await archiveEarliest('x.com', { fetchImpl: async () => mockResponse(200, { archived_snapshots: {}, error: { code: 'timeout' } }) })).state, 'unknown');
+  assert.equal((await archiveEarliest('x.com', { fetchImpl: async () => { throw new TypeError('Failed to fetch'); } })).state, 'unknown');
+  // A capture before the current registration is reported as earlier use, without claiming continuity or a first registration.
+  const h = registrationHistory({ state: 'registered', created: '2012-05-01T00:00:00Z' }, [], found);
+  assert.equal(h.relation, 'evidence_predates_current_registration');
+  assert.equal(h.firstRegistration.established, false);
+  assert.ok(h.facts.some(f => /Earliest web capture of the name: 2001-02-02/.test(f.fact)));
+  assert.match(h.interpretations.join(' '), /Whether it stayed registered in between is not established/);
+  assert.ok(h.gaps.some(g => /not when it was first registered/.test(g)));
+  // Without a capture, nothing is inferred.
+  assert.ok(registrationHistory({ state: 'registered', created: '2012-05-01T00:00:00Z' }, [], { state: 'none' }).gaps.some(g => /says nothing about its registration history/.test(g)));
+});
