@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { data, engine, mockResponse, NOW } from './helpers.mjs';
 import { lookupRegistration, RequestLimiter, parseRdapDomain } from '../../js/dive/registration.js';
-import { analyzeCrossTld, adoptionSummary, extensionSet } from '../../js/dive/crosstld.js';
+import { analyzeCrossTld, adoptionSummary, extensionSet, extensionPlan } from '../../js/dive/crosstld.js';
 
 const rdapBody = {
   objectClassName: 'domain', ldhName: 'PAINT.COM', status: ['client transfer prohibited', 'pending delete'],
@@ -110,4 +110,27 @@ test('optional files are not requested when known to be absent', async () => {
   assert.deepEqual(await src.wordnetShard('xq'), {});
   assert.ok((await src.wordnetShard('pa')).paint);
   assert.ok(!requested.some(p => /aggregate-stats|wordnet\/xq/.test(p)), requested.join(', '));
+});
+
+test('extensions are chosen from the name\'s meaning, language, places and script, each with its reason', async () => {
+  const e = await engine();
+  const plan = async d => { const r = await e.analyze(d, { now: NOW }); return { r, p: await extensionPlan(r.identity, r.semantic, e.data, null, r.lexical) }; };
+  const why = (p, ext) => p.find(x => x.extension === ext)?.reasons.map(r => r.kind) || [];
+  const k = (await plan('kaffee.de')).p;
+  assert.deepEqual(why(k, 'food'), ['industry']);
+  assert.ok(why(k, 'at').includes('language') && why(k, 'ch').includes('language'));
+  assert.ok(!k.some(x => x.extension === 'de'), 'the queried extension is not repeated');
+  const law = (await plan('lawyers.com')).p;
+  assert.ok(law.find(x => x.extension === 'law').reasons[0].text.includes('restricted'));
+  assert.ok(why((await plan('germanycars.com')).p, 'de').includes('place'));
+  const idn = (await plan('xn--mgbh0fb.com')).p;
+  assert.ok(idn.some(x => x.extension === 'xn--wgbh1c' && why(idn, 'xn--wgbh1c').includes('script')));
+  assert.ok(!(await plan('paint.com')).p.some(x => x.reasons.some(r => r.kind === 'script')), 'Latin labels get no script extensions');
+  // A user selection keeps automatic reasons where they exist and is respected as given.
+  const { r } = await plan('kaffee.de');
+  const sel = await extensionPlan(r.identity, r.semantic, e.data, ['at', 'org'], r.lexical);
+  assert.deepEqual(sel.map(x => [x.extension, x.reasons[0].kind]), [['at', 'language'], ['org', 'default']]);
+  // The list never exceeds the configured maximum, and meaning-based additions survive trimming.
+  const tld = await e.data.tld();
+  assert.ok(k.length <= tld.cross_tld.max_extensions);
 });

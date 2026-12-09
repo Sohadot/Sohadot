@@ -103,9 +103,19 @@ export function compileLexicon(raw) {
   for (const c of raw.geography.countries) geo.set(c, 'country');
   for (const s of raw.geography.us_states) if (!geo.has(s)) geo.set(s, 'U.S. state');
   for (const c of raw.geography.cities) if (!geo.has(c)) geo.set(c, 'city');
+  // Translation index: foreign headword -> [{ lang, english }], several languages may share a word.
+  const translations = new Map();
+  for (const [lang, words] of Object.entries(raw.translations?.languages || {})) {
+    for (const [word, english] of Object.entries(words)) {
+      if (!translations.has(word)) translations.set(word, []);
+      translations.get(word).push({ lang, english });
+    }
+  }
   return {
     version: raw.version,
     raw,
+    translations,
+    translationSource: raw.translations?.source || null,
     industries,
     industryById: new Map(industries.map(i => [i.id, i])),
     keywordIndex,
