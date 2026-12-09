@@ -43,7 +43,7 @@ Private registry ─► intake ─► verification ─► licensing ─► eligi
 
 | Field | Required | Rule |
 |---|---|---|
-| `tx_id` | yes | stable, `PREFIX-TX-NNNN`; never reused |
+| `tx_id` | yes | stable, `PREFIX-TX-NNNN` or the registry form `TX-SOURCE-PART[-PART…]` (revision 1.4); never reused |
 | `domain` | yes | lower-case ASCII; IDN in Punycode |
 | `sale_price` | yes | positive number, or `null` if undisclosed |
 | `currency` | yes | ISO 4217 |
@@ -105,6 +105,18 @@ match. Aggregate statistics are never records in this package.
 | `contract_revision` (package) | `"1.3"` or later: every record must carry `permissions`; a missing object is an error, never an assumption (fail closed). Packages without it keep the earlier rules |
 | `sale_date_precision` | adds `window` (`sale_date_window_start`, `sale_date_window_end`), `lower_bound` (`sale_date_lower_bound`) and `conflict`. None of these, nor `unknown`, may carry a `sale_date`; no closing day is inferred from a window, bound or publication date |
 | `permissions.private_validation` | optional sixth permission, `true` or `false`; absent means not granted. It allows use as a private validation holdout in an offline run and never opens ingestion into the public engine, calibration or display |
+
+### Detailed transaction mechanism (contract revision 1.4)
+
+| Field | Rule |
+|---|---|
+| `transaction_mechanism` | optional: `auction`, `fixed_price`, `negotiated_offer`, `brokered_private`, `direct_private`, `corporate_acquisition`, `court_or_insolvency`, `other`, `unknown`. It records how a sale was made and is separate from the general `transaction_type` classification: two settled domain-only sales can still be an auction and a direct sale |
+
+Two linked sales are compared (direction, nominal change and ratio) only when
+both have the same established detailed mechanism. If the mechanisms differ, or
+either is missing, `other` or `unknown`, the step is indeterminate: no ratio and
+no direction. A mechanism is never inferred from the venue or the general
+classification.
 
 Each purpose is decided on its own permission:
 
