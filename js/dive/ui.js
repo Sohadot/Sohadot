@@ -7,7 +7,7 @@
 
 import { createEngine } from './engine.js';
 import { browserFetchJson, DIVE_VERSION } from './data.js';
-import { extensionSet } from './crosstld.js';
+import { extensionPlan } from './crosstld.js';
 import { analyzePortfolio, portfolioCsv, portfolioJson, MAX_PORTFOLIO } from './portfolio.js';
 
 const $ = id => document.getElementById(id);
@@ -109,11 +109,12 @@ function renderRegistration(r) {
 function renderCrossTld(r) {
   const ct = r.crossTld;
   if (!ct) return `<p class="method-text">The same name on other extensions is checked only when you ask. Choose the extensions below.</p>`;
-  const rows = ct.results.map(x => `<tr><td>${esc(x.domain)}</td><td>${level(x.registration.state)}</td><td>${x.registration.created ? esc(x.registration.created.slice(0, 10)) : '—'}</td><td>${level(x.usage.state)}</td><td class="dv-src">${esc(x.registration.message || x.usage.message || '')}</td></tr>`).join('');
+  const why = x => (x.reasons || []).filter(r => r.kind !== 'default').map(r => r.text).join('; ');
+  const rows = ct.results.map(x => `<tr><td>${esc(x.domain)}${why(x) ? `<div class="dv-src">${esc(why(x))}</div>` : ''}</td><td>${level(x.registration.state)}</td><td>${x.registration.created ? esc(x.registration.created.slice(0, 10)) : '—'}</td><td>${level(x.usage.state)}</td><td class="dv-src">${esc(x.registration.message || x.usage.message || '')}</td></tr>`).join('');
   return `<p><strong>${esc(ct.summary.statement)}</strong></p>
     <p class="dv-note">${esc(ct.summary.caution)}</p>
     <div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Domain</th><th>Registry answer</th><th>Created</th><th>Usage</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="dv-src">"No record" never means available: names can be reserved, premium, blocked or restricted. Usage is limited to DNS resolution and parking indicators${ct.usageProbe === 'active' ? '' : '; website content is not inspected'}.</p>`;
+    <p class="dv-src">"No record" never means available: names can be reserved, premium, blocked or restricted. Extensions beyond the default set are chosen from the name's industries, languages, places and script; a reason says why an extension is worth checking, not that there is demand there. Usage is limited to DNS resolution and parking indicators${ct.usageProbe === 'active' ? '' : '; website content is not inspected'}.</p>`;
 }
 
 function renderCommercial(r) {
@@ -230,7 +231,10 @@ function renderConfidence(r) {
 }
 
 function lookupControls(exts) {
-  const boxes = exts.map(e => `<label class="dv-chip"><input type="checkbox" value="${esc(e)}" checked> .${esc(e)}</label>`).join('');
+  const boxes = exts.map(p => {
+    const why = p.reasons.filter(r => r.kind !== 'default').map(r => r.text).join('; ');
+    return `<label class="dv-chip"${why ? ` title="${esc(why)}"` : ''}><input type="checkbox" value="${esc(p.extension)}" checked> .${esc(p.extension)}${why ? ` <span class="dv-src">${esc(why)}</span>` : ''}</label>`;
+  }).join('');
   return `<div class="dv-lookup">
     <p class="dv-note">${esc(DISCLOSURE.lookup)}</p>
     <fieldset class="dv-exts"><legend>Other extensions to check</legend>${boxes}</fieldset>
@@ -283,7 +287,7 @@ export async function evaluate(raw) {
   try {
     const eng = await getEngine();
     current = await eng.analyze(value);
-    const exts = current.ok ? await extensionSet(current.identity, current.semantic, eng.data) : [];
+    const exts = current.ok ? await extensionPlan(current.identity, current.semantic, eng.data, null, current.lexical) : [];
     await renderReport(current, exts);
     // The page address is deliberately not changed: names stay out of URLs
     // that site analytics record.
