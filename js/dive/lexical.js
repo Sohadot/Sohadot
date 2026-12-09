@@ -135,10 +135,13 @@ export class Lexicon {
     if (entry && !entry.s.length) entry = null;
     const common = this.english.has(word);
     const extended = this.extended.has(word);
-    const multilingual = !common && !entry && this.multi.words.has(word);
+    // A curated translation is used only for a word that is not recognised as English.
+    const translation = !common && !entry ? this.lex.translations.get(word) || null : null;
+    const multilingual = !common && !entry && (this.multi.words.has(word) || !!translation);
     if (common) sources.push('common English list');
     if (extended && !entry) sources.push('extended English list');
-    if (multilingual) sources.push(`common-word list (${this.multi.languages.join('/')})`);
+    if (multilingual && this.multi.words.has(word)) sources.push(`common-word list (${this.multi.languages.join('/')})`);
+    if (translation) sources.push(`${this.lex.translationSource} (${translation.map(t => `${t.lang}: "${t.english}"`).join(', ')})`);
     const given = this.names.given.has(word), surname = this.names.surnames.has(word);
     const geo = this.lex.geo.get(word) || null;
     const acronym = this.lex.acronyms.get(word) || null;
@@ -156,15 +159,18 @@ export class Lexicon {
       };
       const form = this.foreignForm(word);
       if (!form) return null;
+      const tr = this.lex.translations.get(form) || null;
       return {
         word, lemma: form, wordnet: null, common: false, extended: false, multilingual: true, inflected: true,
-        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0,
-        sources: [`form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`],
+        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0, translation: tr,
+        sources: [`form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`,
+          ...(tr ? [`${this.lex.translationSource} (${tr.map(t => `${t.lang}: "${t.english}"`).join(', ')})`] : [])],
       };
     }
     return {
       word, lemma, wordnet: entry, common, extended, multilingual,
-      given, surname, geo, acronym, sources, alternative,
+      given, surname, geo, acronym, sources, alternative, translation,
+      glossaryOnly: !!translation && !this.multi.words.has(word) && !extended && !given && !surname && !geo && !acronym,
       frequency: entry ? entry.f : 0,
     };
   }
@@ -177,11 +183,12 @@ export class Lexicon {
     const unfolded = word.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
     if (unfolded !== word) variants.push(unfolded);
     for (const v of variants) {
-      if (v !== word && v.length >= 4 && this.multi.words.has(v)) return v;
+      const known = w => this.multi.words.has(w) || this.lex.translations.has(w);
+      if (v !== word && v.length >= 4 && known(v)) return v;
       for (const [suffix, repl] of FOREIGN_FORM_RULES) {
         if (!v.endsWith(suffix)) continue;
         const base = v.slice(0, -suffix.length) + repl;
-        if (base.length >= 4 && base !== v && this.multi.words.has(base)) return base;
+        if (base.length >= 4 && base !== v && known(base)) return base;
       }
     }
     return null;
@@ -210,13 +217,15 @@ export class Lexicon {
     // near-best segmentations (ambiguity).
     const n = text.length;
     const infos = new Map();
-    // An inflected foreign form is accepted only for the whole run: inside a split it
-    // too easily turns a fragment of an unknown word into a foreign plural.
+    // An inflected foreign form, and a glossary word of under four letters known from no
+    // other list ("cha", "te"), are accepted only for the whole run: inside a split they
+    // too easily turn a fragment of an unknown word into a foreign word.
     const get = async (i, j) => {
       const key = `${i}:${j}`;
       if (!infos.has(key)) {
         const info = await this.lookup(text.slice(i, j));
-        infos.set(key, info?.inflected && !(i === 0 && j === n) ? null : info);
+        const fragile = info?.inflected || (info?.glossaryOnly && j - i < 4);
+        infos.set(key, fragile && !(i === 0 && j === n) ? null : info);
       }
       return infos.get(key);
     };
@@ -502,7 +511,7 @@ function describeSegment(s, lex) {
   return {
     text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
     common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
-    inflected: !!info.inflected, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
+    inflected: !!info.inflected, translation: info.translation || null, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
     collocation: info.wordnet?.c || null,
