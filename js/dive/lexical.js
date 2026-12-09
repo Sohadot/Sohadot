@@ -1,0 +1,422 @@
+// DIVE module 2 — Lexical Intelligence.
+//
+// Input:  the identity (label and its lexical form) and the data source.
+// Output: character profile, segmentation into known words (with
+//         alternatives), per-segment evidence (WordNet, common-English list,
+//         extended list, multilingual list, names, geography, acronyms),
+//         lexical status, register (general / scientific / medical /
+//         technical / industrial) kept separate from rarity, pronounceability
+//         and recognised special categories.
+// Limits: English-centred. Multilingual recognition covers five languages
+//         without per-word language tags. Non-Latin scripts are profiled
+//         but not segmented. Rarity is relative to the bundled lists, not to
+//         live usage data.
+
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u']);
+const VOWELS_Y = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
+
+// Regular inflections tried when a word is not itself a WordNet lemma.
+const MORPH_RULES = [
+  ['ies', 'y'], ['ves', 'f'], ['ses', 's'], ['xes', 'x'], ['zes', 'z'], ['ches', 'ch'], ['shes', 'sh'],
+  ['men', 'man'], ['s', ''], ['ied', 'y'], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', ''],
+  ['er', ''], ['er', 'e'], ['est', ''], ['est', 'e'], ['ly', ''],
+];
+
+export function characterProfile(label) {
+  const chars = Array.from(label);
+  const letters = chars.filter(c => /[a-z]/.test(c)).length;
+  const digits = chars.filter(c => /[0-9]/.test(c)).length;
+  const hyphens = chars.filter(c => c === '-').length;
+  const pattern = chars.map(c => /[0-9]/.test(c) ? 'N' : c === '-' ? '-' : VOWELS.has(c) ? 'V' : /[a-z]/.test(c) ? 'C' : 'U').join('');
+  const lettersOnly = label.replace(/[^a-z]/g, '');
+  let maxCluster = 0, run = 0;
+  for (const c of lettersOnly) {
+    if (VOWELS_Y.has(c)) run = 0; else { run++; maxCluster = Math.max(maxCluster, run); }
+  }
+  const vowelCount = [...lettersOnly].filter(c => VOWELS_Y.has(c)).length;
+  return {
+    length: chars.length, letters, digits, hyphens,
+    shape: chars.map(c => /[0-9]/.test(c) ? 'N' : c === '-' ? '-' : 'L').join(''),
+    pattern,
+    allDigits: digits === chars.length,
+    vowelRatio: lettersOnly.length ? vowelCount / lettersOnly.length : 0,
+    maxConsonantCluster: maxCluster,
+  };
+}
+
+export function pronounceability(word) {
+  // Deterministic structural test, not a phonetic model: a pronounceable
+  // string has vowels, no long consonant runs and no triple letters.
+  if (!word || /[^a-z]/.test(word)) return { level: 'not_applicable', reasons: ['contains digits or hyphens'] };
+  const p = characterProfile(word);
+  const reasons = [];
+  if (p.vowelRatio === 0) reasons.push('no vowels');
+  if (p.maxConsonantCluster >= 4) reasons.push(`a run of ${p.maxConsonantCluster} consonants`);
+  if (/(.)\1\1/.test(word)) reasons.push('a letter repeated three times');
+  if (p.vowelRatio > 0 && p.vowelRatio < 0.2 && word.length > 4) reasons.push('very few vowels');
+  if (/^[^aeiouy]{3}/.test(word) && !/^(sch|scr|spl|spr|str|thr|shr|chr|phr|sph)/.test(word)) reasons.push('three opening consonants');
+  const level = reasons.length === 0 ? 'pronounceable' : reasons.length === 1 && !reasons.includes('no vowels') ? 'difficult' : 'unpronounceable';
+  return { level, reasons };
+}
+
+export class Lexicon {
+  constructor(data) {
+    this.data = data;
+    this.wordCache = new Map();
+  }
+
+  async init() {
+    [this.english, this.extended, this.multi, this.names, this.lex] = await Promise.all([
+      this.data.english(), this.data.extended(), this.data.multilingual(), this.data.names(), this.data.lexicon(),
+    ]);
+    return this;
+  }
+
+  async wn(word) {
+    if (word.length < 2) return null;
+    const shard = await this.data.wordnetShard(word.slice(0, 2));
+    return shard[word] || null;
+  }
+
+  // Look up one word. Returns null when no list attests it.
+  async lookup(word) {
+    if (this.wordCache.has(word)) return this.wordCache.get(word);
+    const result = await this._lookup(word);
+    this.wordCache.set(word, result);
+    return result;
+  }
+
+  async _lookup(word) {
+    const sources = [];
+    let entry = await this.wn(word);
+    let lemma = word;
+    if (entry && !entry.s.length && entry.b) {
+      for (const b of entry.b) {
+        const base = await this.wn(b);
+        if (base && base.s.length) { entry = base; lemma = b; sources.push(`WordNet (inflection of "${b}")`); break; }
+      }
+    } else if (entry && entry.s.length) {
+      sources.push('WordNet 3.0');
+    }
+    if ((!entry || !entry.s.length) && word.length > 3) {
+      for (const [suffix, repl] of MORPH_RULES) {
+        if (!word.endsWith(suffix) || word.length - suffix.length < 2) continue;
+        const base = word.slice(0, -suffix.length) + repl;
+        const be = await this.wn(base);
+        if (be && be.s.length) { entry = be; lemma = base; sources.push(`WordNet (form of "${base}")`); break; }
+      }
+    }
+    if (entry && !entry.s.length) entry = null;
+    const common = this.english.has(word);
+    const extended = this.extended.has(word);
+    const multilingual = !common && !entry && this.multi.words.has(word);
+    if (common) sources.push('common English list');
+    if (extended && !entry) sources.push('extended English list');
+    if (multilingual) sources.push(`common-word list (${this.multi.languages.join('/')})`);
+    const given = this.names.given.has(word), surname = this.names.surnames.has(word);
+    const geo = this.lex.geo.get(word) || null;
+    const acronym = this.lex.acronyms.get(word) || null;
+    if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) return null;
+    return {
+      word, lemma, wordnet: entry, common, extended, multilingual,
+      given, surname, geo, acronym, sources,
+      frequency: entry ? entry.f : 0,
+    };
+  }
+
+  // Cost of using `word` as one segment; lower is better. Unknown chunks are
+  // allowed at a high cost so partial coinages still segment.
+  segmentCost(info, word) {
+    if (!info) return 4 + word.length * 0.6;
+    if (word.length === 1) return 6;
+    if (word.length <= 2 && !info.common && !info.acronym) return 5;
+    if (word.length <= 3 && !info.common && !info.wordnet && !info.acronym) return 4;
+    if (info.acronym && !info.common && !info.wordnet) return 1.6;
+    if (info.common) return word.length <= 2 ? 1.3 : 1;
+    if (info.wordnet && info.frequency > 0) return 1.15;
+    if (info.wordnet) return 1.35;
+    if (info.geo || info.given || info.surname) return 1.3;
+    if (info.extended) return 1.6;
+    if (info.multilingual) return 1.8;
+    return 3;
+  }
+
+  async segment(text) {
+    // Dynamic programme over every split point; collects the best and the
+    // near-best segmentations (ambiguity).
+    const n = text.length;
+    const infos = new Map();
+    const get = async (i, j) => {
+      const key = `${i}:${j}`;
+      if (!infos.has(key)) infos.set(key, await this.lookup(text.slice(i, j)));
+      return infos.get(key);
+    };
+    const best = Array(n + 1).fill(null);
+    best[0] = [{ cost: 0, parts: [] }];
+    for (let j = 1; j <= n; j++) {
+      const candidates = [];
+      for (let i = Math.max(0, j - 24); i < j; i++) {
+        if (!best[i]) continue;
+        const word = text.slice(i, j);
+        const info = await get(i, j);
+        if (!info && word.length > 1 && j - i < n && !(i === 0 || j === n)) continue;
+        const c = this.segmentCost(info, word);
+        for (const prev of best[i]) candidates.push({ cost: prev.cost + c, parts: [...prev.parts, [i, j]] });
+      }
+      candidates.sort((a, b) => a.cost - b.cost);
+      best[j] = candidates.slice(0, 4);
+    }
+    const finals = best[n] || [];
+    const out = [];
+    for (const cand of finals) {
+      const segs = [];
+      for (const [i, j] of cand.parts) segs.push({ text: text.slice(i, j), info: await get(i, j) });
+      out.push({ cost: Math.round(cand.cost * 100) / 100, segments: segs });
+    }
+    return out;
+  }
+}
+
+function registerOf(info, lex) {
+  if (!info) return { register: null, topics: [], basis: null };
+  const topics = [];
+  // A common word is specialist only when its main (first) sense is; an
+  // uncommon word may take the topic of any listed sense.
+  // A topic found only in a secondary sense is reported with low confidence.
+  const senses = info.wordnet ? (info.common ? info.wordnet.s.slice(0, 1) : info.wordnet.s) : [];
+  const firstTopics = new Set(senses[0]?.[2] || []);
+  for (const s of senses) for (const t of s[2]) if (!topics.includes(t)) topics.push(t);
+  const ordered = [...topics.filter(t => firstTopics.has(t)), ...topics.filter(t => !firstTopics.has(t))];
+  for (const t of ordered) {
+    const r = lex.registerOfTopic.get(t);
+    if (r) return firstTopics.has(t)
+      ? { register: r, topics, basis: `WordNet topic "${t}"` }
+      : { register: r, topics, basis: `WordNet topic "${t}" of a secondary sense`, lowConfidence: true };
+  }
+  if (info.wordnet && !info.common) {
+    const first = info.wordnet.s[0][1];
+    if (first === 'noun.body') return { register: 'medical', topics, basis: 'WordNet category "body" (anatomy)', lowConfidence: true };
+    if (['noun.substance', 'noun.process', 'noun.phenomenon'].includes(first) && !info.frequency) {
+      return { register: 'scientific', topics, basis: `WordNet category "${first.split('.')[1]}" for an uncommon word`, lowConfidence: true };
+    }
+  }
+  if (info.wordnet) {
+    const lexnames = info.wordnet.s.map(s => s[1]);
+    if (lexnames[0] === 'noun.cognition' && /(ology|ics|graphy|metry|nomy)$/.test(info.lemma)) {
+      return { register: 'scientific', topics, basis: 'WordNet: name of a field of study' };
+    }
+  }
+  return { register: 'general', topics, basis: info.wordnet ? 'WordNet senses carry no specialist topic' : null };
+}
+
+function affixRegister(word, lex, suffixOnly = false) {
+  for (const [register, affixes] of Object.entries(lex.affixRegisters)) {
+    for (const a of affixes) {
+      if (a.length >= 3 && word.length >= a.length + 3 && (word.endsWith(a) || (!suffixOnly && word.startsWith(a)))) {
+        return { register, basis: `word-formation element "${a}" (low confidence)` };
+      }
+    }
+  }
+  return null;
+}
+
+function rarityOf(info) {
+  if (!info) return 'unattested';
+  if (info.common) return 'common';
+  if (info.wordnet && info.frequency > 0) return 'attested';
+  if (info.wordnet) return 'uncommon';
+  if (info.extended) return 'rare';
+  if (info.multilingual) return 'foreign_common';
+  return 'proper_or_special';
+}
+
+export async function analyzeLexical(identity, data, lexicon = null) {
+  const lx = lexicon || await new Lexicon(data).init();
+  const lex = lx.lex;
+  const form = identity.lexicalForm;
+  const result = {
+    form, characters: characterProfile(identity.lexicalForm || identity.labelUnicode),
+    status: null, segments: [], alternatives: [], ambiguity: { ambiguous: false, readings: [] },
+    register: { register: null, basis: null, topics: [] }, rarity: null,
+    pronounceability: null, recognised: [], facts: [], interpretations: [], limitations: [],
+  };
+  if (!form) {
+    result.status = 'non_latin_idn';
+    result.facts.push({ fact: `Written in ${identity.scripts.scripts.join(' and ')} script`, source: 'Unicode script property' });
+    result.limitations.push('Lexical analysis of non-Latin scripts is not supported in this version; the name is profiled by script only.');
+    return result;
+  }
+  if (identity.scripts?.latinDiacritics) {
+    result.facts.push({ fact: `Analysed as "${form}" after removing diacritics from "${identity.labelUnicode}"`, source: 'Unicode decomposition' });
+  }
+  result.pronounceability = pronounceability(form);
+
+  if (/^\d+$/.test(form)) {
+    result.status = 'numeric';
+    result.facts.push({ fact: `${form.length}-digit numeric name`, source: 'character analysis' });
+    result.interpretations.push('Numeric names form their own market segment; their meaning depends on the digits (dates, codes, lucky numbers in some cultures) rather than on words.');
+    return result;
+  }
+
+  const tokens = form.split('-');
+  const segments = [];
+  const alternatives = [];
+  for (const token of tokens) {
+    if (/^\d+$/.test(token)) { segments.push({ text: token, kind: 'number', info: null }); continue; }
+    const letterRuns = token.match(/[a-z]+|\d+/g) || [];
+    for (const run of letterRuns) {
+      if (/^\d+$/.test(run)) { segments.push({ text: run, kind: 'number', info: null }); continue; }
+      const segs = await lx.segment(run);
+      const top = segs[0];
+      top.segments.forEach(s => segments.push({ ...s, kind: s.info ? 'word' : 'unknown' }));
+      for (const alt of segs.slice(1)) {
+        const fullyKnown = alt.segments.every(s => s.info);
+        if (fullyKnown && alt.cost - top.cost <= 0.7 && alt.segments.length > 0) {
+          alternatives.push(alt.segments.map(s => s.text));
+        }
+      }
+    }
+  }
+  result.segments = segments.map(s => describeSegment(s, lex));
+  result.alternatives = alternatives.slice(0, 3);
+  const knownWords = result.segments.filter(s => s.kind === 'word');
+  let unknown = result.segments.filter(s => s.kind === 'unknown');
+  const numbers = result.segments.filter(s => s.kind === 'number');
+
+  // Lexical status, decided by explicit evidence in a fixed order.
+  const whole = form.includes('-') ? null : await lx.lookup(form);
+  // A WordNet collocation ("john smith", "ice cream") is read as its parts.
+  if (whole?.wordnet?.c && result.segments.length === 1) {
+    const parts = whole.wordnet.c.split(' ');
+    const partSegs = [];
+    for (const p of parts) partSegs.push(describeSegment({ text: p, kind: 'word', info: await lx.lookup(p) }, lex));
+    if (partSegs.every(x => x.kind === 'word')) {
+      result.segments = partSegs;
+      result.facts.push({ fact: `"${form}" is the WordNet collocation "${whole.wordnet.c}"`, source: 'WordNet 3.0' });
+    }
+  }
+  const knownWordsNow = result.segments.filter(s => s.kind === 'word');
+  if (result.segments.length > 1 && result.segments.every(s => s.kind === 'word')) {
+    // Judge a compound by its parts: consonant runs across a word boundary
+    // (health+pilot) are not a pronunciation problem.
+    const levels = result.segments.map(s => pronounceability(s.text));
+    const worst = levels.find(l => l.level === 'unpronounceable') || levels.find(l => l.level === 'difficult') || levels[0];
+    result.pronounceability = { level: worst.level === 'difficult' && result.segments.some(s => s.acronym) ? 'pronounceable' : worst.level, reasons: worst.reasons, basis: 'judged per word' };
+  }
+  knownWords.length = 0; knownWords.push(...knownWordsNow);
+  const isSingle = result.segments.length === 1 && knownWords.length === 1;
+  const knownLetters = knownWords.reduce((n, s) => n + s.text.length, 0);
+  unknown = result.segments.filter(s => s.kind === 'unknown');
+  const acronym = lex.acronyms.get(form);
+  const famous = lex.famousMarks.has(form);
+  if (acronym && !(whole && (whole.common || whole.wordnet?.f > 0))) {
+    result.status = 'acronym';
+    result.recognised.push({ type: 'acronym', value: form.toUpperCase(), detail: acronym, source: 'DIVE acronym list' });
+  } else if (famous && (!whole || !(whole.wordnet?.f > 0))) {
+    result.status = 'recognised_mark';
+    result.interpretations.push(`"${form}" is primarily known as the name of an organisation or brand, not as an ordinary word.`);
+  } else if (/^[a-z]+$/.test(form) && form.length <= 3 && !(whole && (whole.common || whole.wordnet))) {
+    result.status = 'letter_string';
+    result.interpretations.push(`A ${form.length}-letter string; short letter combinations are usually read as initials (${form.toUpperCase()}).`);
+  } else if (isSingle && whole) {
+    if (whole.geo) result.status = 'geographic';
+    else if ((whole.given || whole.surname) && !(whole.wordnet?.f > 0)) result.status = 'personal_name';
+    else if (whole.wordnet || whole.common) result.status = 'dictionary_word';
+    else if (whole.extended) result.status = 'rare_word';
+    else if (whole.multilingual) result.status = 'multilingual_word';
+    else result.status = 'dictionary_word';
+  } else if (knownWords.length >= 2 && unknown.length === 0) {
+    const allNames = knownWords.every(s => s.given || s.surname);
+    const anyGeo = knownWords.some(s => s.geo);
+    result.status = allNames ? 'personal_name' : anyGeo ? 'geographic_compound' : 'compound';
+  } else if (knownWords.length >= 1 && unknown.length >= 1 && knownLetters * 2 >= form.replace(/[^a-z]/g, '').length && knownWords.some(w => w.text.length >= 3)) {
+    result.status = 'partial_compound';
+  } else if (knownWords.length >= 1 && unknown.length >= 1) {
+    result.status = result.pronounceability.level === 'pronounceable' ? 'invented_pronounceable' : 'unpronounceable_string';
+    result.interpretations.push(`Mostly an invented string; embedded word(s): ${knownWords.map(w => `"${w.text}"`).join(', ')}.`);
+  } else if (numbers.length && knownWords.length) {
+    result.status = 'alphanumeric';
+  } else if (numbers.length && unknown.length) {
+    result.status = 'alphanumeric';
+  } else {
+    const p = result.pronounceability.level;
+    if (form.length <= 4 && p !== 'pronounceable') {
+      result.status = 'letter_string';
+      result.interpretations.push(`A ${form.length}-letter string that is not a recognised word; it may be read as initials (${form.toUpperCase()}).`);
+    } else if (p === 'pronounceable') {
+      result.status = 'invented_pronounceable';
+    } else {
+      result.status = 'unpronounceable_string';
+    }
+  }
+  if (form.length <= 3 && /^[a-z]+$/.test(form)) {
+    result.recognised.push({ type: 'short_name', value: `${form.length}-letter name`, detail: 'Very short names form a distinct market segment', source: 'character analysis' });
+  }
+
+  // Register and rarity of the name as a whole (or of its head word).
+  const head = isSingle ? knownWords[0] : knownWords[knownWords.length - 1];
+  if (isSingle && whole) {
+    result.register = registerOf(whole, lex);
+    result.rarity = rarityOf(whole);
+  } else if (knownWords.length) {
+    const regs = knownWords.filter(s => !s.common || s.acronym).map(s => s.register).filter(r => r && r !== 'general');
+    result.register = regs.length ? { register: regs[0], basis: `segment "${knownWords.find(s => s.register === regs[0]).text}"`, topics: [] } : { register: 'general', basis: 'segments carry no specialist topic', topics: [] };
+    result.rarity = 'compound';
+  } else {
+    result.register = { register: null, basis: null, topics: [] };
+    result.rarity = 'unattested';
+  }
+  if (!whole?.wordnet && (result.status === 'rare_word' || result.status === 'invented_pronounceable')) {
+    const a = affixRegister(form, lex);
+    if (a) result.register = { register: a.register, basis: a.basis, topics: [], lowConfidence: true };
+  }
+  if (result.register.register === 'general' && whole?.wordnet && !whole.common) {
+    const a = affixRegister(form, lex, true);
+    if (a) result.register = { register: a.register, basis: a.basis, topics: [], lowConfidence: true };
+  }
+
+  // Recognised categories that later modules use.
+  for (const s of result.segments) {
+    if (s.geo) result.recognised.push({ type: 'geographic', value: s.text, detail: s.geo, source: 'DIVE geography list' });
+    if (s.acronym && result.status !== 'acronym' && s.text.length <= 5) result.recognised.push({ type: 'acronym', value: s.text.toUpperCase(), detail: s.acronym, source: 'DIVE acronym list' });
+  }
+  if (famous) result.recognised.push({ type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
+
+  // Ambiguity: alternative full readings or senses across unrelated categories.
+  const readings = [result.segments.map(s => s.text).join(' '), ...result.alternatives.map(a => a.join(' '))];
+  const uniq = [...new Set(readings)];
+  result.ambiguity = { ambiguous: uniq.length > 1, readings: uniq };
+
+  // Facts and interpretations.
+  if (knownWords.length) {
+    result.facts.push({
+      fact: `Reads as ${result.segments.map(s => `"${s.text}"`).join(' + ')}`,
+      source: [...new Set(knownWords.flatMap(s => s.sources))].join('; ') || 'bundled word lists',
+    });
+  }
+  if (isSingle && whole?.common) result.facts.push({ fact: `"${form}" is in the common-English frequency list`, source: 'common English list (public domain)' });
+  if (result.register.register && result.register.register !== 'general') {
+    result.interpretations.push(`Specialist ${result.register.register} vocabulary (${result.register.basis}). Specialisation is not the same as rarity.`);
+  }
+  if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
+  result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words without language identification.');
+  return result;
+}
+
+function describeSegment(s, lex) {
+  if (s.kind === 'number') return { text: s.text, kind: 'number', sources: ['character analysis'] };
+  const info = s.info;
+  if (!info) return { text: s.text, kind: 'unknown', sources: [] };
+  const reg = registerOf(info, lex);
+  return {
+    text: s.text, kind: 'word', lemma: info.lemma,
+    common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual,
+    given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
+    frequency: info.frequency,
+    senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
+    collocation: info.wordnet?.c || null,
+    register: reg.register, registerBasis: reg.basis,
+    rarity: rarityOf(info),
+    sources: info.sources,
+  };
+}

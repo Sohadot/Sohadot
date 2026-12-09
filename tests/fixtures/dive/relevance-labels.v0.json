@@ -1,0 +1,54 @@
+{
+ "description": "Relevance judgements for DIVE comparable retrieval, v0. Single-reviewer engineering labels (graded A\u2013E by meaning, industry and name, independent of price and of evidence status). Every query is judged against every record of the transitional reference package; pairs not listed are labelled E. A second independent reviewer is required before these labels support any published metric.",
+ "reviewers": 1,
+ "candidate_package": "data/dive/evidence/approved-comps.v1.json",
+ "queries": {
+  "voice.com": {
+   "voice.com": "A"
+  },
+  "voice.net": {
+   "voice.com": "C"
+  },
+  "hotelsnow.com": {
+   "hotels.com": "B"
+  },
+  "travelnook.com": {
+   "hotels.com": "C"
+  },
+  "toystore.com": {
+   "toys.com": "B"
+  },
+  "whiskyshop.com": {
+   "whisky.com": "B",
+   "beer.com": "C"
+  },
+  "beer.org": {
+   "beer.com": "C",
+   "whisky.com": "C"
+  },
+  "medicarequotes.com": {
+   "medicare.com": "B"
+  },
+  "clothesline.com": {},
+  "paint.com": {},
+  "enzyme.com": {},
+  "lawn.com": {},
+  "sapphire.com": {
+   "diamond.com": "C"
+  },
+  "chatbots.ai": {
+   "chat.com": "C"
+  },
+  "slotmachines.com": {
+   "slots.com": "B"
+  },
+  "businessnews.com": {
+   "business.com": "C"
+  },
+  "zuno.com": {},
+  "flawless.com": {},
+  "apparelstore.com": {
+   "clothes.com": "C"
+  }
+ }
+}

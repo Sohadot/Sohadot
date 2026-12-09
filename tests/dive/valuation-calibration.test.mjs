@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { engine, readJson, fetchJson, NOW } from './helpers.mjs';
+import { createEngine } from '../../js/dive/engine.js';
+import { activationState } from '../../js/dive/calibration.js';
+
+test('production calibration is inactive and every monetary dimension says why', async () => {
+  const e = await engine();
+  assert.equal(e.activation.active, false);
+  assert.ok(e.activation.reasons.length >= 3);
+  for (const name of ['voice.com', 'paint.com', 'zuno.com', 'oncology.org']) {
+    const r = await e.analyze(name, { now: NOW });
+    for (const id of ['wholesale', 'retail']) {
+      const dim = r.valuation.dimensions.find(x => x.id === id);
+      assert.equal(dim.state, 'evidence_insufficient');
+      assert.ok(dim.reasons.length);
+      assert.equal(dim.low, undefined);
+    }
+    assert.doesNotMatch(JSON.stringify(r.valuation.dimensions), /\$\d/);
+  }
+});
+
+test('six dimensions are independent and never summed', async () => {
+  const r = await (await engine()).analyze('lawyers.com', { now: NOW });
+  assert.deepEqual(r.valuation.dimensions.map(x => x.id), ['intrinsic', 'wholesale', 'retail', 'strategic', 'development', 'developed']);
+  assert.ok(!('total' in r.valuation) && !('sum' in r.valuation));
+  assert.equal(r.valuation.dimensions.find(x => x.id === 'developed').state, 'not_applicable');
+});
+
+test('calibration.json mirrors the public holdout status', () => {
+  const cal = readJson('data/dive/calibration.json');
+  const holdout = readJson('research/valuation-evidence/holdout/status.v1.json');
+  assert.equal(cal.holdout_status, holdout.status);
+  assert.equal(cal.status, 'INACTIVE');
+});
+
+test('an activated method produces a rounded, validated range only with enough A/B evidence (synthetic)', async () => {
+  const synth = readJson('tests/fixtures/dive/synthetic-package.json');
+  const config = { ...readJson('data/dive/calibration.json'), holdout_status: 'FROZEN', validation_report: { status: 'ACCEPTED', residuals: { all: { n: 100, coverage: 0.8, q_low: -0.2, q_high: 0.2 } } } };
+  config.activation = { ...config.activation, min_comparables_per_estimate: 3, min_segment_validation_sample: 50, max_interval_ratio: 10 };
+  const e = await createEngine(fetchJson, { evidenceOverride: synth, calibrationOverride: config, evidenceMode: 'test' });
+  const act = activationState(config, e.evidence.counts, 'FROZEN');
+  assert.equal(act.active, true);
+  const r = await e.analyze('solarpoint.net', { now: NOW });
+  const retail = r.valuation.dimensions.find(x => x.id === 'retail');
+  // .net query against .com evidence: no A/B, so no estimate even when active.
+  assert.equal(retail.state, 'evidence_insufficient');
+  const r2 = await e.analyze('solarhub.com', { now: NOW });
+  const ret2 = r2.valuation.dimensions.find(x => x.id === 'retail');
+  assert.equal(ret2.state, 'estimated');
+  assert.ok(ret2.low < ret2.high && ret2.high / ret2.low <= 10);
+  assert.equal(String(ret2.low).replace(/0+$/, '').length <= 2, true, 'two significant figures');
+});
+
+test('liquidity is separate from value and gives no probability', async () => {
+  const r = await (await engine()).analyze('voice.com', { now: NOW });
+  assert.equal(r.liquidity.matrix.value, 'not established');
+  assert.doesNotMatch(JSON.stringify(r.liquidity), /probab(?!ility of sale or time)|%|days to sell/);
+});
+
+test('confidence is reported per component with a basis', async () => {
+  const r = await (await engine()).analyze('quietgarden.com', { now: NOW });
+  const names = r.confidence.map(c => c.component);
+  for (const n of ['Input validity', 'Linguistic classification', 'Semantic interpretation', 'Registration evidence', 'Market evidence', 'Comparable relevance', 'Financial estimation']) assert.ok(names.includes(n), n);
+  assert.ok(r.confidence.every(c => ['high', 'medium', 'low', 'none'].includes(c.level) && c.basis));
+  assert.equal(r.confidence.find(c => c.component === 'Financial estimation').level, 'none');
+});
+
+test('risk indicators: famous marks (whole words only), regulated terms, homographs', async () => {
+  const e = await engine();
+  assert.equal((await e.analyze('google.com')).risk.items[0].level, 'high');
+  assert.ok((await e.analyze('googlemaps.com')).risk.items.some(i => i.category === 'trademark'));
+  assert.ok(!(await e.analyze('appleton.com')).risk.items.some(i => i.category === 'trademark'), 'no substring trademark hits');
+  assert.ok((await e.analyze('bank.dev')).risk.items.some(i => i.category === 'misleading_terminology'));
+  assert.ok((await e.analyze('pаypal.com')).risk.items.some(i => i.level === 'high' && /homograph/.test(i.finding)));
+  assert.ok((await e.analyze('google.com')).risk.limitations[0].includes('not legal advice'));
+});
+
+test('development stage is never asserted without usage evidence', async () => {
+  const r = await (await engine()).analyze('lawyers.com', { now: NOW });
+  assert.equal(r.development.stage, 'not_assessed');
+  assert.ok(r.development.possibilities.length > 0);
+});

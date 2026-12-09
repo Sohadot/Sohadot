@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { data, engine, mockResponse, NOW } from './helpers.mjs';
+import { lookupRegistration, RequestLimiter, parseRdapDomain } from '../../js/dive/registration.js';
+import { analyzeCrossTld, adoptionSummary, extensionSet } from '../../js/dive/crosstld.js';
+
+const rdapBody = {
+  objectClassName: 'domain', ldhName: 'PAINT.COM', status: ['client transfer prohibited', 'pending delete'],
+  events: [{ eventAction: 'registration', eventDate: '1996-04-05T04:00:00Z' }, { eventAction: 'expiration', eventDate: '2027-04-06T04:00:00Z' }, { eventAction: 'last changed', eventDate: '2025-01-01T00:00:00Z' }],
+  entities: [
+    { roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'Example Registrar, Inc.']]], publicIds: [{ type: 'IANA Registrar ID', identifier: '9999' }] },
+    { roles: ['registrant'], vcardArray: ['vcard', [['fn', {}, 'text', 'PRIVATE PERSON'], ['email', {}, 'text', 'private@example.org']]] },
+  ],
+  nameservers: [{ ldhName: 'NS1.SEDOPARKING.COM' }, { ldhName: 'NS2.SEDOPARKING.COM' }],
+};
+
+test('RDAP: registry facts parsed, registrant data never read', async () => {
+  const urls = [];
+  const r = await lookupRegistration('paint.com', data(), { fetchImpl: async u => { urls.push(u); return mockResponse(200, rdapBody); }, now: NOW });
+  assert.equal(urls[0], 'https://rdap.verisign.com/com/v1/domain/paint.com');
+  assert.equal(r.state, 'registered');
+  assert.equal(r.created, '1996-04-05T04:00:00Z');
+  assert.equal(r.registrar.name, 'Example Registrar, Inc.');
+  assert.ok(r.flags.includes('pending delete'));
+  assert.equal(r.parkingIndicator, 'sedoparking.com');
+  assert.doesNotMatch(JSON.stringify(r), /PRIVATE PERSON|private@example/);
+  assert.match(r.interpretation.firstRegistration, /Not established/);
+});
+
+test('RDAP: 404 is "no record", never "available"; 429, errors, unsupported and reserved are explicit', async () => {
+  const no = await lookupRegistration('zzqxv.com', data(), { fetchImpl: async () => mockResponse(404, {}), now: NOW });
+  assert.equal(no.state, 'no_record');
+  assert.match(no.message, /does not prove the name is available/);
+  assert.doesNotMatch(JSON.stringify(no), /"available"/);
+  const limiter = new RequestLimiter({ minGapMs: 0 });
+  const rl = await lookupRegistration('paint.com', data(), { fetchImpl: async () => mockResponse(429, {}, { 'retry-after': '30' }), limiter, now: NOW });
+  assert.equal(rl.state, 'rate_limited');
+  assert.equal((await lookupRegistration('paint.com', data(), { fetchImpl: async () => mockResponse(200, rdapBody), limiter, now: NOW })).state, 'rate_limited', 'blocked host is not hit again');
+  assert.equal((await lookupRegistration('paint.com', data(), { fetchImpl: async () => { throw new TypeError('Failed to fetch'); }, now: NOW })).state, 'error');
+  assert.equal((await lookupRegistration('paint.de', data(), { fetchImpl: async () => mockResponse(200, rdapBody), now: NOW })).state, 'unsupported');
+  assert.equal((await lookupRegistration('example.com', data(), { fetchImpl: async () => mockResponse(200, rdapBody), now: NOW })).state, 'reserved');
+});
+
+test('request limiter caps concurrency', async () => {
+  const limiter = new RequestLimiter({ maxConcurrent: 2, minGapMs: 0 });
+  let active = 0, peak = 0;
+  await Promise.all(Array.from({ length: 6 }, (_, i) => limiter.run(`h${i}`, async () => { active++; peak = Math.max(peak, active); await new Promise(r => setTimeout(r, 5)); active--; })));
+  assert.equal(peak, 2);
+});
+
+test('cross-TLD: states and usage are observational; DNS absence is not availability', async () => {
+  const e = await engine();
+  const report = await e.analyze('paint.com', { now: NOW });
+  const fetchImpl = async url => {
+    if (url.includes('cloudflare-dns.com')) return mockResponse(200, url.includes('paint.net') ? { Status: 0, Answer: [{ type: 1, data: '192.0.2.1' }] } : { Status: 3 });
+    if (url.includes('/domain/paint.net')) return mockResponse(200, { ...rdapBody, nameservers: [{ ldhName: 'ns1.example.net' }] });
+    if (url.includes('/domain/paint.org')) return mockResponse(200, rdapBody);
+    if (url.includes('/domain/paint.io')) return mockResponse(429, {});
+    return mockResponse(404, {});
+  };
+  const ct = await analyzeCrossTld(report.identity, report.semantic, e.data, { fetchImpl, extensions: ['net', 'org', 'io', 'xyz', 'de', 'app', 'info'], now: NOW });
+  const by = Object.fromEntries(ct.results.map(r => [r.extension, r]));
+  assert.equal(by.net.usage.state, 'resolves');
+  assert.equal(by.org.usage.state, 'parked');
+  assert.equal(by.io.registration.state, 'rate_limited');
+  assert.equal(by.xyz.registration.state, 'no_record');
+  assert.equal(by.de.registration.state, 'unsupported');
+  assert.equal(ct.usageProbe, 'not_activated');
+  assert.match(ct.summary.caution, /no price effect/);
+  assert.equal(adoptionSummary([]).registrationLevel, 'not_determined');
+});
+
+test('cross-TLD extension set is configurable and skips non-registrable combinations', async () => {
+  const e = await engine();
+  const report = await e.analyze('lawyers.com', { now: NOW });
+  const def = await extensionSet(report.identity, report.semantic, e.data);
+  assert.ok(def.includes('net') && def.includes('legal'), 'industry extension added');
+  assert.ok(!def.includes('com'));
+  assert.deepEqual(await extensionSet(report.identity, report.semantic, e.data, ['.ORG', 'uk', 'org']), ['org', 'uk']);
+});
+
+test('engine.lookups re-assembles dependent modules', async () => {
+  const e = await engine();
+  const base = await e.analyze('paint.com', { now: NOW });
+  const after = await e.lookups(base, { fetchImpl: async () => mockResponse(200, rdapBody), crossTld: false, now: NOW });
+  assert.equal(after.registration.state, 'registered');
+  assert.equal(after.development.stage, 'parked');
+  assert.ok(after.risk.items.some(i => i.category === 'registration' && /pending delete/.test(i.finding)));
+  assert.equal(after.confidence.find(c => c.component === 'Registration evidence').level, 'high');
+});
+
+test('parseRdapDomain tolerates missing fields', () => {
+  const p = parseRdapDomain({ objectClassName: 'domain' });
+  assert.equal(p.created, null);
+  assert.equal(p.registrar, null);
+});

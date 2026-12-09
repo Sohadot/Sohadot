@@ -1,0 +1,387 @@
+// SOHADOT Domain Intelligence & Valuation Engine (DIVE) V3 — page interface.
+//
+// Renders the engine's report as progressive sections. Every value that comes
+// from the engine, the input or an external service is escaped before it is
+// written to the page. External lookups (registry RDAP, Cloudflare DNS) run
+// only when the visitor asks for them, from the visitor's own browser.
+
+import { createEngine } from './engine.js';
+import { browserFetchJson, DIVE_VERSION } from './data.js';
+import { extensionSet } from './crosstld.js';
+import { analyzePortfolio, portfolioCsv, portfolioJson, MAX_PORTFOLIO } from './portfolio.js';
+
+const $ = id => document.getElementById(id);
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ESC[c]);
+const words = s => esc(String(s ?? '').replace(/_/g, ' '));
+const usd = n => (typeof n === 'number' && Number.isFinite(n)) ? `$${n.toLocaleString('en-US')}` : '—';
+const safeUrl = u => (/^https:\/\//i.test(String(u || '')) ? esc(u) : null);
+const list = (items, fn) => items.length ? `<ul class="dv-list">${items.map(x => `<li>${fn(x)}</li>`).join('')}</ul>` : '';
+const level = (lv, text = lv) => `<span class="dv-level dv-${esc(String(lv).replace(/[^a-z_]/gi, ''))}">${words(text)}</span>`;
+const factList = facts => list(facts || [], f => `${esc(f.fact)} <span class="dv-src">${esc(f.source)}</span>`);
+
+const DISCLOSURE = {
+  experimental: 'Experimental intelligence engine. Price accuracy has not yet been independently validated. No market price is shown unless validated comparable evidence supports it.',
+  lookup: 'Registry checks send this domain name from your browser directly to the public RDAP service of each registry, and, for other extensions, to Cloudflare DNS over HTTPS. The name is not sent to SOHADOT, and the engine does not pass it to the site’s analytics or advertising scripts. Nothing is sent until you press the button.',
+};
+
+let engine = null;
+let current = null;
+
+function section(id, kicker, title, body, { open = true } = {}) {
+  return `<details class="dv-section" id="dv-${id}"${open ? ' open' : ''}>
+    <summary><span class="block-kicker">${esc(kicker)}</span><span class="dv-title">${esc(title)}</span></summary>
+    <div class="dv-body">${body}</div>
+  </details>`;
+}
+
+function limitations(items) {
+  return items?.length ? `<div class="dv-limits"><strong>Limitations</strong>${list(items, esc)}</div>` : '';
+}
+
+function renderIdentity(r) {
+  const id = r.identity;
+  const rows = [
+    ['Registrable domain', esc(id.registrable.unicode) + (id.isIDN ? ` <span class="dv-src">${esc(id.registrable.ascii)}</span>` : '')],
+    ['Name (label)', esc(id.labelUnicode)],
+    ['Extension', `.${esc(id.suffixUnicode)} <span class="dv-src">${words(id.extension?.className || id.extension?.class || '')}</span>`],
+    ['Length', `${esc(id.length)} characters`],
+    ['Script', esc(id.scripts.scripts.join(', ')) + (id.scripts.mixed ? ' · mixed scripts' : '') + (id.scripts.confusable ? ' · contains look-alike characters' : '')],
+  ];
+  if (id.subdomain) rows.push(['Subdomain removed', esc(id.subdomain)]);
+  return `<dl class="dv-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
+    ${id.notes?.length ? `<div class="dv-note">${list(id.notes, esc)}</div>` : ''}
+    ${factList(id.facts)}`;
+}
+
+function renderLexical(r) {
+  const lx = r.lexical, sm = r.semantic;
+  const segs = lx.segments.map(s => `<span class="dv-seg dv-seg-${esc(s.kind)}" title="${words(s.kind)}">${esc(s.text)}</span>`).join('<span class="dv-plus">+</span>');
+  const segRows = lx.segments.filter(s => s.kind === 'word').map(s =>
+    `<tr><td>${esc(s.text)}</td><td>${words(s.rarity || '')}</td><td>${words(s.register || '')}</td><td>${esc((s.sources || []).join('; '))}</td></tr>`).join('');
+  const meanings = list(sm.meanings, m => `<strong>${esc(m.word)}</strong>: ${esc(m.gloss)} <span class="dv-src">${esc(m.source)}</span>`);
+  return `<div class="dv-grid2">
+      <div><div class="dv-label">Classification</div><div class="dv-big">${words(lx.status)}</div>
+        <div class="dv-segs">${segs || esc(lx.form)}</div>
+        ${lx.ambiguity?.ambiguous ? `<p class="dv-note">Ambiguous reading: ${esc(lx.ambiguity.readings.join(' / '))}</p>` : ''}</div>
+      <div><dl class="dv-dl">
+        <dt>Register</dt><dd>${words(lx.register?.register)} <span class="dv-src">${esc(lx.register?.basis)}</span></dd>
+        <dt>Rarity</dt><dd>${words(lx.rarity)}</dd>
+        <dt>Pronounceability</dt><dd>${words(lx.pronounceability?.level)}</dd>
+        <dt>Clarity</dt><dd>${level(sm.clarity.level)} <span class="dv-src">${esc(sm.clarity.reason)}</span></dd>
+        <dt>Specificity</dt><dd>${words(sm.specificity.level)} <span class="dv-src">${esc(sm.specificity.reason)}</span></dd>
+        <dt>Memorability</dt><dd>${words(sm.memorability.level)}</dd>
+        ${sm.coherence ? `<dt>Coherence</dt><dd>${words(sm.coherence.level)} <span class="dv-src">${esc(sm.coherence.reason)}</span></dd>` : ''}
+        <dt>Extension fit</dt><dd>${level(sm.extensionFit.level)} <span class="dv-src">${esc(sm.extensionFit.reason)}</span></dd>
+      </dl></div>
+    </div>
+    ${segRows ? `<div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Word</th><th>Rarity</th><th>Register</th><th>Source</th></tr></thead><tbody>${segRows}</tbody></table></div>` : ''}
+    ${meanings ? `<div class="dv-label">Meanings (observed)</div>${meanings}` : ''}
+    ${sm.industries.length ? `<div class="dv-label">Industry relevance</div>${list(sm.industries, i => `<strong>${esc(i.label)}</strong> ${level(i.strength)} <span class="dv-src">${esc((i.evidence || []).map(e => e.via).join('; '))}</span>`)}` : ''}
+    ${sm.interpretations?.length || lx.interpretations?.length ? `<div class="dv-label">Interpretation (reasoned, not observed)</div>${list([...(lx.interpretations || []), ...(sm.interpretations || [])], esc)}` : ''}
+    ${limitations([...(lx.limitations || []), ...(sm.limitations || [])])}`;
+}
+
+function renderRegistration(r) {
+  const reg = r.registration;
+  if (!reg || reg.state === 'not_requested') {
+    return `<p class="method-text">Registry facts are not part of the automatic analysis. They are fetched only when you ask.</p>`;
+  }
+  if (reg.state !== 'registered') {
+    return `<p>${level(reg.state)} ${esc(reg.message)}</p><p class="dv-src">Source: ${esc(reg.source || 'none')} · ${esc(reg.retrievedAt)}</p>`;
+  }
+  const rows = [
+    ['Current registration created', reg.created ? esc(reg.created.slice(0, 10)) : 'not published'],
+    ['Current registration age', reg.currentRegistrationAgeYears !== null ? `${esc(reg.currentRegistrationAgeYears)} years` : '—'],
+    ['Last updated', reg.changed ? esc(reg.changed.slice(0, 10)) : 'not published'],
+    ['Expires', reg.expires ? esc(reg.expires.slice(0, 10)) : 'not published'],
+    ['Registrar', esc(reg.registrar?.name || 'not published')],
+    ['Status', esc((reg.status || []).join(', ') || '—')],
+    ['DNSSEC', reg.dnssec === null ? 'not published' : reg.dnssec ? 'signed' : 'unsigned'],
+  ];
+  return `<dl class="dv-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
+    ${reg.parkingIndicator ? `<p class="dv-note">Nameservers belong to a parking or sale service (${esc(reg.parkingIndicator)}).</p>` : ''}
+    <div class="dv-label">What this does and does not show</div>
+    ${list([reg.interpretation.age, reg.interpretation.firstRegistration, reg.interpretation.continuity], esc)}
+    <p class="dv-src">Source: ${esc(reg.source)} · retrieved ${esc(reg.retrievedAt)}. Registrant contact data is never requested or shown.</p>`;
+}
+
+function renderCrossTld(r) {
+  const ct = r.crossTld;
+  if (!ct) return `<p class="method-text">The same name on other extensions is checked only when you ask. Choose the extensions below.</p>`;
+  const rows = ct.results.map(x => `<tr><td>${esc(x.domain)}</td><td>${level(x.registration.state)}</td><td>${x.registration.created ? esc(x.registration.created.slice(0, 10)) : '—'}</td><td>${level(x.usage.state)}</td><td class="dv-src">${esc(x.registration.message || x.usage.message || '')}</td></tr>`).join('');
+  return `<p><strong>${esc(ct.summary.statement)}</strong></p>
+    <p class="dv-note">${esc(ct.summary.caution)}</p>
+    <div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Domain</th><th>Registry answer</th><th>Created</th><th>Usage</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="dv-src">"No record" never means available: names can be reserved, premium, blocked or restricted. Usage is limited to DNS resolution and parking indicators${ct.usageProbe === 'active' ? '' : '; website content is not inspected'}.</p>`;
+}
+
+function renderCommercial(r) {
+  const c = r.commercial;
+  const suit = Object.entries(c.suitability).map(([k, v]) => `<dt>${esc(k)} naming</dt><dd>${level(v.level)} <span class="dv-src">${esc(v.reasons.join(', '))}</span></dd>`).join('');
+  return `<dl class="dv-dl">${suit}<dt>Market breadth</dt><dd>${words(c.breadth.level)} <span class="dv-src">${esc(c.breadth.reason)}</span></dd></dl>
+    ${c.buyers.length ? `<div class="dv-label">Possible buyer categories (reasoned possibilities, not identified buyers)</div>${list(c.buyers, b => `${esc(b.category)} <span class="dv-src">${esc(b.basis)}</span>`)}` : '<p>No buyer category follows from the name\'s meaning.</p>'}
+    ${c.useCases.length ? `<div class="dv-label">Use cases</div>${list(c.useCases, u => `${esc(u.useCase)} <span class="dv-src">${esc(u.basis)}</span>`)}` : ''}
+    ${c.brandArchitecture.length ? `<div class="dv-label">Brand architecture</div>${list(c.brandArchitecture, b => `${esc(b.option)} <span class="dv-src">${esc(b.basis)}</span>`)}` : ''}
+    ${c.strategic.length ? `<div class="dv-label">Strategic indicators</div>${list(c.strategic, s => `${esc(s.indicator)} <span class="dv-src">${esc(s.meaning)}</span>`)}` : ''}
+    ${limitations(c.limitations)}`;
+}
+
+function compRow(c) {
+  const src = safeUrl(c.source_reference?.url);
+  const title = esc(c.source_reference?.title || 'source');
+  return `<li class="dv-comp">
+    <div class="dv-comp-head"><span class="comp-name">${esc(c.displayDomain)}</span>
+      <span class="dv-class dv-class-${esc(c.relevance)}">Class ${esc(c.relevance)} · ${esc(c.relevanceLabel)}</span>
+      <span class="comp-price">${usd(c.price_usd)}</span></div>
+    <div class="dv-src">${esc(c.sale_date)} (${esc(c.date_precision)}) · ${words(c.venue_class)} · ${words(c.market_side)} · evidence: ${words(c.evidence_status)}${c.fx_method && c.fx_method !== 'reported in USD' ? ` · ${esc(c.fx_method)}` : ''}</div>
+    <div>Why selected: ${esc(c.reasons.join('; '))}</div>
+    ${c.exclusions?.length ? `<div class="dv-src">Limits: ${esc(c.exclusions.join('; '))}</div>` : ''}
+    <div class="dv-src">Source: ${src ? `<a href="${src}" rel="noopener nofollow" target="_blank">${title}</a>` : title}${c.calibrationEligible ? '' : ' · not cleared for financial calibration'}</div>
+    ${c.notes_public ? `<div class="dv-src">${esc(c.notes_public)}</div>` : ''}
+  </li>`;
+}
+
+function renderComparables(r) {
+  const c = r.comparables;
+  const groups = [['Direct comparables (A)', c.direct], ['Strong comparables (B)', c.strong], ['Contextual comparables (C) — market context only', c.context]]
+    .filter(([, l]) => l.length).map(([h, l]) => `<div class="dv-label">${esc(h)}</div><ul class="dv-comps">${l.map(compRow).join('')}</ul>`).join('');
+  return `<p><strong>${esc(c.explanation)}</strong></p>
+    ${groups || '<p class="dv-empty">Insufficient comparable sales evidence. No unrelated sale is substituted.</p>'}
+    <p class="dv-src">${esc(c.considered)} approved transactions considered · ${esc(c.weakCount)} weak (class D, never used) · ${esc(c.excludedCount)} excluded (class E). Comparables are ranked by relevance, never by price. Individual source provenance has not yet been independently verified for every sales record.</p>`;
+}
+
+function renderMarket(r) {
+  const m = r.market;
+  if (m.state !== 'descriptive') return `<p>${esc(m.note || 'No approved market evidence is loaded.')}</p>${limitations(m.limitations)}`;
+  const d = m.priceDistribution;
+  const kv = arr => esc(arr.map(x => `${x.key || x.band}: ${x.n}`).join(' · '));
+  return `<p>${esc(m.note)}</p>
+    <dl class="dv-dl">
+      <dt>Price distribution</dt><dd>median ${usd(d.median)} · interquartile ${usd(d.p25)} – ${usd(d.p75)} · range ${usd(d.min)} – ${usd(d.max)}</dd>
+      <dt>Price bands</dt><dd>${kv(m.priceBands)}</dd>
+      <dt>Extensions</dt><dd>${kv(m.byExtension)}</dd>
+      <dt>Venues</dt><dd>${kv(m.byVenue)}</dd>
+      <dt>Market side</dt><dd>${kv(m.byMarketSide)}</dd>
+      <dt>Evidence status</dt><dd>${kv(m.byEvidence)}</dd>
+      <dt>For this name</dt><dd>${esc(m.queryContext.sameExtension)} on the same extension · ${esc(m.queryContext.relatedIndustry)} in a related industry · evidence density ${words(m.queryContext.density)}</dd>
+    </dl>
+    <p class="dv-note">${esc(m.selectionBias)}</p>
+    <p class="dv-src">${esc(m.wholesaleRetail)} Package ${esc(m.package?.package_id)} v${esc(m.package?.export_version)}.</p>
+    ${limitations(m.limitations)}`;
+}
+
+function renderValuation(r) {
+  const v = r.valuation;
+  const cards = v.dimensions.map(d => `<div class="value-box dv-dim dv-dim-${esc(d.state)}">
+      <div class="vb-label">${esc(d.title)}</div>
+      <div class="dv-dim-sum">${esc(d.summary)}</div>
+      ${d.definition ? `<div class="vb-sub">${esc(d.definition)}</div>` : ''}
+      ${d.detail?.factors ? list(d.detail.factors, f => `${level(f.effect)} <strong>${esc(f.name)}</strong>: ${esc(f.value)} <span class="dv-src">${esc(f.basis)}</span>`) : ''}
+      ${d.reasons?.length ? list(d.reasons, esc) : ''}
+      ${d.indicators?.length ? list(d.indicators, i => `${esc(i.indicator)} <span class="dv-src">${esc(i.meaning || '')}</span>`) : ''}
+      ${d.possibilities?.length ? list(d.possibilities, p => esc(p.label)) : ''}
+      ${d.state === 'estimated' ? `<div class="vb-sub">Method ${esc(d.method)} · ${esc(d.n)} calibration transactions · ${esc(d.basis)}</div>` : ''}
+    </div>`).join('');
+  return `<div class="estimate-notice disclaimer"><p><strong>${esc(DISCLOSURE.experimental)}</strong></p></div>
+    <p class="dv-note">${esc(v.note)}</p>
+    <div class="value-grid dv-dims">${cards}</div>
+    ${v.crossTldNote ? `<p class="dv-src">${esc(v.crossTldNote)}</p>` : ''}`;
+}
+
+function renderLiquidityRisk(r) {
+  const l = r.liquidity, k = r.risk;
+  const links = k.searchLinks.map(s => { const u = safeUrl(s.url); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(s.name)}</a>` : esc(s.name); }).join(' · ');
+  return `<div class="dv-grid2"><div>
+      <div class="dv-label">Liquidity indicators</div><div class="dv-big">${words(l.level)}</div>
+      ${list(l.factors, f => `${level(f.level)} ${esc(f.name)} <span class="dv-src">${esc(f.basis)}</span>`)}
+      <p class="dv-src">${esc(l.evidenceNote || '')} ${esc(l.rule)}</p>
+      <div class="dv-label">Value–Liquidity Matrix</div><p><strong>${esc(l.matrix.cell)}</strong></p><p class="dv-src">${esc(l.matrix.explanation)}</p>
+    </div><div>
+      <div class="dv-label">Risk indicators</div>
+      ${k.items.length ? list(k.items, i => `${level(i.level)} <strong>${esc(i.finding)}</strong> <span class="dv-src">${esc(i.basis)}${i.note ? ' — ' + esc(i.note) : ''}</span>`) : '<p>No automated risk indicator was triggered.</p>'}
+      <p class="dv-src">Search trademark registers yourself: ${links}</p>
+      ${limitations(k.limitations)}
+    </div></div>`;
+}
+
+function renderDevelopment(r) {
+  const d = r.development;
+  return `<p><strong>Development stage:</strong> ${esc(d.stageLabel)}</p>
+    ${d.evidence?.length ? factList(d.evidence) : ''}
+    ${d.possibilities.length ? `<div class="dv-label">Defensible development paths (concepts, not realised value)</div>${list(d.possibilities, p => `<strong>${esc(p.label)}</strong> <span class="dv-src">${esc(p.rationale)}</span>`)}` : '<p>No clear development path follows from the name\'s meaning.</p>'}
+    ${limitations(d.limitations)}`;
+}
+
+function renderConfidence(r) {
+  const t = r.trace;
+  const conf = r.confidence.map(c => `<tr><td>${esc(c.component)}</td><td>${level(c.level)}</td><td class="dv-src">${esc(c.basis)}</td></tr>`).join('');
+  return `<p class="dv-note">Confidence is reported separately from value. Each line says how well supported one part of the analysis is.</p>
+    <div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Component</th><th>Confidence</th><th>Basis</th></tr></thead><tbody>${conf}</tbody></table></div>
+    <details class="dv-trace"><summary>Full trace: facts, calculations, assumptions, interpretations</summary>
+      <div class="dv-label">Observed facts</div>${factList(t.facts)}
+      <div class="dv-label">Calculated characteristics</div>${list(t.calculated, c => `${esc(c.item)} <span class="dv-src">${esc(c.method)}</span>`)}
+      ${t.evidence.length ? `<div class="dv-label">Documented evidence</div>${list(t.evidence, e => `${esc(e.item)} <span class="dv-src">${esc(e.source)}</span>`)}` : ''}
+      <div class="dv-label">Explicit assumptions</div>${list(t.assumptions, esc)}
+      ${t.interpretations.length ? `<div class="dv-label">Reasoned interpretations</div>${list(t.interpretations, esc)}` : ''}
+      <div class="dv-label">Known limitations</div>${list(t.limitations, esc)}
+    </details>
+    <p class="dv-src">SOHADOT DIVE ${esc(r.version)} · PSL ${esc(r.dataVersions.psl)} · lexicon ${esc(r.dataVersions.lexicon)} · evidence ${esc(r.dataVersions.evidence)} · calibration ${esc(r.dataVersions.calibration)} · ${esc(r.generatedAt)}</p>`;
+}
+
+function lookupControls(exts) {
+  const boxes = exts.map(e => `<label class="dv-chip"><input type="checkbox" value="${esc(e)}" checked> .${esc(e)}</label>`).join('');
+  return `<div class="dv-lookup">
+    <p class="dv-note">${esc(DISCLOSURE.lookup)}</p>
+    <fieldset class="dv-exts"><legend>Other extensions to check</legend>${boxes}</fieldset>
+    <button class="val-btn" type="button" id="dvLookupBtn">Check registry records</button>
+    <div class="dv-progress" id="dvLookupProgress" aria-live="polite"></div>
+  </div>`;
+}
+
+export async function renderReport(r, exts = []) {
+  const card = $('resultCard');
+  if (!r.ok) {
+    card.innerHTML = '';
+    card.classList.remove('show');
+    showError(r.identity.error?.message || `This input cannot be analysed (${words(r.identity.status)}).`);
+    return;
+  }
+  card.innerHTML = `
+    <div class="result-domain"><div class="result-name">${esc(r.identity.labelUnicode)}<span class="tld-part">.${esc(r.identity.suffixUnicode)}</span></div></div>
+    ${r.identity.status !== 'valid' && r.identity.notes?.length ? `<div class="disclaimer dv-status">${list(r.identity.notes, esc)}</div>` : ''}
+    <p class="dv-summary">${esc(r.summary)}</p>
+    ${section('identity', 'Domain identity', 'Identity and normalisation', renderIdentity(r), { open: false })}
+    ${section('lexical', 'Lexical & semantic', 'What the name is', renderLexical(r))}
+    ${section('registration', 'Registration intelligence', 'Registry record', `<div id="dvRegBody">${renderRegistration(r)}</div>${r.registration?.state === 'not_requested' ? lookupControls(exts) : ''}`)}
+    ${section('crosstld', 'Cross-TLD intelligence', 'The same name on other extensions', `<div id="dvCrossBody">${renderCrossTld(r)}</div>`, { open: !!r.crossTld })}
+    ${section('commercial', 'Commercial positioning', 'Who could use it, and how', renderCommercial(r))}
+    ${section('comparables', 'Comparable intelligence', 'Relevant transactions', renderComparables(r))}
+    ${section('market', 'Market evidence', 'Approved market evidence', renderMarket(r), { open: false })}
+    ${section('valuation', 'Multidimensional valuation', 'Six separate dimensions of value', renderValuation(r))}
+    ${section('liquidity', 'Liquidity & risk', 'Ease of sale and risk indicators', renderLiquidityRisk(r))}
+    ${section('development', 'Development', 'What it could become', renderDevelopment(r))}
+    ${section('confidence', 'Confidence & limitations', 'How well supported each conclusion is', renderConfidence(r), { open: false })}`;
+  card.classList.add('show');
+  $('dvLookupBtn')?.addEventListener('click', runLookups);
+}
+
+function showError(msg) { const e = $('errorMsg'); e.textContent = msg; e.style.display = 'block'; }
+function clearError() { const e = $('errorMsg'); e.textContent = ''; e.style.display = 'none'; }
+function setLoading(on) { $('loadingCard').style.display = on ? 'block' : 'none'; $('valBtn').disabled = on; }
+
+async function getEngine() {
+  if (!engine) engine = await createEngine(browserFetchJson('/'));
+  return engine;
+}
+
+export async function evaluate(raw) {
+  clearError();
+  const value = String(raw || '').trim();
+  if (!value) { showError('Enter a domain name, for example lumen.com.'); return; }
+  setLoading(true);
+  try {
+    const eng = await getEngine();
+    current = await eng.analyze(value);
+    const exts = current.ok ? await extensionSet(current.identity, current.semantic, eng.data) : [];
+    await renderReport(current, exts);
+    // The page address is deliberately not changed: names stay out of URLs
+    // that site analytics record.
+    if (current.ok) $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showError(`The engine could not complete the analysis: ${err?.message || err}`);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function runLookups() {
+  if (!current?.ok) return;
+  const btn = $('dvLookupBtn'), prog = $('dvLookupProgress');
+  const selected = [...document.querySelectorAll('.dv-exts input:checked')].map(i => i.value);
+  btn.disabled = true;
+  prog.textContent = 'Asking the registry…';
+  let done = 0;
+  try {
+    const eng = await getEngine();
+    const cfg = await eng.data.config().catch(() => null);
+    const next = await eng.lookups(current, {
+      extensions: selected, crossTld: selected.length > 0,
+      usageEndpoint: cfg?.usage_probe_endpoint || null,
+      onProgress: p => { if (p.stage === 'crossTld') prog.textContent = `Checked ${++done} of ${selected.length} extensions…`; },
+    });
+    current = next;
+    $('dvRegBody').innerHTML = renderRegistration(next);
+    $('dvCrossBody').innerHTML = renderCrossTld(next);
+    $('dv-crosstld').open = true;
+    // Modules that depend on lookups (commercial, development, valuation, liquidity, risk, confidence) are re-rendered.
+    for (const [id, fn] of [['commercial', renderCommercial], ['valuation', renderValuation], ['liquidity', renderLiquidityRisk], ['development', renderDevelopment], ['confidence', renderConfidence]]) {
+      const body = document.querySelector(`#dv-${id} .dv-body`);
+      if (body) body.innerHTML = fn(next);
+    }
+    document.querySelector('.dv-summary').textContent = next.summary;
+    document.querySelector('.dv-lookup')?.remove();
+  } catch (err) {
+    prog.textContent = `Lookups failed: ${err?.message || err}. Nothing was inferred from the failure.`;
+    btn.disabled = false;
+  }
+}
+
+// ---------- Portfolio ----------
+
+let portfolioResult = null;
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderPortfolio(p) {
+  const dist = (title, arr) => `<div><div class="dv-label">${esc(title)}</div>${list(arr.slice(0, 8), x => `${words(x.key)} <span class="dv-src">${esc(x.n)}</span>`)}</div>`;
+  const rows = p.rows.map(r => `<tr><td>${esc(r.domain)}</td><td>${words(r.lexical)}</td><td>${esc(r.industries.join(', ') || '—')}</td><td>${words(r.intrinsic)}</td><td>${words(r.liquidity)}</td><td>${words(r.comparables)}</td><td>${esc(r.risks.join('; ') || '—')}</td><td>${esc(r.priority)}</td></tr>`).join('');
+  return `<p class="dv-note">${esc(p.privacy)}</p>
+    <p>${esc(p.total)} names analysed${p.invalid.length ? ` · ${esc(p.invalid.length)} could not be analysed` : ''}${p.duplicates ? ` · ${esc(p.duplicates)} duplicates ignored` : ''}${p.truncated ? ` · list truncated to ${MAX_PORTFOLIO}` : ''}.</p>
+    ${p.concentration ? `<p><strong>Concentration:</strong> ${esc(p.concentration.statement)}</p>` : ''}
+    <p><strong>Evidence coverage:</strong> ${esc(p.evidenceCoverage.withDirectOrStrong)} with direct or strong comparables · ${esc(p.evidenceCoverage.contextOnly)} context only · ${esc(p.evidenceCoverage.none)} without relevant evidence.</p>
+    <div class="dv-grid3">${dist('Priority', p.distributions.priority)}${dist('Lexical type', p.distributions.lexical)}${dist('Industry', p.distributions.industry)}${dist('Extension', p.distributions.extension)}${dist('Intrinsic profile', p.distributions.intrinsic)}${dist('Liquidity indicators', p.distributions.liquidity)}</div>
+    <div class="dv-actions"><button type="button" class="val-btn" id="dvCsv">Download CSV</button><button type="button" class="val-btn dv-secondary" id="dvJson">Download JSON</button></div>
+    <div class="table-scroll"><table class="ref-table dv-table"><thead><tr><th>Domain</th><th>Type</th><th>Industries</th><th>Intrinsic</th><th>Liquidity</th><th>Comparables</th><th>Risks</th><th>Priority</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${p.invalid.length ? `<div class="dv-label">Not analysed</div>${list(p.invalid, i => `${esc(i.input)} <span class="dv-src">${esc(i.reason)}</span>`)}` : ''}
+    <p class="dv-src">Indicators only: the portfolio view shows no market prices.</p>`;
+}
+
+async function runPortfolio() {
+  const out = $('dvPortfolioOut'), btn = $('dvPortfolioBtn');
+  let text = $('dvPortfolioText').value;
+  const file = $('dvPortfolioFile').files?.[0];
+  if (file) {
+    if (file.size > 512 * 1024) { out.innerHTML = '<p class="error-msg" style="display:block">The file is larger than 512 KB.</p>'; return; }
+    text += '\n' + await file.text();
+  }
+  if (!text.trim()) { out.innerHTML = '<p class="dv-note">Paste domain names or choose a text or CSV file first.</p>'; return; }
+  btn.disabled = true;
+  try {
+    const eng = await getEngine();
+    portfolioResult = await analyzePortfolio(eng, text, { onProgress: (i, n) => { out.textContent = `Analysing ${i} of ${n} in this browser…`; } });
+    out.innerHTML = renderPortfolio(portfolioResult);
+    $('dvCsv').addEventListener('click', () => download('sohadot-dive-portfolio.csv', portfolioCsv(portfolioResult), 'text/csv'));
+    $('dvJson').addEventListener('click', () => download('sohadot-dive-portfolio.json', portfolioJson(portfolioResult, DIVE_VERSION), 'application/json'));
+  } catch (err) {
+    out.textContent = `Portfolio analysis failed: ${err?.message || err}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+export function init() {
+  const input = $('domainInput'), btn = $('valBtn');
+  btn.addEventListener('click', () => evaluate(input.value));
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') evaluate(input.value); });
+  $('dvPortfolioBtn')?.addEventListener('click', runPortfolio);
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+}

@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { engine } from './helpers.mjs';
+
+const analyze = async s => (await engine()).analyze(s);
+
+test('substring keywords never create commercial or industry classifications', async () => {
+  for (const [name, banned] of [['flawless.com', 'legal'], ['adsorption.com', 'marketing'], ['betony.com', 'gaming'], ['bioscope.com', 'science'], ['scampi.com', 'finance']]) {
+    const r = await analyze(name);
+    assert.ok(!r.semantic.industries.some(i => i.id === banned), `${name} must not link to ${banned}`);
+  }
+  const law = await analyze('lawyers.com');
+  assert.ok(law.semantic.industries.some(i => i.id === 'legal'), 'a whole industry word is recognised');
+});
+
+test('scientific and medical terms are specialist vocabulary, not "rare heritage" words', async () => {
+  for (const name of ['oncology.com', 'hydraulics.com', 'spectrometer.com', 'mitochondria.com', 'adsorption.com']) {
+    const r = await analyze(name);
+    assert.notEqual(r.lexical.status, 'rare_word', name);
+    assert.ok(['scientific', 'medical', 'technical'].includes(r.lexical.register.register), `${name}: ${r.lexical.register.register}`);
+  }
+  const brain = await analyze('brainstorm.com');
+  assert.equal(brain.lexical.register.register, 'general');
+});
+
+test('acronyms, letter strings, marks and numbers are distinguished', async () => {
+  assert.equal((await analyze('hvac.com')).lexical.status, 'acronym');
+  assert.equal((await analyze('cnc.com')).lexical.status, 'acronym');
+  assert.equal((await analyze('xqz.com')).lexical.status, 'letter_string');
+  assert.equal((await analyze('a.com')).lexical.status, 'letter_string');
+  assert.equal((await analyze('ibm.com')).lexical.status, 'recognised_mark');
+  assert.equal((await analyze('1234.com')).lexical.status, 'numeric');
+  assert.equal((await analyze('zuno.com')).lexical.status, 'invented_pronounceable');
+});
+
+test('compounds, names, places and ambiguity', async () => {
+  const c = await analyze('quietgarden.com');
+  assert.equal(c.lexical.status, 'compound');
+  assert.deepEqual(c.lexical.segments.map(s => s.text), ['quiet', 'garden']);
+  assert.equal((await analyze('johnsmith.com')).lexical.status, 'personal_name');
+  assert.equal((await analyze('newyorkpizza.com')).lexical.status, 'geographic_compound');
+  const amb = await analyze('expertsexchange.com');
+  assert.equal(amb.lexical.ambiguity.ambiguous, true);
+  assert.ok(amb.risk.items.some(i => i.category === 'linguistic'));
+});
+
+test('long attested words are analysed (no 5–13 letter window)', async () => {
+  assert.equal((await analyze('sesquipedalian.com')).lexical.status, 'dictionary_word');
+});
+
+test('meanings are cited facts; industries carry their evidence', async () => {
+  const r = await analyze('lawyers.com');
+  assert.ok(r.semantic.meanings[0].source.includes('WordNet'));
+  for (const ind of r.semantic.industries) assert.ok(ind.evidence.length && ind.evidence.every(e => e.word && e.via));
+});
+
+test('extension compatibility distinguishes neutral, aligned and restricted', async () => {
+  assert.equal((await analyze('chatbots.ai')).semantic.extensionFit.level, 'aligned');
+  assert.equal((await analyze('voice.com')).semantic.extensionFit.level, 'neutral');
+  assert.equal((await analyze('acme.bank')).semantic.extensionFit.level, 'restricted');
+});
