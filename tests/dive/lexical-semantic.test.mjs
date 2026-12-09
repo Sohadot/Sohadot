@@ -93,3 +93,31 @@ test('a word that names a subject field belongs to it; new industry families are
   assert.ok(!(await field('ring.com')).includes('jewelry'));
   assert.ok(!(await field('gemini.com')).includes('jewelry'));
 });
+
+test('a regular foreign plural is recognised only as a whole label, including umlauts written either way', async () => {
+  for (const name of ['bücher.de', 'buecher.de']) {
+    const lx = (await analyze(name)).lexical;
+    assert.equal(lx.status, 'multilingual_word', name);
+    assert.equal(lx.segments.length, 1, name);
+    assert.equal(lx.segments[0].lemma, 'buch', name);
+    assert.ok(lx.segments[0].inflected && /low confidence/.test(lx.segments[0].sources.join(' ')), name);
+  }
+  // Inside a split, an inflected foreign form is not accepted: "asili" (an Italian plural)
+  // must not break "liaison".
+  const mixed = (await analyze('asiliaison.com')).lexical;
+  assert.deepEqual(mixed.segments.map(s => s.text), ['asi', 'liaison']);
+  // English words and their own inflections keep their English reading.
+  assert.equal((await analyze('kinder.com')).lexical.segments[0].multilingual, false);
+});
+
+test('an interior "n" between two words is a possible "and", labelled as uncertain and carrying no meaning', async () => {
+  const r = await analyze('biontech.com');
+  assert.deepEqual(r.lexical.segments.map(s => s.text), ['bio', 'n', 'tech']);
+  const n = r.lexical.segments[1];
+  assert.equal(n.kind, 'connector');
+  assert.ok(r.lexical.interpretations.some(t => /may be a contraction of "and".*uncertain/.test(t)));
+  assert.ok(!r.semantic.meanings.some(m => m.word === 'n'), 'the connector is not given a dictionary sense');
+  // A single letter at the start or end is not a connector.
+  const lead = (await analyze('nbot.com')).lexical.segments;
+  assert.ok(!lead.some(s => s.kind === 'connector'));
+});
