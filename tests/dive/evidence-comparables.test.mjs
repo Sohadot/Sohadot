@@ -283,9 +283,9 @@ test('repeat sales: incommensurable steps get no ratio or direction', async () =
 });
 
 test('contract revision 1.4: detailed mechanism values and registry-form identifiers are validated', () => {
-  const ok = pkg([rec({ tx_id: 'TX-SYN-20261209-IE01', transaction_mechanism: 'auction' }), rec({ tx_id: 'TST-TX-000009', domain: 'other.com', transaction_mechanism: 'direct_private' })]);
+  const ok = pkg([rec({ tx_id: 'TX-SYN-20261209-A01', transaction_mechanism: 'auction' }), rec({ tx_id: 'TST-TX-000009', domain: 'other.com', transaction_mechanism: 'direct_private' })]);
   assert.deepEqual(validatePackage(ok, { mode: 'test' }).filter(e => /tx_id|transaction_mechanism/.test(e)), []);
-  const bad = pkg([rec({ tx_id: 'TX-SYN-20261209-IE02', transaction_mechanism: 'handshake' }), rec({ tx_id: 'tx syn 1', domain: 'x.com' })]);
+  const bad = pkg([rec({ tx_id: 'TX-SYN-20261209-A02', transaction_mechanism: 'handshake' }), rec({ tx_id: 'tx syn 1', domain: 'x.com' })]);
   const errs = validatePackage(bad, { mode: 'test' });
   assert.ok(errs.some(e => /transaction_mechanism "handshake"/.test(e)));
   assert.ok(errs.some(e => /not a stable identifier/.test(e)));
