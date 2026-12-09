@@ -94,3 +94,20 @@ test('parseRdapDomain tolerates missing fields', () => {
   assert.equal(p.created, null);
   assert.equal(p.registrar, null);
 });
+
+test('optional files are not requested when known to be absent', async () => {
+  const { createDataSource } = await import('../../js/dive/data.js');
+  const requested = [];
+  const fake = async p => {
+    requested.push(p);
+    if (p.endsWith('config.json')) return { aggregates_published: false };
+    if (p.endsWith('wordnet/index.json')) return { shards: ['pa'] };
+    if (p.endsWith('wordnet/pa.json')) return { paint: {} };
+    throw new Error('404');
+  };
+  const src = createDataSource(fake);
+  assert.equal(await src.aggregates(), null);
+  assert.deepEqual(await src.wordnetShard('xq'), {});
+  assert.ok((await src.wordnetShard('pa')).paint);
+  assert.ok(!requested.some(p => /aggregate-stats|wordnet\/xq/.test(p)), requested.join(', '));
+});

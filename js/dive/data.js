@@ -19,6 +19,7 @@ const PATHS = {
   multilingual: 'data/multilingual_words.json',
   names: 'data/names.json',
   config: 'data/dive/config.json',
+  wordnetIndex: 'data/dive/wordnet/index.json',
 };
 
 export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
@@ -38,7 +39,11 @@ export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
     calibration: () => load('calibration'),
     config: () => load('config'),
     evidence: () => evidenceOverride ? Promise.resolve(evidenceOverride) : load('evidence'),
-    aggregates: () => once('aggregates', () => fetchJson(PATHS.aggregates).catch(() => null)),
+    // Optional aggregate statistics: requested only when the configuration says a file is published.
+    aggregates: () => once('aggregates', async () => {
+      const cfg = await load('config').catch(() => ({}));
+      return cfg.aggregates_published ? fetchJson(PATHS.aggregates).catch(() => null) : null;
+    }),
     english: () => once('english:set', async () => new Set((await load('english')).words)),
     extended: () => once('extended:set', async () => new Set((await load('extended')).words)),
     multilingual: () => once('multilingual:set', async () => {
@@ -49,10 +54,14 @@ export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
       const d = await load('names');
       return { given: new Set(d.given_names), surnames: new Set(d.surnames) };
     }),
-    wordnetShard: shard => once(`wn:${shard}`, () =>
-      /^[a-z]{2}$/.test(shard)
-        ? fetchJson(`data/dive/wordnet/${shard}.json`).catch(() => ({}))
-        : Promise.resolve({})),
+    // Only shards listed in the published index are requested; a prefix with no entries
+    // (for example "xq") is known to be empty and costs no request.
+    wordnetShard: shard => once(`wn:${shard}`, async () => {
+      if (!/^[a-z]{2}$/.test(shard)) return {};
+      const index = await once('wn:index', () => fetchJson(PATHS.wordnetIndex).then(d => new Set(d.shards)).catch(() => null));
+      if (index && !index.has(shard)) return {};
+      return fetchJson(`data/dive/wordnet/${shard}.json`).catch(() => ({}));
+    }),
   };
   return source;
 }
