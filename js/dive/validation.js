@@ -154,3 +154,22 @@ export function residualQuantiles(rows, coverage = 0.8) {
   const tail = (1 - coverage) / 2;
   return { n: res.length, coverage, q_low: quantile(res, tail), q_high: quantile(res, 1 - tail) };
 }
+
+// Private experiment: how far does a domain's earlier sale sit from its later sale? Pairs are
+// built only from explicit, accepted resale links between two records that are both cleared for
+// the purpose (calibration, or private validation in a private run), in the same currency,
+// mechanism and amount basis. Leakage control: the later sale is the target and only the earlier
+// one is used. The result describes divergence; it is not an estimator and activates nothing.
+export function ownHistoryPairs(records, { purpose = 'calibration' } = {}) {
+  const ok = r => (purpose === 'validation' ? r.usable_for_validation : r.usable_for_calibration);
+  const byId = new Map(records.map(r => [r.tx_id, r]));
+  const pairs = [];
+  for (const b of records) {
+    const a = b.resale_of ? byId.get(b.resale_of) : null;
+    if (!a || !b.flags?.includes(`resale of ${a.tx_id}`) || !ok(a) || !ok(b)) continue;
+    if (a.currency !== b.currency || (a.transaction_type || null) !== (b.transaction_type || null) || (a.amount_basis || null) !== (b.amount_basis || null)) continue;
+    pairs.push({ earlier: a.tx_id, later: b.tx_id, log10Ratio: Math.log10(b.sale_price / a.sale_price) });
+  }
+  const abs = pairs.map(p => Math.abs(p.log10Ratio)).sort((x, y) => x - y);
+  return { n: pairs.length, medianAbsLog10Ratio: abs.length ? quantile(abs, 0.5) : null, medianAbsLog10RatioCI: abs.length >= 2 ? bootstrapMedian(abs) : null, pairs };
+}

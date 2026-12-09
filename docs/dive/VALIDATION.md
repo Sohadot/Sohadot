@@ -30,6 +30,18 @@ data only, until an eligible holdout exists). Recorded prices are never adjusted
 validation compares nominal prices, and any inflation or period effect must be
 measured on eligible evidence before it is modelled, not assumed.
 
+### Own-domain sales history (private experiment)
+
+A domain's own earlier sales are kept apart from comparables of other domains.
+`assessOwnHistory` lists each one with its limits (calibration clearance,
+scope, mechanism, closing date, time since the sale) and is inactive. The
+private experiment `ownHistoryPairs` measures how far later sales sit from
+earlier ones, only on explicit, accepted resale links between records cleared
+for the purpose, in the same currency, mechanism and amount basis; only the
+earlier sale is used for the later target. An earlier sale never sets a
+floor, a ceiling or an appreciation multiplier. Current status: not run (no
+eligible linked pairs).
+
 ### Relevance labels versus eligibility
 
 Reviewers label relevance by meaning, industry, structure and extension. The

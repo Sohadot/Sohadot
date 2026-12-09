@@ -102,6 +102,8 @@ match. Aggregate statistics are never records in this package.
 | Field | Rule |
 |---|---|
 | `resale_of` | the `tx_id` of the earlier sale of the same domain. It links two distinct transaction identities; it must point to a record in the package, of the same domain, not to itself, not dated after this sale, and not in a cycle. Only a link establishes a repeat sale: the same name at two dates without a link is a possible resale and is never compared |
+| `contract_revision` (package) | `"1.3"` or later: every record must carry `permissions`; a missing object is an error, never an assumption (fail closed). Packages without it keep the earlier rules |
+| `sale_date_precision` | adds `window` (`sale_date_window_start`, `sale_date_window_end`), `lower_bound` (`sale_date_lower_bound`) and `conflict`. None of these, nor `unknown`, may carry a `sale_date`; no closing day is inferred from a window, bound or publication date |
 | `permissions.private_validation` | optional sixth permission, `true` or `false`; absent means not granted. It allows use as a private validation holdout in an offline run and never opens ingestion into the public engine, calibration or display |
 
 Each purpose is decided on its own permission:
@@ -117,6 +119,22 @@ Each purpose is decided on its own permission:
 
 The private context exists only for offline runs on private packages outside
 the public repository. A private package is never committed or deployed.
+
+A browser-delivered (production) package is public in full: it may hold only
+records with display eligibility and, where `permissions` are stated, with
+`public_display` and `automated_ingestion`. A restricted record is never
+shipped and hidden by the page. In the public engine, a record without a
+display right is not considered, listed, named or counted anywhere: not in
+comparables, in related-but-excluded sales, in a domain's own sales history
+or in a repeat-sale chain. A restricted episode inside a chain is omitted
+and no comparison is made across it.
+
+An explicit `resale_of` link does not override an unresolved identity: when
+the two records' possible dates overlap or lie within two months, the link is
+accepted only if they come from different lineages and different sources;
+otherwise both are flagged as an unresolved possible duplicate and neither is
+described or used. A link through a duplicate, superseded or conflicting
+record yields no comparison.
 
 ## Engine-side normalisation
 

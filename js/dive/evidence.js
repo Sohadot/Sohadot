@@ -26,7 +26,8 @@ const ENUMS = {
   // under descriptive names. Each axis is judged separately; none is derived from another.
   evidence_quality: ['primary_source_verified', 'independently_corroborated', 'credibly_reported', 'partially_documented', 'unverified', 'conflicting', 'rejected'],
   transaction_type: ['domain_only_settled', 'ask_bid_or_pending', 'lease_to_own', 'bundle_or_business', 'registry_premium_trustee_or_dispute'],
-  sale_date_precision: ['day', 'month', 'year', 'upper_bound', 'unknown'],
+  // Revision 1.3 adds window, lower_bound and conflict; none of them may carry a sale_date.
+  sale_date_precision: ['day', 'month', 'year', 'upper_bound', 'lower_bound', 'window', 'conflict', 'unknown'],
   evidence_class: ['closed_spot_domain_only', 'venue_reported', 'credible_secondary', 'unconfirmed', 'conflict', 'offer_or_bid', 'lease_to_own', 'registry_first_sale', 'bundle_or_business', 'noncash_or_mixed'],
   price_derivation: ['stated', 'allocated_from_bundle', 'bid', 'benchmark', 'aggregate'],
 };
@@ -92,6 +93,14 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
     if (r.sale_date_precision === 'upper_bound' && (r.sale_date || !r.sale_date_upper_bound)) errors.push(`${where}: an upper-bound date goes in sale_date_upper_bound with sale_date null`);
     if (r.sale_date_upper_bound && !DATE.test(r.sale_date_upper_bound)) errors.push(`${where}: sale_date_upper_bound must be YYYY, YYYY-MM or YYYY-MM-DD`);
     if (r.sale_date && r.sale_date_precision && ['day', 'month', 'year'].includes(r.sale_date_precision) && r.sale_date_precision !== datePrecision(r.sale_date)) errors.push(`${where}: sale_date_precision does not match sale_date`);
+    // Revision 1.3 date semantics: a report window stays a window, a lower bound stays a lower
+    // bound, and conflicting or unknown dates carry no sale_date. No closing day is inferred.
+    if (['lower_bound', 'window', 'conflict', 'unknown'].includes(r.sale_date_precision) && r.sale_date) errors.push(`${where}: a ${r.sale_date_precision.replace(/_/g, ' ')} date cannot carry a sale_date`);
+    if (r.sale_date_precision === 'lower_bound' && !r.sale_date_lower_bound) errors.push(`${where}: a lower-bound date goes in sale_date_lower_bound`);
+    if (r.sale_date_precision === 'window' && (!r.sale_date_window_start || !r.sale_date_window_end)) errors.push(`${where}: a window needs sale_date_window_start and sale_date_window_end`);
+    for (const f of ['sale_date_lower_bound', 'sale_date_window_start', 'sale_date_window_end']) if (r[f] && !DATE.test(r[f])) errors.push(`${where}: ${f} must be YYYY, YYYY-MM or YYYY-MM-DD`);
+    if (r.sale_date_window_start && r.sale_date_window_end && r.sale_date_window_start > r.sale_date_window_end) errors.push(`${where}: sale_date_window_start is after sale_date_window_end`);
+    if (r.sale_date_lower_bound && r.sale_date_upper_bound && r.sale_date_lower_bound > r.sale_date_upper_bound) errors.push(`${where}: sale_date_lower_bound is after sale_date_upper_bound`);
     if ('source_reported_usd' in r && r.source_reported_usd !== null && !(typeof r.source_reported_usd === 'number' && r.source_reported_usd > 0)) errors.push(`${where}: source_reported_usd must be a positive number or null`);
     if (r.domain_unicode) {
       let ascii = null;
@@ -136,6 +145,21 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
       else if (r.date_kind !== 'closing_date' || !PRICE_BASES.includes(r.amount_basis) || !SALE_CLASSES.includes(r.evidence_class) || (r.price_derivation && r.price_derivation !== 'stated')) errors.push(`${where}: calibration_eligible requires a closing date, a buyer-price amount basis and a completed domain-only sale class`);
     }
   }
+  // Fail-closed permissions for new exports: a package that declares contract revision 1.3 or
+  // later must state the permissions of every record. A browser-delivered (production) package
+  // may hold only records cleared for automated ingestion and public display: anything in it is
+  // public, so a restricted record must never be shipped and merely hidden.
+  const rev = typeof pkg.contract_revision === 'string' ? pkg.contract_revision : null;
+  if (rev !== null && !/^1\.\d+$/.test(rev)) errors.push('contract_revision must look like "1.3"');
+  const revNum = rev ? Number(rev.split('.')[1]) : 0;
+  for (const [i, r] of (pkg.records || []).entries()) {
+    const where = `records[${i}]`;
+    if (revNum >= 3 && r.permissions === undefined) errors.push(`${where}: permissions are required from contract revision 1.3 (missing permissions are never assumed)`);
+    if (mode === 'production') {
+      if (!r.display_eligible) errors.push(`${where}: a record without display eligibility must not be delivered in a public package`);
+      if (r.permissions && (r.permissions.public_display !== true || r.permissions.automated_ingestion !== true)) errors.push(`${where}: a record without public_display and automated_ingestion must not be delivered in a public package`);
+    }
+  }
   // Revision 1.3: an explicit resale link. A repeat sale is established by two distinct
   // transaction identities linked by the registry, never by a shared name and two dates alone.
   const byId = new Map((pkg.records || []).map(r => [r.tx_id, r]));
@@ -148,6 +172,7 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
     else if (!prev) errors.push(`${where}: resale_of ${r.resale_of} is not in the package`);
     else if (prev.domain !== r.domain) errors.push(`${where}: resale_of ${r.resale_of} is a sale of a different domain`);
     else if (r.correction_of === r.resale_of) errors.push(`${where}: a record cannot both correct and resell ${r.resale_of}`);
+    else if (dateBounds(prev).lo && dateBounds(r).hi && dateBounds(prev).lo > dateBounds(r).hi) errors.push(`${where}: resale_of ${r.resale_of} is dated after this sale`);
     else if (prev.sale_date && r.sale_date && prev.sale_date.slice(0, Math.min(prev.sale_date.length, r.sale_date.length)) > r.sale_date.slice(0, Math.min(prev.sale_date.length, r.sale_date.length))) errors.push(`${where}: resale_of ${r.resale_of} is dated after this sale`);
   }
   for (const r of pkg.records || []) {
@@ -163,6 +188,16 @@ export function validatePackage(pkg, { mode = 'production' } = {}) {
 
 export function datePrecision(d) {
   return !d ? 'unknown' : d.length === 4 ? 'year' : d.length === 7 ? 'month' : 'day';
+}
+
+// Earliest and latest possible month of a sale from its date fields, as "YYYY-MM" strings
+// (null where unbounded). A year spans its twelve months; nothing narrower is inferred.
+export function dateBounds(r) {
+  const lo = d => (d ? (d.length === 4 ? `${d}-01` : d.slice(0, 7)) : null);
+  const hi = d => (d ? (d.length === 4 ? `${d}-12` : d.slice(0, 7)) : null);
+  if (r.sale_date) return { lo: lo(r.sale_date), hi: hi(r.sale_date) };
+  if (r.sale_date_window_start || r.sale_date_window_end) return { lo: lo(r.sale_date_window_start), hi: hi(r.sale_date_window_end) };
+  return { lo: lo(r.sale_date_lower_bound), hi: hi(r.sale_date_upper_bound) };
 }
 
 export function toUsd(record, fx) {
@@ -211,19 +246,36 @@ export function normalizePackage(pkg, { context = 'public' } = {}) {
     list.sort((a, b) => (a.sale_date || '').localeCompare(b.sale_date || '') || a.tx_id.localeCompare(b.tx_id));
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
+      const ba = dateBounds(a), bb = dateBounds(b);
+      // Close: the possible periods overlap or lie within two months of each other. A year-only
+      // date spans its whole year, so it is close to any month of that year.
+      const apart = (x, y) => x.hi && y.lo && x.hi < y.lo && monthsBetween(x.hi, y.lo) > 2;
+      const close = !apart(ba, bb) && !apart(bb, ba);
       if (!a.sale_date || !b.sale_date) {
-        if (b.resale_of === a.tx_id) b.flags.push(`resale of ${a.tx_id}`);
-        else if (a.resale_of === b.tx_id) a.flags.push(`resale of ${b.tx_id}`);
+        if (b.resale_of === a.tx_id || a.resale_of === b.tx_id) {
+          const [earlier, later] = b.resale_of === a.tx_id ? [a, b] : [b, a];
+          const independent = a.lineage && b.lineage && a.lineage !== b.lineage && !(a.source_reference?.url && a.source_reference.url === b.source_reference?.url);
+          if (close && !independent) {
+            earlier.flags.push(`unresolved link with ${later.tx_id}: possible duplicate (dates overlap, no independent lineage)`);
+            later.flags.push(`unresolved link with ${earlier.tx_id}: possible duplicate (dates overlap, no independent lineage)`);
+          } else later.flags.push(`resale of ${earlier.tx_id}`);
+        }
         continue;
       }
-      const close = monthsBetween(a.sale_date, b.sale_date) <= 2;
       // Same name, compatible dates and the same price: one event reported twice (for example a
       // venue statement and a republication), whatever the venue. Same lineage is never corroboration.
       // An explicit resale link between distinct transactions settles the relation, even within the
       // duplicate window and at an equal price.
       if (b.resale_of === a.tx_id || a.resale_of === b.tx_id) {
         const [earlier, later] = b.resale_of === a.tx_id ? [a, b] : [b, a];
-        later.flags.push(`resale of ${earlier.tx_id}`);
+        // A link cannot override a duplicate signature: close in time and not shown to come from
+        // different evidence lineages and sources, the two records may be one sale reported twice.
+        const sameSource = (x, y) => !!x.source_reference?.url && x.source_reference.url === y.source_reference?.url;
+        const independent = a.lineage && b.lineage && a.lineage !== b.lineage && !sameSource(a, b);
+        if (close && !independent) {
+          earlier.flags.push(`unresolved link with ${later.tx_id}: possible duplicate (same period, no independent lineage)`);
+          later.flags.push(`unresolved link with ${earlier.tx_id}: possible duplicate (same period, no independent lineage)`);
+        } else later.flags.push(`resale of ${earlier.tx_id}`);
         continue;
       }
       if (close && a.price_usd === b.price_usd) b.flags.push(`duplicate of ${a.tx_id}`);
@@ -243,7 +295,7 @@ export function normalizePackage(pkg, { context = 'public' } = {}) {
   }
   for (const r of records) {
     const blockers = [];
-    if (r.flags.some(f => /^(duplicate|superseded|conflicts)/.test(f))) blockers.push('duplicate, superseded or conflicting record');
+    if (r.flags.some(f => /^(duplicate|superseded|conflicts|unresolved)/.test(f))) blockers.push('duplicate, superseded, conflicting or unresolved record');
     if (r.transaction_scope !== 'domain_only') blockers.push(`transaction scope: ${r.transaction_scope.replace(/_/g, ' ')}`);
     if (r.price_usd == null) blockers.push(r.fx_method);
     if (!['VERIFIED', 'REPORTED'].includes(r.evidence_status)) blockers.push(`evidence status ${r.evidence_status}`);
@@ -264,11 +316,13 @@ export function normalizePackage(pkg, { context = 'public' } = {}) {
     r.ingestible = ingestible;
     // Display rights are judged apart from currency conversion: an original-currency amount may be
     // shown in a sales history even where no USD conversion exists.
-    const displayRight = ingestible && !!r.display_eligible && !notASale && !(r.permissions && !r.permissions.public_display) && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded/.test(b));
+    const displayRight = ingestible && !!r.display_eligible && !notASale && !(r.permissions && !r.permissions.public_display) && !['restricted', 'not_established'].includes(r.license_basis) && !blockers.some(b => /duplicate|superseded|unresolved/.test(b));
+    r.display_right = displayRight;
+    r.date_bounds = dateBounds(r);
     r.usable_for_display = displayRight && r.price_usd != null;
     // Aggregate description (market statistics) needs its own permission and counts each sale once.
     // In the public context it is also published, so it needs the display right as well.
-    const describable = ingestible && !notASale && perm('descriptive_analysis') && !blockers.some(b => /duplicate|superseded/.test(b)) && (context === 'private' || displayRight);
+    const describable = ingestible && !notASale && perm('descriptive_analysis') && !blockers.some(b => /duplicate|superseded|unresolved/.test(b)) && (context === 'private' || displayRight);
     r.usable_for_description = describable && r.price_usd != null && !r.secondary_observation && (!r.amount_basis || PRICE_BASES.includes(r.amount_basis));
     // Repeat-sale description compares original amounts, so it does not need a USD conversion.
     r.usable_for_sale_history = describable && r.sale_price != null && !r.secondary_observation && !r.flags.some(f => /^conflicts/.test(f));
@@ -316,6 +370,7 @@ export async function loadEvidence(data, { mode = 'production', context = 'publi
   return {
     state: norm.records.length ? 'loaded' : 'empty',
     meta: { package_id: pkg.package_id, export_version: pkg.export_version, generated_at: pkg.generated_at, purpose: pkg.purpose, description: pkg.description, content_sha256: pkg.content_sha256 },
+    context,
     records: norm.records,
     counts: { records: norm.records.length, display: norm.records.filter(r => r.usable_for_display).length, calibration },
     errors: [],

@@ -59,3 +59,31 @@ export function estimate(profile, comparables, config, activation) {
   }
   return out;
 }
+
+// Own-domain sales history as a possible future estimation input (private, inactive).
+// Each earlier sale of the queried domain is assessed for eligibility and comparability; the
+// output is evidence for a reviewer and for private validation, never a number used here. An
+// earlier sale never sets a floor, a ceiling or an appreciation multiplier.
+export function assessOwnHistory(ownRecords, { now = new Date() } = {}) {
+  const items = ownRecords.map(r => {
+    const limits = [];
+    if (!r.usable_for_calibration) limits.push('not cleared for financial calibration');
+    if (r.transaction_scope && r.transaction_scope !== 'domain_only') limits.push('not a domain-only sale');
+    if (r.transaction_type && r.transaction_type !== 'domain_only_settled') limits.push(`mechanism: ${r.transaction_type.replace(/_/g, ' ')}`);
+    if (r.date_kind && r.date_kind !== 'closing_date') limits.push('no closing date');
+    const hi = r.date_bounds?.hi;
+    const ageMonths = hi ? (now.getUTCFullYear() * 12 + now.getUTCMonth()) - (Number(hi.slice(0, 4)) * 12 + Number(hi.slice(5, 7)) - 1) : null;
+    return { tx_id: r.tx_id, currency: r.currency, amount: r.sale_price, date_bounds: r.date_bounds || null, ageMonthsAtLeast: ageMonths, eligibleForPrivateTesting: limits.length === 0, limits };
+  });
+  return {
+    items,
+    considerations: [
+      'Time since the sale and changes in the sector, the concept and the extension since then',
+      'Changes in development, content, rights and commercial positioning of the domain',
+      'Whether the earlier transaction scope and mechanism match a current domain-only sale',
+      'Leakage: in validation only sales dated before the holdout sale may be used',
+    ],
+    rule: 'An earlier sale is evidence about that transaction only. It never sets a current floor, ceiling or appreciation multiplier.',
+    active: false,
+  };
+}

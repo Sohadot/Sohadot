@@ -29,6 +29,7 @@
 import { analyzeIdentity } from './identity.js';
 import { analyzeLexical } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
+import { assessOwnHistory } from './calibration.js';
 
 export const CLASS_LABELS = {
   A: 'Direct comparable', B: 'Strong comparable', C: 'Contextual comparable (market context only)', D: 'Weak comparable (not used)', E: 'Excluded',
@@ -164,7 +165,12 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
     return out;
   }
   const cache = profileCache || new Map();
+  // In the public engine a record without a display right is not considered at all: it is not
+  // listed, named, counted or used, so no detail of it can reach the page.
+  const publicContext = (evidence.context || 'public') === 'public';
+  const ownRecords = [];
   for (const record of evidence.records) {
+    if (publicContext && record.display_right === false) continue;
     out.considered++;
     if (!cache.has(record.domain)) cache.set(record.domain, await profileDomain(record.domain, data, lexicon));
     const cand = cache.get(record.domain);
@@ -181,13 +187,12 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
       flags: record.flags, notes_public: record.notes_public || null,
     };
     // The queried domain's own sales are its history, not comparables of another domain.
-    // Only displayable records are listed (with price); others are counted without detail.
+    // Only records with a display right are listed; nothing is said about any other.
     if (record.domain === query.identity.registrable?.ascii) {
-      if (record.usable_for_display) out.ownHistory.push({ ...item, calibrationEligible: false });
-      else out.ownHistoryWithheld = (out.ownHistoryWithheld || 0) + 1;
+      if (record.usable_for_display) { out.ownHistory.push({ ...item, calibrationEligible: false }); ownRecords.push(record); }
       continue;
     }
-    if (rel.cls === 'E' && ['A', 'B', 'C'].includes(rel.semanticClass)) out.excludedRelevant.push({ tx_id: record.tx_id, domain: record.domain, displayDomain: item.displayDomain, semanticClass: rel.semanticClass, exclusions: rel.exclusions, year: item.year });
+    if (rel.cls === 'E' && ['A', 'B', 'C'].includes(rel.semanticClass) && record.display_right) out.excludedRelevant.push({ tx_id: record.tx_id, domain: record.domain, displayDomain: item.displayDomain, semanticClass: rel.semanticClass, exclusions: rel.exclusions, year: item.year });
     if (rel.cls === 'A') out.direct.push(item);
     else if (rel.cls === 'B') out.strong.push(item);
     else if (rel.cls === 'C') out.context.push(item);
@@ -196,6 +201,7 @@ export async function findComparables(query, evidence, data, lexicon, { now = ne
   }
   for (const k of ['direct', 'strong', 'context']) out[k] = spreadByPeriod(out[k]);
   out.context = out.context.slice(0, 8);
+  out.ownHistoryAssessment = assessOwnHistory(ownRecords, { now });
   out.ownHistory.sort((a, b) => (a.sale_date || '').localeCompare(b.sale_date || '') || a.tx_id.localeCompare(b.tx_id));
   out.excludedRelevant = out.excludedRelevant.sort((a, b) => a.semanticClass.localeCompare(b.semanticClass) || a.domain.localeCompare(b.domain)).slice(0, 8);
   out.periodCoverage = periodCoverage([...out.direct, ...out.strong, ...out.context]);

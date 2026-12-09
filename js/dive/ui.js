@@ -149,12 +149,11 @@ function renderComparables(r) {
   const own = c.ownHistory.length
     ? `<div class="dv-label">Documented sales of this domain</div><ul class="dv-comps">${c.ownHistory.map(x => compRow(x, { own: true })).join('')}</ul>`
     : '';
-  const withheld = c.ownHistoryWithheld ? `<p class="dv-src">${esc(c.ownHistoryWithheld)} further record(s) of this domain are not cleared for display.</p>` : '';
   const excl = c.excludedRelevant.length
     ? `<p class="dv-src">Related by meaning but excluded from comparison: ${c.excludedRelevant.map(x => `${esc(x.displayDomain)} (${esc(x.exclusions.join('; '))})`).join(' · ')}.</p>`
     : '';
   return `<p><strong>${esc(c.explanation)}</strong></p>
-    ${own}${withheld}
+    ${own}
     ${groups || '<p class="dv-empty">Insufficient comparable sales evidence. No unrelated sale is substituted.</p>'}
     ${excl}
     <p class="dv-src">${esc(c.considered)} approved transactions considered · ${esc(c.weakCount)} weak (class D, never used) · ${esc(c.excludedCount)} excluded (class E). Comparables are ranked by relevance, never by price; equally relevant sales are spread across sale years${c.periodCoverage?.earliest ? ` (shown: ${esc(c.periodCoverage.earliest)} – ${esc(c.periodCoverage.latest)})` : ''}. Individual source provenance has not yet been independently verified for every sales record.</p>`;
@@ -162,9 +161,12 @@ function renderComparables(r) {
 
 function repeatSalesHtml(rs) {
   const amt = o => `${esc(o.amount.toLocaleString('en-US'))} ${esc(o.currency)}`;
-  const when = o => esc(o.sale_date || (o.sale_date_upper_bound ? `by ${o.sale_date_upper_bound}` : o.reported_date ? `reported ${o.reported_date}` : 'date unknown'));
+  const when = o => esc(o.sale_date
+    || (o.date_bounds?.lo && o.date_bounds?.hi ? (o.date_bounds.lo === o.date_bounds.hi ? o.date_bounds.lo : `between ${o.date_bounds.lo} and ${o.date_bounds.hi}`)
+      : o.date_bounds?.hi ? `by ${o.date_bounds.hi}` : o.date_bounds?.lo ? `after ${o.date_bounds.lo}` : 'date unknown'));
+  const gap = st => (st.elapsed ? (st.elapsed.exact ? `${st.elapsed.min} months` : `${st.elapsed.min}–${st.elapsed.max} months`) : 'interval not established');
   const chains = rs.domains.map(d => `${esc(d.domain)}: ${d.steps.map(st => `${when(st.from)} ${amt(st.from)} → ${when(st.to)} ${amt(st.to)} (${st.status === 'compared'
-    ? `${words(st.direction)}${st.caveats.length ? `; ${esc(st.caveats.join(', '))}` : ''}`
+    ? `${words(st.direction)}, ${esc(gap(st))}${st.caveats.length ? `; ${esc(st.caveats.join(', '))}` : ''}`
     : `not compared: ${esc(st.reasons.join(', '))}`})`).join('; ')}`);
   const open = rs.unresolved.map(u => `${esc(u.domain)} (${esc(u.tx_ids.length)} unlinked sale records, not compared)`);
   return [...chains, ...open].join(' · ') || 'none documented';

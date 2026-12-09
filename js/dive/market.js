@@ -47,31 +47,49 @@ function groupCount(records, key) {
 // original currency and are never converted, adjusted for inflation or annualised.
 const APPROX = ['rounded', 'approximate'];
 
+// Only an observation that may be described is shown; a restricted one is never exposed (no
+// amount, date, identifier or source), and no comparison is bridged across it.
+function obs(r) {
+  return { tx_id: r.tx_id, sale_date: r.sale_date || null, date_precision: r.sale_date_precision || r.date_precision, date_kind: r.date_kind || null,
+    reported_date: r.reported_date || null, date_bounds: r.date_bounds || null,
+    amount: r.sale_price, currency: r.currency, price_precision: r.price_precision || 'exact',
+    transaction_type: r.transaction_type || null, amount_basis: r.amount_basis || null, transaction_scope: r.transaction_scope,
+    market_side: r.market_side || null, venue_class: r.venue_class || null, marketplace: r.marketplace || null,
+    source_reference: r.source_reference || null, lineage: r.lineage || null };
+}
+
+function monthIndex(ym) { const [y, m] = ym.split('-').map(Number); return y * 12 + (m - 1); }
+
+// Elapsed time between two sales in months, as a range when either date is not exact to the month.
+export function elapsedMonths(a, b) {
+  const A = a.date_bounds, B = b.date_bounds;
+  if (!A?.lo || !A?.hi || !B?.lo || !B?.hi) return null;
+  const min = Math.max(0, monthIndex(B.lo) - monthIndex(A.hi)), max = monthIndex(B.hi) - monthIndex(A.lo);
+  return { min, max, exact: min === max };
+}
+
 function step(a, b) {
   const reasons = [];
-  if (!a.usable_for_sale_history) reasons.push('earlier sale not available for description');
-  if (!b.usable_for_sale_history) reasons.push('later sale not available for description');
   if (a.currency !== b.currency) reasons.push(`different currencies (${a.currency}, ${b.currency})`);
   if ((a.transaction_type || null) !== (b.transaction_type || null)) reasons.push('different transaction mechanisms');
   if ((a.amount_basis || null) !== (b.amount_basis || null)) reasons.push('different amount bases');
   if (a.transaction_scope !== 'domain_only' || b.transaction_scope !== 'domain_only') reasons.push('not both domain-only');
   if ([a, b].some(r => r.sale_price == null || r.price_precision === 'undisclosed')) reasons.push('amount not disclosed');
-  const obs = r => ({ tx_id: r.tx_id, sale_date: r.sale_date || null, date_precision: r.sale_date_precision || r.date_precision, date_kind: r.date_kind || null,
-    reported_date: r.reported_date || null, sale_date_upper_bound: r.sale_date_upper_bound || null,
-    amount: r.sale_price, currency: r.currency, price_precision: r.price_precision || 'exact',
-    transaction_type: r.transaction_type || null, amount_basis: r.amount_basis || null, market_side: r.market_side || null, venue_class: r.venue_class || null });
-  const out = { from: obs(a), to: obs(b), years: a.year && b.year ? b.year - a.year : null };
-  if (reasons.length) return { ...out, status: 'indeterminate', reasons, direction: null, nominalRatio: null, approximate: null, caveats: [] };
+  const out = { from: obs(a), to: obs(b), elapsed: elapsedMonths(a, b) };
+  if (reasons.length) return { ...out, status: 'indeterminate', reasons, direction: null, nominalRatio: null, nominalChange: null, approximate: null, caveats: [] };
+  // Exact stability needs two exact amounts; equal amounts with a rounded or approximate one are
+  // only approximately unchanged. No percentage tolerance is applied.
   const approximate = APPROX.includes(a.price_precision) || APPROX.includes(b.price_precision);
-  const direction = b.sale_price > a.sale_price ? 'higher' : b.sale_price < a.sale_price ? 'lower' : approximate ? 'approximately_unchanged' : 'unchanged';
+  const direction = b.sale_price > a.sale_price ? 'higher' : b.sale_price < a.sale_price ? 'lower' : approximate ? 'approximately_unchanged' : 'exactly_unchanged';
   return {
     ...out, status: 'compared', reasons: [], direction, approximate,
+    nominalChange: { amount: b.sale_price - a.sale_price, currency: a.currency },
     nominalRatio: Math.round((b.sale_price / a.sale_price) * 100) / 100,
     caveats: [
       a.market_side && b.market_side && a.market_side !== b.market_side ? 'different market sides' : null,
       a.venue_class && b.venue_class && a.venue_class !== b.venue_class ? 'different venue types' : null,
       approximate ? 'at least one amount is rounded or approximate' : null,
-      out.years === null ? 'interval between sales not established' : null,
+      !out.elapsed ? 'interval between sales not established' : null,
     ].filter(Boolean),
   };
 }
@@ -87,17 +105,21 @@ export function repeatSales(records) {
     const visible = list.filter(r => r.usable_for_sale_history);
     if (visible.length < 2) continue;
     const steps = [];
-    for (let i = 1; i < list.length; i++) steps.push(step(list[i - 1], list[i]));
-    chains.push({ domain: list[0].domain, sales: list.length, steps });
+    for (let i = 1; i < visible.length; i++) {
+      const a = visible[i - 1], b = visible[i];
+      steps.push(b.flags.includes(`resale of ${a.tx_id}`)
+        ? step(a, b)
+        : { from: obs(a), to: obs(b), elapsed: elapsedMonths(a, b), status: 'indeterminate', reasons: ['not directly linked in the evidence available here'], direction: null, nominalRatio: null, nominalChange: null, approximate: null, caveats: [] });
+    }
+    chains.push({ domain: visible[0].domain, sales: visible.length, steps });
   }
   const byDomain = new Map();
   for (const r of records) if (r.usable_for_sale_history && !inChain.has(r.tx_id)) { if (!byDomain.has(r.domain)) byDomain.set(r.domain, []); byDomain.get(r.domain).push(r); }
   for (const [domain, list] of [...byDomain.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const linked = records.filter(r => r.domain === domain && inChain.has(r.tx_id));
-    if (list.length + linked.length < 2) continue;
+    if (list.length < 2) continue;
     unresolved.push({ domain, tx_ids: list.map(r => r.tx_id).sort(), reason: 'same name, but no registry link establishes these as distinct sales of one asset; not compared' });
   }
-  const counts = { higher: 0, lower: 0, unchanged: 0, approximately_unchanged: 0, indeterminate: 0 };
+  const counts = { higher: 0, lower: 0, exactly_unchanged: 0, approximately_unchanged: 0, indeterminate: 0 };
   for (const c of chains) for (const st of c.steps) counts[st.status === 'compared' ? st.direction : 'indeterminate']++;
   return {
     domains: chains, unresolved, counts,

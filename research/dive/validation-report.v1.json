@@ -2044,5 +2044,15 @@
   "curated_terms_matching_owned_non_dictionary_labels": [],
   "modules_reading_portfolio_data": [],
   "passed": true
+ },
+ "own_history_experiment": {
+  "production": {
+   "n": 0,
+   "result": "NOT RUN: no linked, calibration-eligible repeat sales in the approved package"
+  },
+  "synthetic": {
+   "n": 0,
+   "result": "NOT RUN: the synthetic fixture has no linked repeat sales"
+  }
  }
 }

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { nodeFetchJson } from '../../js/dive/data.js';
 import { createEngine } from '../../js/dive/engine.js';
 import { profileDomain, relevance, findComparables } from '../../js/dive/comparables.js';
-import { temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles, evaluateHypotheses, cohenKappa, judgeHypothesis, wilson } from '../../js/dive/validation.js';
+import { ownHistoryPairs, temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles, evaluateHypotheses, cohenKappa, judgeHypothesis, wilson } from '../../js/dive/validation.js';
 import { normalizePackage, validatePackage } from '../../js/dive/evidence.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -128,6 +128,16 @@ async function cutoffRun(cutoff) {
   const rq = residualQuantiles(fit.slice(0, Math.floor(fit.length / 2)), 0.8);
   const ev = fit.slice(Math.floor(fit.length / 2)).map(r => ({ ...r, low: 10 ** (r.centerLog10 + rq.q_low), high: 10 ** (r.centerLog10 + rq.q_high) }));
   return { cutoff, train: tr.length, test: lk.test.length, leakage_removed: lk.removed.length, metrics: priceMetrics([...ev, ...rws.filter(r => r.abstained)], { minSample: 30 }) };
+}
+// Own-domain sales history (private experiment, inactive): divergence between linked,
+// commensurable earlier and later sales of the same domain. Never an estimator, floor or ceiling.
+{
+  const prodPairs = ownHistoryPairs(engine.evidence.records);
+  const synthPairs = ownHistoryPairs(norm.records);
+  report.own_history_experiment = {
+    production: prodPairs.n ? prodPairs : { n: 0, result: 'NOT RUN: no linked, calibration-eligible repeat sales in the approved package' },
+    synthetic: synthPairs.n ? { ...synthPairs, WARNING: 'SYNTHETIC DATA' } : { n: 0, result: 'NOT RUN: the synthetic fixture has no linked repeat sales' },
+  };
 }
 report.financial_synthetic.multiple_cutoffs = [];
 for (const cutoff of ['2019-01', '2022-01', '2024-01']) report.financial_synthetic.multiple_cutoffs.push(await cutoffRun(cutoff));
