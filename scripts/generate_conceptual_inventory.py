@@ -164,8 +164,8 @@ def main():
             "Portfolio Coverage & Conceptual Inventory Ledger — a portfolio-level "
             "coverage layer above the Category Artifact Meaning Layer "
             "(data/asset-meanings.json) and the Category Cluster & Buyer Logic Layer "
-            "(data/category-clusters.json). It answers how many domains are in the "
-            "Sohadot portfolio, how many carry a protected canonical meaning, which "
+            "(data/category-clusters.json). It answers, for each domain in the "
+            "Sohadot portfolio, whether it carries a protected canonical meaning, which "
             "fields each defined asset is suitable for, and which domains remain "
             "pending Canonical Meaning Lock. It does not invent meanings for undefined "
             "domains and does not expand the 51 Category Artifacts. Rendered in "
@@ -173,7 +173,6 @@ def main():
         ),
         "version": "1.0.0",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "total_domains": total_domains,
         "defined_assets_count": defined_assets_count,
         "pending_meaning_lock_count": pending_meaning_lock_count,
         "cluster_count": len(clusters),
@@ -185,7 +184,7 @@ def main():
     )
     print(
         f"Generated {OUTPUT_PATH.relative_to(REPO_ROOT)}: "
-        f"total_domains={total_domains}, defined_assets_count={defined_assets_count}, "
+        f"records={total_domains}, defined_assets_count={defined_assets_count}, "
         f"pending_meaning_lock_count={pending_meaning_lock_count}, "
         f"cluster_count={len(clusters)}"
     )

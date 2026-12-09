@@ -19,7 +19,7 @@ locked meaning, and `canonical_meaning_locked` is always false.
 
 Sources (read-only):
   - data/conceptual-inventory.json -> pending-canonical-meaning-lock domain
-    set, and the current total/defined/pending counts.
+    set, and the current defined/pending counts.
   - data/asset-meanings.json       -> the 51 protected domains, used only to
     confirm no candidate is already protected.
   - data/category-clusters.json    -> existing cluster names, used only to
@@ -658,7 +658,6 @@ def main():
         ),
         "version": "1.0.0",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "total_portfolio_domains": inventory["total_domains"],
         "protected_definitions_count": inventory["defined_assets_count"],
         "pending_meaning_lock_count": inventory["pending_meaning_lock_count"],
         "queue_count": len(queue),

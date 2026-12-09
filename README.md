@@ -114,7 +114,7 @@ See `docs/CONCEPTUAL_INVENTORY_LEDGER.md` for the full methodology.
 ### Top 75 Meaning Lock Expansion Queue
 
 `top-75-queue.html` is a governed review queue, not a new meaning layer: 25 candidate domains,
-selected from the 396 domains still pending Canonical Meaning Lock, as the strongest candidates to
+selected from the domains still pending Canonical Meaning Lock, as the strongest candidates to
 review next on the path from 50 protected Category Artifacts toward a future 75. It is generated —
 not hand-maintained — by `scripts/generate_top_75_queue.py`, which holds a stable, manually curated
 candidate list (grouped by strategic direction: AI/agents/AGI/ASI, compute/chips/data/infrastructure,
