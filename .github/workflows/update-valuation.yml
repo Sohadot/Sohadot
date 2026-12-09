@@ -28,7 +28,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          # The token is not left in the checkout: tests and generators run
+          # without push access. Only the final step uses it, explicitly.
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -74,16 +76,31 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          base="${{ github.event.repository.default_branch }}"
           git switch -C "$BRANCH"
           git add data/valuation_comps.json
           git commit -m "Update valuation data (automated, for review)"
-          git push --force-with-lease origin "$BRANCH"
+          # The automation branch belongs to this workflow and is replaced each
+          # run. Fetch its current tip so the lease protects against a
+          # concurrent change instead of failing for lack of a tracking ref.
+          git fetch --no-tags --depth=1 "$remote" "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}" 2>/dev/null || true
+          git push --force-with-lease="${BRANCH}" "$remote" "HEAD:refs/heads/${BRANCH}"
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}&state=open" --jq 'length')
-          if [ "$existing" = "0" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/pulls" \
-              -f title="Update valuation data (automated)" \
-              -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" \
-              -f body="Automated weekly regeneration of data/valuation_comps.json. All checks in this workflow passed before this pull request was opened. Review required; this workflow never merges."
-          else
+          if [ "$existing" != "0" ]; then
             echo "Updated the open review pull request."
+            exit 0
+          fi
+          # Opening the pull request needs the repository setting "Allow GitHub
+          # Actions to create and approve pull requests". Without it the data
+          # stays on the review branch and the run says so; nothing reaches main.
+          if gh api "repos/${GITHUB_REPOSITORY}/pulls" \
+              -f title="Update valuation data (automated)" \
+              -f head="$BRANCH" -f base="$base" \
+              -f body="Automated weekly regeneration of data/valuation_comps.json. All checks in this workflow passed before this pull request was opened. Review required; this workflow never merges." > /dev/null; then
+            echo "Opened a review pull request."
+          else
+            url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${base}...${BRANCH}?expand=1"
+            echo "::warning::Updated data is on branch ${BRANCH}; a pull request could not be opened automatically. Open it for review: ${url}"
+            echo "Updated valuation data is on \`${BRANCH}\` for review. Open a pull request: ${url}" >> "$GITHUB_STEP_SUMMARY"
           fi

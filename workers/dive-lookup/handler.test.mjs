@@ -75,3 +75,28 @@ test('the response body is capped', async () => {
   const r = await (await createHandler({ pslRaw, fetchImpl: f })(req('?domain=acme.com'))).json();
   assert.notEqual(r.state, 'for_sale', 'text beyond the cap is not read');
 });
+
+test('embedded IPv4 forms and special IPv6 ranges are unsafe', () => {
+  for (const ip of ['::ffff:7f00:1', '::7f00:1', '::127.0.0.1', '2002:0a00:0001::1', '2002:c0a8:101::', '2001:0:4136:e378::1', '2001:db8::1', '64:ff9b::a00:1', '100::1', 'not-an-ip']) assert.equal(isUnsafeIp(ip), true, ip);
+  for (const ip of ['2002:5db8:d822::1', '::ffff:5db8:d822', '2a00:1450:4001::200e']) assert.equal(isUnsafeIp(ip), false, ip);
+});
+
+test('a same-site redirect to a host with a private address is not followed', async () => {
+  const f = fakeFetch([[/dns-query\?name=www\.acme\.com/, dns(['192.168.0.5'])], [/dns-query/, dns(['93.184.216.34'])], [/^https:\/\/acme\.com\/$/, page(301, '', { location: 'https://www.acme.com/' })]]);
+  const r = await (await createHandler({ pslRaw, fetchImpl: f })(req('?domain=acme.com'))).json();
+  assert.equal(r.state, 'redirect');
+  assert.ok(!f.calls.some(u => u.startsWith('https://www.acme.com')));
+});
+
+test('an unexpected failure returns a JSON "unknown" state and is not cached', async () => {
+  const stored = [];
+  const cache = { match: async () => null, put: async (k, v) => stored.push(k) };
+  const f = fakeFetch([[/dns-query/, dns(['93.184.216.34'])], [/^https?:\/\/acme\.com\/$/, () => { throw new Error('boom'); }]]);
+  const res = await createHandler({ pslRaw, fetchImpl: f, cache })(req('?domain=acme.com'));
+  assert.equal(res.status, 200);
+  assert.ok(['inactive', 'unknown'].includes((await res.json()).state));
+  const g = fakeFetch([[/dns-query/, () => { throw new Error('dns down'); }]]);
+  const r2 = await (await createHandler({ pslRaw, fetchImpl: g, cache })(req('?domain=acme.com'))).json();
+  assert.equal(r2.state, 'unknown');
+  assert.equal(stored.length, 1); // only the completed "inactive" observation was cached
+});

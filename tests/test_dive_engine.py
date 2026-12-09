@@ -1,6 +1,7 @@
 """Runs the DIVE V3 Node test suite (tests/dive) inside the Python test run,
 so every CI job that runs `python -m unittest discover -s tests` also runs it."""
 import importlib.util
+import re
 import json
 import shutil
 import subprocess
@@ -84,3 +85,29 @@ class DivePublicationGates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkflowPrivilegeTests(unittest.TestCase):
+    """No workflow may approve or merge pull requests or push to the default branch."""
+
+    WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+    def test_no_workflow_approves_or_merges(self):
+        forbidden = [r"/reviews\b", r"gh pr (review|merge)", r"/merge\b", r"auto_merge", r"event=APPROVE", r"pull-requests:\s*admin"]
+        for wf in self.WORKFLOWS:
+            text = wf.read_text(encoding="utf-8")
+            for pattern in forbidden:
+                self.assertIsNone(re.search(pattern, text), f"{wf.name} matches {pattern}")
+
+    def test_no_workflow_pushes_to_main(self):
+        for wf in self.WORKFLOWS:
+            for line in wf.read_text(encoding="utf-8").splitlines():
+                if "git push" in line:
+                    self.assertNotRegex(line, r"\b(main|master)\b|HEAD:refs/heads/(main|master)|origin\s*$", f"{wf.name}: {line.strip()}")
+
+    def test_valuation_update_is_least_privilege(self):
+        text = (ROOT / ".github" / "workflows" / "update-valuation.yml").read_text(encoding="utf-8")
+        top = text.split("jobs:")[0]
+        self.assertRegex(top, r"permissions:\s*\n\s*contents:\s*read")
+        self.assertIn("persist-credentials: false", text)
+        self.assertNotRegex(text, r"(actions|checks|deployments|pages|id-token|statuses|security-events):\s*write")

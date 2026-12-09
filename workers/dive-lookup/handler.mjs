@@ -36,10 +36,24 @@ export function isUnsafeIp(ip) {
       (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
   }
   const v6 = ip.toLowerCase();
+  if (!/^[0-9a-f:.]+$/.test(v6) || !v6.includes(':')) return true; // not an address we can reason about
   if (v6 === '::' || v6 === '::1') return true;
-  if (/^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6) || /^2001:db8/.test(v6) || /^64:ff9b/.test(v6)) return true;
-  const mapped = v6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  return mapped ? isUnsafeIp(mapped[1]) : false;
+  // Unique-local, link-local, multicast, documentation, NAT64, discard-only, Teredo and ORCHID ranges.
+  if (/^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6) || /^2001:0?db8:/.test(v6) || /^64:ff9b:/.test(v6) || /^100::/.test(v6) || /^2001:0{0,4}:/.test(v6) || /^2001:0?0?[12][0-9a-f]:/.test(v6)) return true;
+  // IPv4-mapped or IPv4-compatible forms, dotted or hexadecimal: judge the embedded IPv4 address.
+  const dotted = v6.match(/^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) return isUnsafeIp(dotted[1]);
+  const hex = v6.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hex) return isUnsafeIp(hexToV4(hex[1], hex[2]));
+  // 6to4 (2002::/16) carries an IPv4 address in its next 32 bits.
+  const sixToFour = v6.match(/^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4})(?::|$)/);
+  if (sixToFour) return isUnsafeIp(hexToV4(sixToFour[1], sixToFour[2]));
+  return false;
+}
+
+function hexToV4(hi, lo) {
+  const a = parseInt(hi, 16), b = parseInt(lo, 16);
+  return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`;
 }
 
 export function validateTarget(raw, psl) {
@@ -83,7 +97,7 @@ async function readCapped(res, cap) {
 async function resolveAll(domain, fetchImpl) {
   const ips = [];
   for (const type of ['A', 'AAAA']) {
-    const res = await fetchImpl(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers: { accept: 'application/dns-json' } });
+    const res = await fetchImpl(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(LIMITS.timeoutMs) });
     if (!res.ok) throw new Error('dns');
     const j = await res.json();
     for (const a of j.Answer || []) if (a.type === 1 || a.type === 28) ips.push(a.data);
@@ -115,6 +129,11 @@ export async function probe(domain, { fetchImpl, now = () => Date.now() }) {
         return { state: 'redirect', detail: 'Redirects to a non-web or non-default-port address (not followed).' };
       }
       if (!sameSite(next.hostname, domain)) return { state: 'redirect', detail: 'Redirects to another site.', redirectTo: next.hostname };
+      // A new host name (for example www.) is checked like the original before it is contacted.
+      if (next.hostname !== new URL(url).hostname) {
+        const hopIps = await resolveAll(next.hostname, fetchImpl).catch(() => null);
+        if (!hopIps || !hopIps.length || hopIps.some(isUnsafeIp)) return { state: 'redirect', detail: 'Redirects within the site to a host that could not be verified as public (not followed).' };
+      }
       url = next.toString();
       continue;
     }
@@ -159,9 +178,11 @@ export function createHandler({ pslRaw, fetchImpl = (...a) => fetch(...a), cache
       const body = await hit.json();
       return json(200, { ...body, cached: true }, origin);
     }
-    const result = await probe(target.domain, { fetchImpl, now });
+    let result;
+    try { result = await probe(target.domain, { fetchImpl, now }); } catch { result = { state: 'unknown', detail: 'The check could not be completed.' }; }
     const body = { domain: target.domain, ...result, observedAt: new Date(now()).toISOString(), method: 'DIVE usage probe v1' };
-    if (cache) await cache.put(cacheKey, new Response(JSON.stringify(body), { headers: { 'cache-control': `max-age=${LIMITS.cacheSeconds}` } }));
+    // Only completed observations are cached; an "unknown" result is retried on the next request.
+    if (cache && result.state !== 'unknown') await cache.put(cacheKey, new Response(JSON.stringify(body), { headers: { 'cache-control': `max-age=${LIMITS.cacheSeconds}` } }));
     return json(200, body, origin);
   };
 }

@@ -42,6 +42,59 @@ thresholds (`min_comparables_per_estimate`, `min_segment_validation_sample`,
 `max_interval_ratio`) set by General Management. The disclosure validator fails
 the build if the status changes without them.
 
+## Independent validation process (proposed for approval)
+
+1. **Approved export.** A package of calibration-eligible records is exported
+   from the private registry under the evidence contract (revision 1.1
+   observation metadata included) and reviewed by two people before release.
+2. **Holdout selection.** Someone other than the person tuning the method
+   picks a temporal cutoff. Every eligible sale after the cutoff, plus every
+   earlier sale of the same names or labels, goes to the holdout. The holdout
+   contains names outside the SOHADOT portfolio and is never used to tune.
+3. **Freeze.** The method version (`method_version` in `calibration.json`)
+   and the holdout's record identifiers and checksum are recorded, and the
+   holdout status becomes `FROZEN`. Any later method change needs a new
+   holdout or a new cutoff.
+4. **Relevance labels.** Two reviewers label the holdout query–candidate
+   pairs independently; agreement is reported (Cohen's kappa) and
+   disagreements are resolved before scoring.
+5. **One evaluation.** `scripts/dive/validate.mjs` runs once on the frozen
+   holdout. All results are reported, including failed criteria, abstentions
+   and segments below the minimum sample.
+6. **Decision.** General Management accepts or rejects the report and, if it
+   accepts, sets the thresholds. Only then may `calibration.json` change
+   status; the disclosure validator enforces this.
+7. **Re-validation.** Required for every new package version that adds
+   eligible records, every method change, and at least once a year.
+
+## Proposed thresholds and acceptance criteria (not active)
+
+These are proposals for General Management. They are **not** written into
+`calibration.json`, where every threshold remains `null`, and they activate
+nothing.
+
+| Threshold | Proposal | Reason |
+|---|---|---|
+| `min_comparables_per_estimate` | 5, at least 3 of them Class A, from at least 2 independent sources and 2 calendar years | a median of fewer than 5 sales is driven by one or two transactions; the source and year spread guards against one reporter or one market cycle. The code enforces the count today; the class, source and year conditions would be added before activation |
+| `min_segment_validation_sample` | 30 holdout sales | below this a segment's error quantiles are too unstable; the segment uses the overall interval and says so (already the code's default minimum in `priceMetrics`) |
+| `max_interval_ratio` | 4 (upper bound at most 4× the lower bound) | a wider range carries too little information to state as a price; the result is shown as insufficient evidence instead |
+
+A validation report would be proposed for acceptance only if, on the frozen
+holdout:
+
+| Criterion | Proposal |
+|---|---|
+| Holdout size | at least 100 eligible sales overall |
+| Median absolute log10 error | at most 0.30 (within about 2×) |
+| Signed bias (median log10 error) | between −0.10 and +0.10 (no systematic over- or undervaluation beyond about 26%) |
+| Coverage of the nominal 80% interval | between 0.70 and 0.90 |
+| Precision of shown comparables | at least 0.95, with irrelevant-comparable rejection at 1.0 |
+| Relevance-label agreement | Cohen's kappa at least 0.6 between the two reviewers |
+| Ownership neutrality | PASS |
+
+Segments that miss a criterion stay in the insufficient-evidence state even
+if the overall report is accepted.
+
 ## Open items
 
 - A second independent reviewer for the relevance labels.
