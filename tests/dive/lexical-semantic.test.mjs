@@ -121,3 +121,20 @@ test('an interior "n" between two words is a possible "and", labelled as uncerta
   const lead = (await analyze('nbot.com')).lexical.segments;
   assert.ok(!lead.some(s => s.kind === 'connector'));
 });
+
+test('a listed foreign word gets a curated English equivalent and links to industries through it', async () => {
+  const k = await analyze('kaffee.de');
+  assert.equal(k.lexical.status, 'multilingual_word');
+  const m = k.semantic.meanings.find(x => x.word === 'kaffee');
+  assert.equal(m.category, 'translation');
+  assert.match(m.gloss, /German for "coffee"/);
+  assert.ok(k.semantic.industries.some(i => i.id === 'food' && i.evidence.some(e => /German for "coffee"/.test(e.via))));
+  // A regular plural reaches its listed base.
+  assert.ok((await analyze('bücher.de')).semantic.industries.some(i => i.id === 'media'));
+  // Words in compounds translate the same way.
+  const c = await analyze('kaffeehaus.de');
+  assert.deepEqual(c.lexical.segments.map(s => s.text), ['kaffee', 'haus']);
+  // An English word keeps its English reading even when a language lists the same spelling.
+  const v = await analyze('salute.it');
+  assert.ok(!v.semantic.meanings.some(x => x.category === 'translation'));
+});
