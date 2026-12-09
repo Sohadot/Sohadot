@@ -164,3 +164,14 @@ averaging.
 
 - The second relevance review (H4).
 - An independent holdout drawn from approved exports of the private registry.
+
+## Private holdout run
+
+`node scripts/dive/validate.mjs --private-package <pkg.json> --private-out <report.json>`
+scores the records of a private package that are cleared for
+`private_validation` against the public engine and its approved evidence.
+Both paths must be outside the repository. Records whose name (or label) is
+already in the public evidence are removed first (leakage control). The report
+holds aggregate metrics only (counts, abstention, error and interval coverage)
+and never record-level data. It is evidence for review; it does not activate
+calibration, and the public validation report is not changed by this run.

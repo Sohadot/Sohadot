@@ -191,3 +191,25 @@ never summed, a median is never derived from a mean, and no individual
 record is reconstructed from an aggregate. Aggregates are not used for
 pricing, validation or model training.
 No aggregate file is published at present.
+
+## Export tool
+
+`scripts/dive/export_package.mjs` turns a private intake file into a package
+that follows this contract. The intake is prepared from the private registry
+with columns named after contract fields (`source_reference.url`,
+`permissions.public_display`, `classification.language`; list fields separated
+by `;`). The tool never reads the registry itself.
+
+| Rule | Effect |
+|---|---|
+| Location | the intake must be outside the repository; a private package is written only outside it; a public package only to `data/dive/evidence/*.json` |
+| Allowlist | only the record fields in this contract are kept; every other column is dropped |
+| Permissions | fail closed: a missing or unrecognised value is `false`; an eligibility flag never exceeds its permission (`display_eligible` needs `public_display`, `calibration_eligible` needs `calibration`) |
+| Private links | any Google Docs, Drive or Sheets link, or another private document link, aborts the export |
+| Public target | only records with display eligibility, `public_display` and `automated_ingestion`; links to records that are not exported are removed so the package does not refer to them |
+| Private target | records cleared for `private_validation` or `descriptive_analysis`; `visibility: "private"`; never committed or deployed |
+| Validation | the package is checked with `validatePackage()` (production rules for a public package) and is not written if any error remains |
+
+The package carries `contract_revision: "1.3"`, `record_count` and a
+`content_sha256` over its sorted records. A public package then goes through
+a pull request, CI validation and General Management review like any other.
