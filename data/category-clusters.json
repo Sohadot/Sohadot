@@ -119,23 +119,19 @@
     },
     {
       "id": "spatial-vr-ar-personal-mobility",
-      "name": "Spatial, VR, AR & Personal Mobility",
-      "short_claim": "Assets naming movement into, over, and through spatial environments — virtual, augmented, and physically aerial.",
-      "strategic_thesis": "This cluster names movement into, over, and through spatial environments: VR transition, AR top sight, wearable aerial mobility, and light personal aerial movement. Each asset names a distinct spatial vector — entering a virtual space, seeing a physical space from above, or moving a single person through the air — rather than a single unified product category.",
-      "buyer_logic": "XR platforms, AR visualization companies, personal mobility startups, simulation/onboarding products, and aerial mobility brands — buyers building the next physical or virtual interface layer for human movement and perception.",
-      "acquisition_rationale": "Spatial-computing and personal-mobility ventures are still naming their categories for the first time; a buyer entering early benefits from claiming the vocabulary across adjacent spatial vectors — virtual entry, aerial overhead view, personal flight — before the market settles on competing terms, giving one buyer a coherent naming footprint across a still-forming category.",
+      "name": "Spatial, VR & AR",
+      "short_claim": "Assets naming movement into and over spatial environments — virtual and augmented.",
+      "strategic_thesis": "This cluster names movement into and over spatial environments: VR transition and AR top sight. Each asset names a distinct spatial vector — entering a virtual space, or seeing a physical space from above — rather than a single unified product category.",
+      "buyer_logic": "XR platforms, AR visualization companies, and simulation/onboarding products — buyers building the next virtual or augmented interface layer for human perception.",
+      "acquisition_rationale": "Spatial-computing ventures are still naming their categories for the first time; a buyer entering early benefits from claiming the vocabulary across adjacent spatial vectors — virtual entry, aerial overhead view — before the market settles on competing terms, giving one buyer a coherent naming footprint across a still-forming category.",
       "primary_buyer_types": [
         "XR platforms",
         "AR visualization companies",
-        "Personal mobility startups",
-        "Simulation and onboarding products",
-        "Aerial mobility brands"
+        "Simulation and onboarding products"
       ],
       "primary_members": [
         "ToAVR.com",
-        "ARTopSight.com",
-        "FootAerial.com",
-        "DriftAiry.com"
+        "ARTopSight.com"
       ],
       "secondary_members": [],
       "lead_asset": "ToAVR.com"

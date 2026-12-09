@@ -2,16 +2,16 @@
 """Generate data/top-75-meaning-lock-queue.json — the Top 75 Meaning Lock
 Expansion Queue.
 
-This script builds a governed *review queue* of 25 candidate domains, drawn
+This script builds a governed *review queue* of 23 candidate domains, drawn
 from the current Pending Canonical Meaning Lock set, that look like the
-strongest candidates to eventually join the 51 protected Category Artifacts.
+strongest candidates to eventually join the 49 protected Category Artifacts.
 
 It does NOT:
   - invent final canonical meanings for any domain,
   - mark any candidate as "protected-category-artifact",
   - add any candidate to data/asset-meanings.json or data/category-clusters.json,
   - change any existing canonical meaning,
-  - expand the 51 Category Artifacts.
+  - expand the 49 Category Artifacts.
 
 Every field on a queue record is explicitly a hypothesis pending human
 review: `suspected_conceptual_direction` is a directional guess, not a
@@ -20,7 +20,7 @@ locked meaning, and `canonical_meaning_locked` is always false.
 Sources (read-only):
   - data/conceptual-inventory.json -> pending-canonical-meaning-lock domain
     set, and the current defined/pending counts.
-  - data/asset-meanings.json       -> the 51 protected domains, used only to
+  - data/asset-meanings.json       -> the 49 protected domains, used only to
     confirm no candidate is already protected.
   - data/category-clusters.json    -> existing cluster names, used only to
     validate that `possible_cluster_target` references a real cluster or the
@@ -28,7 +28,7 @@ Sources (read-only):
 
 Candidate selection method
 ---------------------------
-An automated ranking over 395 pending domains cannot reliably tell a strong,
+An automated ranking over the pending domains cannot reliably tell a strong,
 defensible category-artifact candidate from a weak generic brandable — that
 judgment call (trademark risk, spelling defensibility, conceptual clarity)
 needs a human-legible rationale per domain, not just a score. So this script
@@ -40,7 +40,7 @@ Arabic/Amazigh/culturally rooted identity. Each entry explains, in its own
 selection_rationale, why it was chosen over other pending domains in the same
 bucket (e.g. real scientific/technical vocabulary over invented wordplay,
 exact-match clarity over ambiguous compounds, no plausible trademark
-conflict). The script still re-validates every one of these 25 domains
+conflict). The script still re-validates every one of these 23 domains
 against data/conceptual-inventory.json and data/asset-meanings.json before
 writing the queue, so a stale or incorrect manual entry fails the build
 instead of silently shipping.
@@ -59,7 +59,7 @@ ASSET_MEANINGS_PATH = REPO_ROOT / "data" / "asset-meanings.json"
 CATEGORY_CLUSTERS_PATH = REPO_ROOT / "data" / "category-clusters.json"
 OUTPUT_PATH = REPO_ROOT / "data" / "top-75-meaning-lock-queue.json"
 
-QUEUE_SIZE = 25
+QUEUE_SIZE = 23
 TARGET_AFTER_APPROVAL = 75
 
 # ---------------------------------------------------------------------------
@@ -103,7 +103,7 @@ MANUAL_CANDIDATES = [
             "Fuses RPA (Robotic Process Automation), an established enterprise-automation acronym, "
             "with AGI — naming the transition point where scripted automation gives way to "
             "general-intelligence-driven automation. Chosen over other RPA-adjacent pending domains "
-            "(rpasi.com, wetrpa.com, tvrpa.com) for its unambiguous, high-clarity acronym pairing."
+            "(rpasi.com, wetrpa.com) for its unambiguous, high-clarity acronym pairing."
         ),
         "suspected_conceptual_direction": (
             "Possibly names the RPA-to-AGI automation transition — infrastructure or advisory "
@@ -149,24 +149,6 @@ MANUAL_CANDIDATES = [
         "risk_of_misreading": (
             "Could be misread as a consumer brain-health or nootropic supplement brand rather than an "
             "infrastructure or scientific-reference term."
-        ),
-    },
-    {
-        "domain": "icogniflow.com",
-        "selection_rationale": (
-            "'I' + 'Cogni' (cognition) + 'Flow' names the throughput of cognitive/AI reasoning "
-            "processes, echoing the portfolio's existing throughput-naming logic (cf. IOPace.com) "
-            "applied to AI reasoning instead of raw I/O. Chosen over other 'cogn*' or generic AI-flow "
-            "pending names for this direct analogy to an already-protected naming pattern."
-        ),
-        "suspected_conceptual_direction": (
-            "Possibly names cognitive-pipeline or reasoning-throughput infrastructure for AI systems — "
-            "the cadence of AI reasoning, not just data movement."
-        ),
-        "possible_cluster_target": "Compute Sovereignty & Post-AI Infrastructure",
-        "risk_of_misreading": (
-            "Could be misread as a generic productivity/workflow SaaS brand ('flow state') unrelated "
-            "to AI cognition; the 'Cogni' fragment could be mistaken for a specific named product."
         ),
     },
     {
@@ -374,7 +356,7 @@ MANUAL_CANDIDATES = [
         "selection_rationale": (
             "Pairs 'Battery' with 'H2' (hydrogen), naming the convergence point between battery storage "
             "and hydrogen energy systems — a real, active area of energy-infrastructure debate, chosen "
-            "over other H2-prefixed pending domains (avolth2.com, leawatt.com) for pairing two "
+            "over other H2-prefixed pending domains for pairing two "
             "unambiguous, real energy terms rather than an unclear abbreviation."
         ),
         "suspected_conceptual_direction": (
@@ -446,25 +428,6 @@ MANUAL_CANDIDATES = [
         ),
     },
     # --- Trust / identity / evidence -----------------------------------------
-    {
-        "domain": "batonsecurity.com",
-        "selection_rationale": (
-            "'Baton' (as in a relay baton) is a real, well-understood metaphor for handoff and "
-            "continuity, paired with 'Security' — naming secure transfer-of-custody moments rather than "
-            "static perimeter security. No existing cluster covers this trust/handoff angle directly, "
-            "which is itself useful signal for a possible future cluster."
-        ),
-        "suspected_conceptual_direction": (
-            "Possibly names secure hand-off or custody-transfer infrastructure — identity, credentials, "
-            "or control passed securely from one party or system to the next — rather than generic "
-            "cybersecurity."
-        ),
-        "possible_cluster_target": "new-cluster-candidate",
-        "risk_of_misreading": (
-            "Could be misread as a literal law-enforcement or physical-security equipment brand (police "
-            "batons); 'Security' alone invites conflation with generic cybersecurity-vendor naming."
-        ),
-    },
     {
         "domain": "lawfulbytes.com",
         "selection_rationale": (
@@ -647,9 +610,9 @@ def main():
 
     payload = {
         "description": (
-            "Top 75 Meaning Lock Expansion Queue — a governed review queue of 25 candidate domains "
+            "Top 75 Meaning Lock Expansion Queue — a governed review queue of 23 candidate domains "
             "drawn from the current Pending Canonical Meaning Lock set (data/conceptual-inventory.json), "
-            "selected as the strongest candidates to eventually join the 51 protected Category "
+            "selected as the strongest candidates to eventually join the 49 protected Category "
             "Artifacts. This is NOT a new meaning layer: no domain here has an approved canonical "
             "meaning, none is marked protected-category-artifact, and none has been added to "
             "data/asset-meanings.json or data/category-clusters.json. Every record is a hypothesis "
