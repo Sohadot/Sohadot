@@ -82,13 +82,21 @@ function renderLexical(r) {
     ${limitations([...(lx.limitations || []), ...(sm.limitations || [])])}`;
 }
 
+function historyHtml(h) {
+  if (!h) return '';
+  return `<div class="dv-label">Registration history</div>
+    ${h.facts.length ? `<p class="dv-src">Recorded facts</p>${factList(h.facts)}` : ''}
+    ${h.interpretations.length ? `<p class="dv-src">Interpretation</p>${list(h.interpretations, esc)}` : ''}
+    <p class="dv-src">Not established</p>${list(h.gaps, esc)}`;
+}
+
 function renderRegistration(r) {
   const reg = r.registration;
   if (!reg || reg.state === 'not_requested') {
-    return `<p class="method-text">Registry facts are not part of the automatic analysis. They are fetched only when you ask.</p>`;
+    return `<p class="method-text">Registry facts are not part of the automatic analysis. They are fetched only when you ask.</p>${historyHtml(r.history)}`;
   }
   if (reg.state !== 'registered') {
-    return `<p>${level(reg.state)} ${esc(reg.message)}</p><p class="dv-src">Source: ${esc(reg.source || 'none')} · ${esc(reg.retrievedAt)}</p>`;
+    return `<p>${level(reg.state)} ${esc(reg.message)}</p><p class="dv-src">Source: ${esc(reg.source || 'none')} · ${esc(reg.retrievedAt)}</p>${historyHtml(r.history)}`;
   }
   const rows = [
     ['Current registration created', reg.created ? esc(reg.created.slice(0, 10)) : 'not published'],
@@ -96,13 +104,17 @@ function renderRegistration(r) {
     ['Last updated', reg.changed ? esc(reg.changed.slice(0, 10)) : 'not published'],
     ['Expires', reg.expires ? esc(reg.expires.slice(0, 10)) : 'not published'],
     ['Registrar', esc(reg.registrar?.name || 'not published')],
+    ['Lifecycle', reg.lifecycle ? `${esc(reg.lifecycle.meaning)} <span class="dv-src">${esc(reg.lifecycle.limit)}</span>` : '—'],
+    ['Re-registration recorded', reg.reregistered ? esc(reg.reregistered.slice(0, 10)) : 'none published'],
+    ['Registrar transfer recorded', reg.transferred ? esc(reg.transferred.slice(0, 10)) : 'none published'],
     ['Status', esc((reg.status || []).join(', ') || '—')],
     ['DNSSEC', reg.dnssec === null ? 'not published' : reg.dnssec ? 'signed' : 'unsigned'],
   ];
   return `<dl class="dv-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
     ${reg.parkingIndicator ? `<p class="dv-note">Nameservers belong to a parking or sale service (${esc(reg.parkingIndicator)}).</p>` : ''}
     <div class="dv-label">What this does and does not show</div>
-    ${list([reg.interpretation.age, reg.interpretation.firstRegistration, reg.interpretation.continuity], esc)}
+    ${list([reg.interpretation.age, reg.interpretation.reregistration, reg.interpretation.transfer, reg.interpretation.firstRegistration, reg.interpretation.continuity].filter(Boolean), esc)}
+    ${historyHtml(r.history)}
     <p class="dv-src">Source: ${esc(reg.source)} · retrieved ${esc(reg.retrievedAt)}. Registrant contact data is never requested or shown.</p>`;
 }
 
@@ -164,7 +176,7 @@ function repeatSalesHtml(rs) {
   const amt = o => `${esc(o.amount.toLocaleString('en-US'))} ${esc(o.currency)}`;
   const when = o => esc(o.sale_date
     || (o.date_bounds?.lo && o.date_bounds?.hi ? (o.date_bounds.lo === o.date_bounds.hi ? o.date_bounds.lo : `between ${o.date_bounds.lo} and ${o.date_bounds.hi}`)
-      : o.date_bounds?.hi ? `by ${o.date_bounds.hi}` : o.date_bounds?.lo ? `after ${o.date_bounds.lo}` : 'date unknown'));
+      : o.date_bounds?.hi ? `on or before ${o.date_bounds.hi}` : o.date_bounds?.lo ? `on or after ${o.date_bounds.lo}` : 'date unknown'));
   const gap = st => (st.elapsed ? (st.elapsed.exact ? `${st.elapsed.min} months` : `${st.elapsed.min}–${st.elapsed.max} months`) : 'interval not established');
   const chains = rs.domains.map(d => `${esc(d.domain)}: ${d.steps.map(st => `${when(st.from)} ${amt(st.from)} → ${when(st.to)} ${amt(st.to)} (${st.status === 'compared'
     ? `${words(st.direction)}, ${esc(gap(st))}${st.caveats.length ? `; ${esc(st.caveats.join(', '))}` : ''}`

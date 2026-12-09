@@ -11,7 +11,7 @@ import { analyzeIdentity } from './identity.js';
 import { Lexicon, analyzeLexical } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
 import { analyzeCommercial } from './commercial.js';
-import { lookupRegistration, RequestLimiter } from './registration.js';
+import { lookupRegistration, RequestLimiter, registrationHistory } from './registration.js';
 import { analyzeCrossTld } from './crosstld.js';
 import { loadEvidence } from './evidence.js';
 import { findComparables } from './comparables.js';
@@ -69,6 +69,7 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
 
 export function assemble(base, engine) {
   const ctx = { ...base };
+  ctx.history = registrationHistory(ctx.registration, ctx.comparables?.ownHistory);
   ctx.commercial = analyzeCommercial(ctx.identity, ctx.lexical, ctx.semantic, engine.lexicon.lex, ctx.crossTld);
   ctx.development = analyzeDevelopment(ctx);
   ctx.risk = analyzeRisk(ctx, engine.lexicon.lex);

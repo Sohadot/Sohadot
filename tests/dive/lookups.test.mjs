@@ -112,6 +112,90 @@ test('optional files are not requested when known to be absent', async () => {
   assert.ok(!requested.some(p => /aggregate-stats|wordnet\/xq/.test(p)), requested.join(', '));
 });
 
+test('registration lifecycle, re-registration and transfer events are read without overstating them', async () => {
+  const { parseRdapDomain, lifecycleOf } = await import('../../js/dive/registration.js');
+  const now = new Date('2026-12-09T00:00:00Z');
+  assert.equal(lifecycleOf(['pending delete'], null, now).stage, 'pending_delete');
+  assert.equal(lifecycleOf(['redemption period'], null, now).stage, 'redemption');
+  assert.equal(lifecycleOf(['client hold'], '2027-01-01T00:00:00Z', now).stage, 'on_hold');
+  assert.equal(lifecycleOf(['auto renew period'], null, now).stage, 'grace');
+  assert.equal(lifecycleOf(['active'], '2026-01-01T00:00:00Z', now).stage, 'past_expiry');
+  const act = lifecycleOf(['client transfer prohibited'], '2027-12-09T00:00:00Z', now);
+  assert.equal(act.stage, 'active');
+  assert.equal(act.expiresInDays, 365);
+  assert.match(act.meaning, /locked/);
+  const facts = parseRdapDomain({ objectClassName: 'domain', status: ['active'], events: [
+    { eventAction: 'registration', eventDate: '2015-03-01T00:00:00Z' },
+    { eventAction: 'reregistration', eventDate: '2015-03-01T00:00:00Z' },
+    { eventAction: 'transfer', eventDate: '2020-06-01T00:00:00Z' },
+  ] }, { now });
+  assert.equal(facts.reregistered.slice(0, 4), '2015');
+  assert.equal(facts.transferred.slice(0, 4), '2020');
+});
+
+test('history handles one-sided date bounds, unknown registry states and reported versus verified sales', async () => {
+  const { registrationHistory } = await import('../../js/dive/registration.js');
+  const reg = { state: 'registered', created: '2012-05-01T00:00:00Z' };
+  const sale = (lo, hi, extra = {}) => ({ tx_id: 'SYN-TX-0001', domain: 'example-history.com', date_bounds: { lo, hi }, source_reference: { title: 'synthetic source' }, ...extra });
+  const noNull = h => assert.ok(!/null|undefined|NaN/.test(JSON.stringify([h.facts, h.interpretations, h.gaps])), JSON.stringify(h));
+  // Upper bound only, before the current registration: it predates it, without claiming continuity.
+  const upperBefore = registrationHistory(reg, [sale(null, '2008-06')]);
+  assert.equal(upperBefore.relation, 'evidence_predates_current_registration');
+  assert.match(upperBefore.facts.map(f => f.fact).join(' '), /on or before 2008-06/);
+  assert.match(upperBefore.interpretations[0], /Whether it stayed registered in between is not established/);
+  // Upper bound only, after the start: the order cannot be determined.
+  assert.equal(registrationHistory(reg, [sale(null, '2015-01')]).relation, 'undetermined');
+  // Lower bound only: after the start it is within; before the start it is undetermined.
+  assert.equal(registrationHistory(reg, [sale('2013-02', null)]).relation, 'evidence_within_current_registration');
+  const lowerOpen = registrationHistory(reg, [sale('2005-03', null)]);
+  assert.equal(lowerOpen.relation, 'undetermined');
+  assert.match(lowerOpen.interpretations[0], /on or after 2005-03/);
+  assert.ok(lowerOpen.gaps.some(g => /lower or upper bound/.test(g)));
+  // An undated sale is never placed in time, and no "between ... and null" text appears anywhere.
+  const undated = registrationHistory(reg, [sale(null, null)]);
+  assert.equal(undated.relation, 'unknown');
+  assert.equal(undated.earliestDocumented, null);
+  assert.ok(undated.gaps.some(g => /no usable date/.test(g)));
+  for (const h of [upperBefore, lowerOpen, undated]) noNull(h);
+  // Unknown registry states: no creation date is assumed and the state is named.
+  for (const state of ['error', 'rate_limited', 'unsupported']) {
+    const h = registrationHistory({ state }, [sale('2005-01', '2005-12')]);
+    assert.equal(h.relation, 'unknown');
+    assert.ok(h.gaps.some(g => g.includes(state.replace(/_/g, ' '))), h.gaps.join(' | '));
+    noNull(h);
+  }
+  const noCreated = registrationHistory({ state: 'registered', created: null }, [sale('2005-01', '2005-12')]);
+  assert.equal(noCreated.relation, 'unknown');
+  assert.ok(noCreated.gaps.some(g => /does not publish a creation date/.test(g)));
+  // Reported and verified sales keep distinct wording.
+  const reported = registrationHistory(reg, [sale('2005-01', '2005-12', { evidence_status: 'REPORTED' })]);
+  assert.equal(reported.earliestDocumented.kind, 'reported sale');
+  assert.match(reported.facts[1].fact, /reported sale .*not independently verified/);
+  assert.match(reported.interpretations[0], /^A reported sale/);
+  const verified = registrationHistory(reg, [sale('2005-01', '2005-12', { evidence_status: 'VERIFIED' })]);
+  assert.equal(verified.earliestDocumented.kind, 'verified sale');
+  assert.doesNotMatch(verified.facts[1].fact, /not independently verified/);
+  assert.match(verified.interpretations[0], /^A verified sale/);
+});
+
+test('history sets documented sales against the current registration and never calls the creation date the first registration', async () => {
+  const { registrationHistory } = await import('../../js/dive/registration.js');
+  const reg = { state: 'registered', created: '2012-05-01T00:00:00Z' };
+  const sale = (from, to) => ({ tx_id: 'SYN-1', domain: 'example-history.com', date_bounds: { lo: from, hi: to }, source_reference: { title: 'synthetic source' } });
+  const before = registrationHistory(reg, [sale('2005-01', '2005-12')]);
+  assert.equal(before.relation, 'evidence_predates_current_registration');
+  assert.match(before.interpretations[0], /held before the current record began/);
+  assert.equal(registrationHistory(reg, [sale('2018-02', '2018-02')]).relation, 'evidence_within_current_registration');
+  assert.equal(registrationHistory(reg, [sale('2012-01', '2012-12')]).relation, 'overlapping');
+  const none = registrationHistory({ state: 'not_requested' }, []);
+  assert.equal(none.relation, 'unknown');
+  assert.ok(none.gaps.some(g => /first-ever registration date is not established/.test(g)));
+  for (const h of [before, none]) assert.ok(!JSON.stringify(h).includes('first registered on'));
+  // The engine attaches a history to every report, before and after lookups.
+  const e = await engine();
+  assert.ok((await e.analyze('voices.com', { now: NOW })).history);
+});
+
 test('extensions are chosen from the name\'s meaning, language, places and script, each with its reason', async () => {
   const e = await engine();
   const plan = async d => { const r = await e.analyze(d, { now: NOW }); return { r, p: await extensionPlan(r.identity, r.semantic, e.data, null, r.lexical) }; };
