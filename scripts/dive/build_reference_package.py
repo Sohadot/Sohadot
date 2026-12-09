@@ -94,7 +94,7 @@ def main():
         return
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text, encoding="utf-8")
-    print(f"approved-comps.v1.json: {text.count('\"tx_id\"')} records")
+    print(f"approved-comps.v1.json: {len(json.loads(text)['records'])} records")
 
 
 if __name__ == "__main__":
