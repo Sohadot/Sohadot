@@ -1,10 +1,9 @@
 {
-  "description": "Portfolio Coverage & Conceptual Inventory Ledger — a portfolio-level coverage layer above the Category Artifact Meaning Layer (data/asset-meanings.json) and the Category Cluster & Buyer Logic Layer (data/category-clusters.json). It answers how many domains are in the Sohadot portfolio, how many carry a protected canonical meaning, which fields each defined asset is suitable for, and which domains remain pending Canonical Meaning Lock. It does not invent meanings for undefined domains and does not expand the 51 Category Artifacts. Rendered in /conceptual-inventory.html and checked by scripts/validate_conceptual_inventory.py.",
+  "description": "Portfolio Coverage & Conceptual Inventory Ledger — a portfolio-level coverage layer above the Category Artifact Meaning Layer (data/asset-meanings.json) and the Category Cluster & Buyer Logic Layer (data/category-clusters.json). It answers, for each domain in the Sohadot portfolio, whether it carries a protected canonical meaning, which fields each defined asset is suitable for, and which domains remain pending Canonical Meaning Lock. It does not invent meanings for undefined domains and does not expand the 49 Category Artifacts. Rendered in /conceptual-inventory.html and checked by scripts/validate_conceptual_inventory.py.",
   "version": "1.0.0",
-  "generated_at": "2026-09-25T17:59:07Z",
-  "total_domains": 446,
-  "defined_assets_count": 51,
-  "pending_meaning_lock_count": 395,
+  "generated_at": "2026-12-09T06:38:03Z",
+  "defined_assets_count": 49,
+  "pending_meaning_lock_count": 353,
   "cluster_count": 8,
   "records": [
     {
@@ -188,16 +187,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=airevolving.com&type=single-asset-acquisition"
     },
     {
-      "domain": "airfaresabroad.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=airfaresabroad.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "airyagi.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -206,26 +195,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=airyagi.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "aisewup.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=aisewup.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "aisightux.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=aisightux.com&type=single-asset-acquisition"
     },
     {
       "domain": "aitopsight.com",
@@ -300,16 +269,6 @@
       "primary_cluster": "Scientific, Clinical & Reference-Grade Terms",
       "buyer_logic": "Scientific publishers, clinical reference platforms, biotech education companies, chemistry platforms, geophysics firms, pronunciation and linguistics tools, forensic and evidentiary standards bodies, and terminology databases — buyers whose credibility depends on naming being real, not invented.",
       "strategic_brief_url": "/strategic-brief.html?asset=Allenarly.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "allhintai.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=allhintai.com&type=single-asset-acquisition"
     },
     {
       "domain": "altissports.com",
@@ -392,16 +351,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=aptyhome.com&type=single-asset-acquisition"
     },
     {
-      "domain": "aquestapp.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=aquestapp.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "architectdesignnewyork.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -432,26 +381,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=argoodsight.com&type=single-asset-acquisition"
     },
     {
-      "domain": "armyoptics.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=armyoptics.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "artaerial.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=artaerial.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "artiststand.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -472,8 +401,8 @@
         "Sports and tactical-analysis AR overlays (top-view)",
         "Defense and security overhead-intelligence AR platforms"
       ],
-      "primary_cluster": "Spatial, VR, AR & Personal Mobility",
-      "buyer_logic": "XR platforms, AR visualization companies, personal mobility startups, simulation/onboarding products, and aerial mobility brands — buyers building the next physical or virtual interface layer for human movement and perception.",
+      "primary_cluster": "Spatial, VR & AR",
+      "buyer_logic": "XR platforms, AR visualization companies, and simulation/onboarding products — buyers building the next virtual or augmented interface layer for human perception.",
       "strategic_brief_url": null,
       "sale_mode": "bundle-only",
       "bundle_id": "ai-ar-vr-sight",
@@ -585,16 +514,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=astorialimo.com&type=single-asset-acquisition"
     },
     {
-      "domain": "atechdragon.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=atechdragon.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "atelieronchain.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -613,16 +532,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=auraltune.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "austropauli.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=austropauli.com&type=single-asset-acquisition"
     },
     {
       "domain": "automationcharlotte.com",
@@ -675,16 +584,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=aviatorsi.com&type=single-asset-acquisition"
     },
     {
-      "domain": "avolth2.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=avolth2.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "badgesclub.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -693,16 +592,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=badgesclub.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "batonsecurity.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=batonsecurity.com&type=single-asset-acquisition"
     },
     {
       "domain": "batteryh2.com",
@@ -875,26 +764,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=casablancacommodities.com&type=single-asset-acquisition"
     },
     {
-      "domain": "cashaitech.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=cashaitech.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "cashetech.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=cashetech.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "catechizeai.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1050,16 +919,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=cleanlybox.com&type=single-asset-acquisition"
     },
     {
-      "domain": "clevelandunderground.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=clevelandunderground.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "clinicsanjose.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1083,16 +942,6 @@
       "primary_cluster": "Compute Sovereignty & Post-AI Infrastructure",
       "buyer_logic": "AI infrastructure firms, chip strategy companies, quantum-readiness vendors, enterprise RAG platforms, and AI code-governance companies — buyers who compete on the layer beneath the model, not the model itself.",
       "strategic_brief_url": "/strategic-brief.html?asset=Codokey.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "coffeepy.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=coffeepy.com&type=single-asset-acquisition"
     },
     {
       "domain": "cognbot.com",
@@ -1215,16 +1064,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=ctacrypto.com&type=single-asset-acquisition"
     },
     {
-      "domain": "ctag6.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=ctag6.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "ctaicon.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1263,16 +1102,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=ctatop.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "cyclonestrategy.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=cyclonestrategy.com&type=single-asset-acquisition"
     },
     {
       "domain": "cyclopy.com",
@@ -1320,26 +1149,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=dakhlacommodities.com&type=single-asset-acquisition"
     },
     {
-      "domain": "dbbpm.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=dbbpm.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "dbsasi.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=dbsasi.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "decantertracker.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1348,16 +1157,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=decantertracker.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "definingforces.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=definingforces.com&type=single-asset-acquisition"
     },
     {
       "domain": "dentalsurgerynewyork.com",
@@ -1445,21 +1244,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=dnspw.com&type=single-asset-acquisition"
     },
     {
-      "domain": "DriftAiry.com",
-      "status": "protected-category-artifact",
-      "has_canonical_meaning": true,
-      "canonical_meaning": "Names light, drifting aerial movement — a personal urban aerial vehicle category defined by airy, gliding motion through the air rather than powered ground-vehicle drift.",
-      "possible_fields": [
-        "Personal urban air-mobility vehicles (light/gliding class)",
-        "Recreational aerial-drift sport technology",
-        "Lightweight eVTOL and personal glider platforms",
-        "Urban air-traffic concepts for low-mass individual transport"
-      ],
-      "primary_cluster": "Spatial, VR, AR & Personal Mobility",
-      "buyer_logic": "XR platforms, AR visualization companies, personal mobility startups, simulation/onboarding products, and aerial mobility brands — buyers building the next physical or virtual interface layer for human movement and perception.",
-      "strategic_brief_url": "/strategic-brief.html?asset=DriftAiry.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "droppydn.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1530,16 +1314,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=ecoeffectiveness.com&type=single-asset-acquisition"
     },
     {
-      "domain": "editpatmos.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=editpatmos.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "elpasoautomation.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1603,16 +1377,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=environmentalchain.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "epichawks.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=epichawks.com&type=single-asset-acquisition"
     },
     {
       "domain": "equipmentnewyork.com",
@@ -1835,31 +1599,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=fitnesssanjose.com&type=single-asset-acquisition"
     },
     {
-      "domain": "FootAerial.com",
-      "status": "protected-category-artifact",
-      "has_canonical_meaning": true,
-      "canonical_meaning": "Names personal aerial mobility for a single person on foot — wearable or individual flight/lift devices that carry a person aloft, distinct from vehicle-scale aircraft.",
-      "possible_fields": [
-        "Personal flight / jetpack and wearable lift devices",
-        "Urban air mobility for individual commuters",
-        "Emergency-response personal aerial equipment",
-        "Recreational and sport personal-flight technology"
-      ],
-      "primary_cluster": "Spatial, VR, AR & Personal Mobility",
-      "buyer_logic": "XR platforms, AR visualization companies, personal mobility startups, simulation/onboarding products, and aerial mobility brands — buyers building the next physical or virtual interface layer for human movement and perception.",
-      "strategic_brief_url": "/strategic-brief.html?asset=FootAerial.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "fromaihub.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=fromaihub.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "funheal.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -1878,16 +1617,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=futureann.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "g6cta.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=g6cta.com&type=single-asset-acquisition"
     },
     {
       "domain": "galaxnet.com",
@@ -1993,16 +1722,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=gymsnewyork.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "harrisonregent.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=harrisonregent.com&type=single-asset-acquisition"
     },
     {
       "domain": "haulml.com",
@@ -2135,16 +1854,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=ichainhub.com&type=single-asset-acquisition"
     },
     {
-      "domain": "icogniflow.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=icogniflow.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "industrialcloseouts.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -2240,16 +1949,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=IOPace.com&type=single-asset-acquisition"
     },
     {
-      "domain": "iscta.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=iscta.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "Isotely.com",
       "status": "protected-category-artifact",
       "has_canonical_meaning": true,
@@ -2263,26 +1962,6 @@
       "primary_cluster": "Scientific, Clinical & Reference-Grade Terms",
       "buyer_logic": "Scientific publishers, clinical reference platforms, biotech education companies, chemistry platforms, geophysics firms, pronunciation and linguistics tools, forensic and evidentiary standards bodies, and terminology databases — buyers whose credibility depends on naming being real, not invented.",
       "strategic_brief_url": "/strategic-brief.html?asset=Isotely.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "ithired.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=ithired.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "jetbusk.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=jetbusk.com&type=single-asset-acquisition"
     },
     {
       "domain": "jewishdiamonds.com",
@@ -2360,16 +2039,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=lawfulbytes.com&type=single-asset-acquisition"
     },
     {
-      "domain": "leawatt.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=leawatt.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "londoncommodity.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -2408,16 +2077,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=majoraurum.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "maskabl.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=maskabl.com&type=single-asset-acquisition"
     },
     {
       "domain": "materialscleaner.com",
@@ -2475,16 +2134,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=Mesomere.com&type=single-asset-acquisition"
     },
     {
-      "domain": "middletownhouse.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=middletownhouse.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "mltrail.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -2540,16 +2189,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=moroccoml.com&type=single-asset-acquisition"
     },
     {
-      "domain": "mostlyoak.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=mostlyoak.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "movetospatial.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -2560,16 +2199,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=movetospatial.com&type=single-asset-acquisition"
     },
     {
-      "domain": "myeaserecipe.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=myeaserecipe.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "nadorcommodities.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -2578,26 +2207,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=nadorcommodities.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "navyoptics.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=navyoptics.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "newsletterindustry.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=newsletterindustry.com&type=single-asset-acquisition"
     },
     {
       "domain": "newyorkcommodity.com",
@@ -2665,26 +2274,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=OrbitSSP.com&type=single-asset-acquisition"
     },
     {
-      "domain": "ornamentstand.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=ornamentstand.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "orthobones.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=orthobones.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "Orthoepical.com",
       "status": "protected-category-artifact",
       "has_canonical_meaning": true,
@@ -2698,26 +2287,6 @@
       "primary_cluster": "Scientific, Clinical & Reference-Grade Terms",
       "buyer_logic": "Scientific publishers, clinical reference platforms, biotech education companies, chemistry platforms, geophysics firms, pronunciation and linguistics tools, forensic and evidentiary standards bodies, and terminology databases — buyers whose credibility depends on naming being real, not invented.",
       "strategic_brief_url": "/strategic-brief.html?asset=Orthoepical.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "orvoltage.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=orvoltage.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "orvoltages.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=orvoltages.com&type=single-asset-acquisition"
     },
     {
       "domain": "otadapt.com",
@@ -2775,16 +2344,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=Outmerchant.com&type=single-asset-acquisition"
     },
     {
-      "domain": "outrushcloud.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=outrushcloud.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "outrushneural.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -2793,16 +2352,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=outrushneural.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "overlyingseas.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=overlyingseas.com&type=single-asset-acquisition"
     },
     {
       "domain": "palmettoappraisal.com",
@@ -2823,16 +2372,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=palpating.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "paltopai.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=paltopai.com&type=single-asset-acquisition"
     },
     {
       "domain": "parrybot.com",
@@ -2975,26 +2514,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=pieceworkers.com&type=single-asset-acquisition"
     },
     {
-      "domain": "plannedpathways.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=plannedpathways.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "polishmarbletoken.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=polishmarbletoken.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "Preimmunize.com",
       "status": "protected-category-artifact",
       "has_canonical_meaning": true,
@@ -3008,16 +2527,6 @@
       "primary_cluster": "Scientific, Clinical & Reference-Grade Terms",
       "buyer_logic": "Scientific publishers, clinical reference platforms, biotech education companies, chemistry platforms, geophysics firms, pronunciation and linguistics tools, forensic and evidentiary standards bodies, and terminology databases — buyers whose credibility depends on naming being real, not invented.",
       "strategic_brief_url": "/strategic-brief.html?asset=Preimmunize.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "pulsaero.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=pulsaero.com&type=single-asset-acquisition"
     },
     {
       "domain": "purifybox.com",
@@ -3048,16 +2557,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=pushcta.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "pvexp.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=pvexp.com&type=single-asset-acquisition"
     },
     {
       "domain": "pvgalaxy.com",
@@ -3208,16 +2707,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=rpasi.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "rpeit.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=rpeit.com&type=single-asset-acquisition"
     },
     {
       "domain": "sanfranciscopizzeria.com",
@@ -3425,16 +2914,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=specialrivets.com&type=single-asset-acquisition"
     },
     {
-      "domain": "spfexp.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=spfexp.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "spirittrainers.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -3475,26 +2954,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=sspjapon.com&type=single-asset-acquisition"
     },
     {
-      "domain": "stagehouston.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=stagehouston.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "staramateurs.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=staramateurs.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "stokerev.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -3529,16 +2988,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=streamcollider.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "stroynews.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=stroynews.com&type=single-asset-acquisition"
     },
     {
       "domain": "superesthetic.com",
@@ -3626,16 +3075,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=taxextra.com&type=single-asset-acquisition"
     },
     {
-      "domain": "techtophub.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=techtophub.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "telecomphone.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -3676,8 +3115,8 @@
         "Virtual reality training-entry and simulation-launch tools",
         "Metaverse and virtual-world gateway products"
       ],
-      "primary_cluster": "Spatial, VR, AR & Personal Mobility",
-      "buyer_logic": "XR platforms, AR visualization companies, personal mobility startups, simulation/onboarding products, and aerial mobility brands — buyers building the next physical or virtual interface layer for human movement and perception.",
+      "primary_cluster": "Spatial, VR & AR",
+      "buyer_logic": "XR platforms, AR visualization companies, and simulation/onboarding products — buyers building the next virtual or augmented interface layer for human perception.",
       "strategic_brief_url": "/strategic-brief.html?asset=ToAVR.com&type=single-asset-acquisition"
     },
     {
@@ -3739,36 +3178,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=tucsonautomation.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "tvrpa.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=tvrpa.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "txitem.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=txitem.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "txsasi.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=txsasi.com&type=single-asset-acquisition"
     },
     {
       "domain": "typifying.com",
@@ -3931,16 +3340,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=usorthoclinic.com&type=single-asset-acquisition"
     },
     {
-      "domain": "utmostoceans.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=utmostoceans.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "utteragi.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -3961,16 +3360,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=utterart.com&type=single-asset-acquisition"
     },
     {
-      "domain": "uttermarble.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=uttermarble.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "uttervr.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -3979,16 +3368,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=uttervr.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "vccapay.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=vccapay.com&type=single-asset-acquisition"
     },
     {
       "domain": "verdanth2.com",
@@ -4053,16 +3432,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=wedgemounts.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "westvancouverlandscaping.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=westvancouverlandscaping.com&type=single-asset-acquisition"
     },
     {
       "domain": "wetrpa.com",
@@ -4155,16 +3524,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=wittaxi.com&type=single-asset-acquisition"
     },
     {
-      "domain": "wittyaudit.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=wittyaudit.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "Wokalae.com",
       "status": "protected-category-artifact",
       "has_canonical_meaning": true,
@@ -4193,16 +3552,6 @@
       "primary_cluster": "Cultural, Taste & Meaning Identity",
       "buyer_logic": "Cultural brands, food/taste ventures, Arabic/Amazigh identity platforms, semantic selection products, and culturally grounded AI brands — buyers for whom linguistic and cultural authenticity is the differentiator, not a footnote.",
       "strategic_brief_url": "/strategic-brief.html?asset=YetFut.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "zestpy.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=zestpy.com&type=single-asset-acquisition"
     },
     {
       "domain": "zonules.com",
@@ -4425,16 +3774,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=tourvstravel.com&type=single-asset-acquisition"
     },
     {
-      "domain": "depsinc.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=depsinc.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "momtaze.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -4443,16 +3782,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=momtaze.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "momtaze.online",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=momtaze.online&type=single-asset-acquisition"
     },
     {
       "domain": "wittyagent.com",
@@ -4475,16 +3804,6 @@
       "strategic_brief_url": "/strategic-brief.html?asset=aptyagent.com&type=single-asset-acquisition"
     },
     {
-      "domain": "agentwitstudio.com",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=agentwitstudio.com&type=single-asset-acquisition"
-    },
-    {
       "domain": "nobogh.com",
       "status": "pending-canonical-meaning-lock",
       "has_canonical_meaning": false,
@@ -4503,36 +3822,6 @@
       "primary_cluster": null,
       "buyer_logic": null,
       "strategic_brief_url": "/strategic-brief.html?asset=zakae.com&type=single-asset-acquisition"
-    },
-    {
-      "domain": "agentwitstudio.online",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=agentwitstudio.online&type=single-asset-acquisition"
-    },
-    {
-      "domain": "wittyagent.online",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=wittyagent.online&type=single-asset-acquisition"
-    },
-    {
-      "domain": "aptyagent.online",
-      "status": "pending-canonical-meaning-lock",
-      "has_canonical_meaning": false,
-      "canonical_meaning": null,
-      "possible_fields": [],
-      "primary_cluster": null,
-      "buyer_logic": null,
-      "strategic_brief_url": "/strategic-brief.html?asset=aptyagent.online&type=single-asset-acquisition"
     },
     {
       "domain": "AIDAtanaly.com",
@@ -4733,6 +4022,266 @@
       "primary_cluster": "Compute Sovereignty & Post-AI Infrastructure",
       "buyer_logic": "AI infrastructure firms, chip strategy companies, quantum-readiness vendors, enterprise RAG platforms, and AI code-governance companies — buyers who compete on the layer beneath the model, not the model itself.",
       "strategic_brief_url": "/strategic-brief.html?asset=AIElectronicChips.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "agns.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=agns.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "caringaged.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=caringaged.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "cupy.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=cupy.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "dadoing.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=dadoing.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "dyba.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=dyba.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "ebooksarchives.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=ebooksarchives.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "edyn.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=edyn.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "elvishness.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=elvishness.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "evdy.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=evdy.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "funiculate.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=funiculate.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "incredibilities.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=incredibilities.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "infs.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=infs.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "lyricises.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=lyricises.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "maskable.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=maskable.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "maskablesi.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=maskablesi.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "monometallic.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=monometallic.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "newyorkequipment.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=newyorkequipment.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "newyorkequipment.online",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=newyorkequipment.online&type=single-asset-acquisition"
+    },
+    {
+      "domain": "onchainh2.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=onchainh2.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "orches.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=orches.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "orchestrateasi.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=orchestrateasi.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "outrush.si",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=outrush.si&type=single-asset-acquisition"
+    },
+    {
+      "domain": "outrushsi.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=outrushsi.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "phonocardiography.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=phonocardiography.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "proficientness.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=proficientness.com&type=single-asset-acquisition"
+    },
+    {
+      "domain": "sidelang.com",
+      "status": "pending-canonical-meaning-lock",
+      "has_canonical_meaning": false,
+      "canonical_meaning": null,
+      "possible_fields": [],
+      "primary_cluster": null,
+      "buyer_logic": null,
+      "strategic_brief_url": "/strategic-brief.html?asset=sidelang.com&type=single-asset-acquisition"
     }
   ]
 }

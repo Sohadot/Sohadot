@@ -1,6 +1,6 @@
 /*
  * Top 75 Meaning Lock Expansion Queue — progressive enhancement only.
- * The page renders fully in static HTML without this file: all 25 queue
+ * The page renders fully in static HTML without this file: all 23 queue
  * candidates are already present in the DOM. This script only adds live
  * search across the already-rendered cards. It fails silently if JS is
  * unavailable.

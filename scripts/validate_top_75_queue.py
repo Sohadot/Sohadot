@@ -3,11 +3,11 @@
 
 Cross-checks data/top-75-meaning-lock-queue.json against its sources and
 against the public page that renders it, enforcing the governance rules for
-Sprint 8: exactly 25 queued candidates, none already protected, none
+Sprint 8: exactly 23 queued candidates, none already protected, none
 presented as an approved canonical meaning.
 
 Usage: python3 scripts/validate_top_75_queue.py
-Exits 0 and prints PASS with 25 selected candidates if valid, otherwise
+Exits 0 and prints PASS with 23 selected candidates if valid, otherwise
 prints each violation prefixed "FAIL:" and exits 1.
 """
 import json
@@ -21,7 +21,7 @@ ASSET_MEANINGS_PATH = REPO_ROOT / "data" / "asset-meanings.json"
 QUEUE_PATH = REPO_ROOT / "data" / "top-75-meaning-lock-queue.json"
 QUEUE_PAGE_PATH = REPO_ROOT / "top-75-queue.html"
 
-EXPECTED_QUEUE_SIZE = 25
+EXPECTED_QUEUE_SIZE = 23
 
 REQUIRED_RECORD_FIELDS = [
     "domain",

@@ -908,50 +908,6 @@
       "buyer_logic": "Materials-science, construction, agri-tech, or medical-cooling ventures wanting a name grounded in the real term for heat resistance."
     },
     {
-      "domain": "FootAerial.com",
-      "canonical_segmentation": "Foot + Aerial",
-      "acronym_expansion": null,
-      "canonical_meaning": "Names personal aerial mobility for a single person on foot — wearable or individual flight/lift devices that carry a person aloft, distinct from vehicle-scale aircraft.",
-      "arabic_meaning": "التنقل الجوي الشخصي: أجهزة رفع أو طيران فردية تحمل شخصاً واحداً في الهواء، بمقياس المشاة الفردي لا وسيلة نقل جماعية.",
-      "surface_misreadings_to_avoid": [
-        "Not related to football or soccer despite the word 'Foot' — the pairing names personal aerial mobility, not a ball sport.",
-        "Not a drone or unmanned-vehicle product — the aerial mobility is for a person, not cargo.",
-        "Not a fitness/running app with an 'aerial' theme."
-      ],
-      "conceptual_thesis": "The artifact claims person-scale aerial mobility as its category: 'Foot' marks the individual, pedestrian scale of the traveler, 'Aerial' marks the lift into the air — a wearable alternative to walking, not a team sport.",
-      "category_claim": "Category artifact for personal, wearable aerial-mobility devices — individual flight and lift technology.",
-      "possible_fields": [
-        "Personal flight / jetpack and wearable lift devices",
-        "Urban air mobility for individual commuters",
-        "Emergency-response personal aerial equipment",
-        "Recreational and sport personal-flight technology"
-      ],
-      "asset_type": "Personal-Mobility Compound",
-      "buyer_logic": "Personal-flight, wearable-lift, or urban-air-mobility ventures building individual (not vehicle-scale) aerial transport, wanting the person-scale claim named directly."
-    },
-    {
-      "domain": "DriftAiry.com",
-      "canonical_segmentation": "Drift + Airy",
-      "acronym_expansion": null,
-      "canonical_meaning": "Names light, drifting aerial movement — a personal urban aerial vehicle category defined by airy, gliding motion through the air rather than powered ground-vehicle drift.",
-      "arabic_meaning": "الانجراف الهوائي الخفيف: مركبة جوية حضرية شخصية تتحرك بخفة وانسيابية في الهواء، ولا علاقة لها بمنتجات الحليب.",
-      "surface_misreadings_to_avoid": [
-        "Not related to milk or any milk-based product category — the pairing is aerial, not agricultural.",
-        "Not a car-drifting or ground-vehicle motorsport brand.",
-        "Not a weather or atmospheric-forecasting app."
-      ],
-      "conceptual_thesis": "The artifact claims a lightweight, buoyant mode of aerial urban transport: 'drift' names controlled gliding motion and 'airy' names the light, low-mass quality of the vehicle or movement itself.",
-      "category_claim": "Category artifact for light, drifting personal urban aerial vehicles.",
-      "possible_fields": [
-        "Personal urban air-mobility vehicles (light/gliding class)",
-        "Recreational aerial-drift sport technology",
-        "Lightweight eVTOL and personal glider platforms",
-        "Urban air-traffic concepts for low-mass individual transport"
-      ],
-      "asset_type": "Light-Aerial-Mobility Compound",
-      "buyer_logic": "Urban air-mobility or personal-glider ventures building light, low-mass aerial vehicles distinct from heavier eVTOL categories, wanting the airy/drifting quality named directly."
-    },
-    {
       "domain": "ARTopSight.com",
       "canonical_segmentation": "AR + TOP + Sight",
       "acronym_expansion": "AR = Augmented Reality",

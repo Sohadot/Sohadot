@@ -24,7 +24,7 @@ This repository is the source of [sohadot.com](https://sohadot.com), deployed vi
 ### Category Artifact Meaning Layer
 
 `category-artifacts.html` is a separate, static meaning layer alongside `portfolio.html`. Where the
-portfolio answers "what's for sale," this layer explains a curated set of 50 domains as **category
+portfolio answers "what's for sale," this layer explains a curated set of 49 domains as **category
 artifacts** — objects with a canonical segmentation, a literal meaning, misreadings to actively avoid,
 a conceptual thesis, a one-line category claim, plausible commercial fields, and the buyer logic that
 makes each name legible. The data lives in `data/asset-meanings.json` (canonical records) and
@@ -39,7 +39,7 @@ plausible-but-wrong surface interpretation, or if a required canonical phrase go
 ### Category Cluster & Buyer Logic Layer
 
 `category-clusters.html` sits one layer above the meaning layer, without adding a single new domain.
-It groups the same 50 protected assets into 8 strategic acquisition clusters — by buyer logic and
+It groups the same 49 protected assets into 8 strategic acquisition clusters — by buyer logic and
 acquisition rationale, not by product category — so the page reads as a map of strategic asset
 clusters rather than a marketplace filter. Each cluster names a strategic thesis, the buyer types it's
 legible to, an acquisition rationale explaining why a buyer would want several of its members at once,
@@ -66,7 +66,7 @@ the "Request Brief for This Asset" links on `category-artifacts.html` and the "R
 Cluster" links on `category-clusters.html`) and by building a cleaner structured `mailto:` link on
 submit. Inquiry-type options and the asset/cluster autocomplete list are sourced from
 `data/brief-request-options.json`, generated from `data/asset-meanings.json` and
-`data/category-clusters.json` so the same 50 assets and 8 clusters stay the single source of truth.
+`data/category-clusters.json` so the same 49 assets and 8 clusters stay the single source of truth.
 Nothing typed into the form is sent, logged, or stored by Sohadot.com — only the user's own,
 deliberate act of sending the resulting email transmits anything.
 
@@ -103,7 +103,7 @@ extracts the full domain list from `portfolio.html`, cross-references it against
 `data/asset-meanings.json` (canonical meanings and possible fields) and `data/category-clusters.json`
 (primary cluster and buyer logic), and writes `data/conceptual-inventory.json`. It never invents a
 canonical meaning for an undefined domain — undefined domains are rendered plainly as "Pending
-Canonical Meaning Lock" with a null meaning and no possible fields — and it never expands the 50
+Canonical Meaning Lock" with a null meaning and no possible fields — and it never expands the 49
 Category Artifacts. The page renders statically (readable with JavaScript off; every domain row is
 already in the DOM), progressively enhanced by `js/conceptual-inventory.js` (search/status-filter
 only), and checked by `scripts/validate_conceptual_inventory.py`, which fails the build if the
@@ -113,23 +113,23 @@ See `docs/CONCEPTUAL_INVENTORY_LEDGER.md` for the full methodology.
 
 ### Top 75 Meaning Lock Expansion Queue
 
-`top-75-queue.html` is a governed review queue, not a new meaning layer: 25 candidate domains,
-selected from the 396 domains still pending Canonical Meaning Lock, as the strongest candidates to
-review next on the path from 50 protected Category Artifacts toward a future 75. It is generated —
+`top-75-queue.html` is a governed review queue, not a new meaning layer: 23 candidate domains,
+selected from the domains still pending Canonical Meaning Lock, as the strongest candidates to
+review next on the path from 49 protected Category Artifacts toward a future 75. It is generated —
 not hand-maintained — by `scripts/generate_top_75_queue.py`, which holds a stable, manually curated
 candidate list (grouped by strategic direction: AI/agents/AGI/ASI, compute/chips/data/infrastructure,
 authentic scientific terms, commerce/merchant/revenue control, trust/identity/evidence,
 sustainability/energy, and Arabic/Amazigh/culturally rooted identity), re-validates every entry
 against `data/conceptual-inventory.json` and `data/asset-meanings.json`, and writes
 `data/top-75-meaning-lock-queue.json`. Every queue record carries `review_required: true`,
-`canonical_meaning_locked: false`, and `must_not_publish_as_definition: true` — none of the 25
+`canonical_meaning_locked: false`, and `must_not_publish_as_definition: true` — none of the 23
 candidates is added to `data/asset-meanings.json` or `data/category-clusters.json`, none is marked
 `protected-category-artifact`, and none has an approved canonical meaning. The page states this
 twice, prominently: "Queue inclusion does not mean the canonical meaning is approved" and "No
 candidate becomes a Category Artifact until Canonical Meaning Lock is completed." It renders
-statically (readable with JavaScript off; all 25 candidates are already in the DOM), progressively
+statically (readable with JavaScript off; all 23 candidates are already in the DOM), progressively
 enhanced by `js/top-75-queue.js` (search only), and checked by `scripts/validate_top_75_queue.py`,
-which fails the build if the queue does not contain exactly 25 records, if any selected domain is
+which fails the build if the queue does not contain exactly 23 records, if any selected domain is
 already protected or not actually pending, if any governance field drifts from its required value, or
 if the public page ever claims an approved or protected meaning for a queued candidate. See
 `docs/TOP_75_MEANING_LOCK_QUEUE.md` for the full methodology.
