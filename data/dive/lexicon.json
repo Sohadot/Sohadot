@@ -660,7 +660,10 @@
     "supply",
     "wholesale",
     "brand",
-    "brands"
+    "brands",
+    "sku",
+    "skus",
+    "inventory"
    ],
    "buyers": [
     "online retailers",
@@ -1010,6 +1013,77 @@
     "civic-tech organisations",
     "NGOs"
    ]
+  },
+  {
+   "id": "fashion",
+   "label": "Fashion & apparel",
+   "topics": [
+    "clothing"
+   ],
+   "keywords": [
+    "fashion",
+    "apparel",
+    "clothing",
+    "clothes",
+    "shoe",
+    "shoes",
+    "sneaker",
+    "sneakers",
+    "dress",
+    "dresses",
+    "shirt",
+    "shirts",
+    "jeans",
+    "denim",
+    "handbag",
+    "handbags",
+    "boutique",
+    "wardrobe",
+    "outfit",
+    "outfits",
+    "tailor",
+    "couture"
+   ],
+   "buyers": [
+    "apparel and footwear brands",
+    "fashion retailers",
+    "fashion marketplaces"
+   ]
+  },
+  {
+   "id": "jewelry",
+   "label": "Jewellery & luxury goods",
+   "topics": [
+    "jewelry"
+   ],
+   "keywords": [
+    "jewelry",
+    "jewellery",
+    "jewel",
+    "jewels",
+    "diamond",
+    "diamonds",
+    "sapphire",
+    "sapphires",
+    "ruby",
+    "rubies",
+    "emerald",
+    "emeralds",
+    "pearl",
+    "pearls",
+    "gem",
+    "gems",
+    "gemstone",
+    "gemstones",
+    "necklace",
+    "bracelet",
+    "luxury"
+   ],
+   "buyers": [
+    "jewellers and watchmakers",
+    "luxury-goods groups",
+    "gem and precious-metal traders"
+   ]
   }
  ],
  "acronyms": {
@@ -1094,7 +1168,19 @@
    "uk": "United Kingdom",
    "usa": "United States of America",
    "eu": "European Union",
-   "uae": "United Arab Emirates"
+   "uae": "United Arab Emirates",
+   "sku": "stock keeping unit",
+   "kpi": "key performance indicator",
+   "roi": "return on investment",
+   "sla": "service-level agreement",
+   "oem": "original equipment manufacturer",
+   "edi": "electronic data interchange",
+   "wms": "warehouse management system",
+   "gis": "geographic information system",
+   "ehr": "electronic health record",
+   "emr": "electronic medical record",
+   "bim": "building information modelling",
+   "plm": "product lifecycle management"
   }
  },
  "famous_marks": {

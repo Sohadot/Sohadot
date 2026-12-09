@@ -66,3 +66,30 @@ test('strategic summary uses correct articles and shows IDN labels as written', 
   assert.match((await e.analyze('4567.com', { now: NOW })).summary, /^4567\.com is a numeric name\./);
   assert.match((await e.analyze('münchen.de', { now: NOW })).summary, /^münchen\.de reads as “münchen”\./);
 });
+
+test('a plural is not hidden by an unranked proper-noun entry; the name reading is kept as an alternative', async () => {
+  const e = await engine();
+  const r = await e.analyze('banks.com', { now: NOW });
+  const seg = r.lexical.segments[0];
+  assert.equal(seg.lemma, 'bank');
+  assert.equal(seg.alternative.category, 'noun.person');
+  assert.ok(r.semantic.industries.some(i => i.id === 'finance'));
+  assert.ok(!r.semantic.industries.some(i => i.id === 'science'));
+  assert.ok(r.lexical.interpretations.some(t => /also listed as a person name/.test(t)));
+  // A ranked exact entry is never replaced by a base form.
+  const news = await e.analyze('news.com', { now: NOW });
+  assert.equal(news.lexical.segments[0].lemma, 'news');
+});
+
+test('a word that names a subject field belongs to it; new industry families are linked by whole words only', async () => {
+  const e = await engine();
+  const field = async (d) => (await e.analyze(d, { now: NOW })).semantic.industries.map(i => i.id);
+  assert.ok((await field('medicine.org')).includes('health'));
+  assert.ok((await field('law.com')).includes('legal'));
+  assert.ok((await field('sapphire.com')).includes('jewelry'));
+  assert.ok((await field('shoes.com')).includes('fashion'));
+  // Ambiguous words are not forced into a family, and substrings never link.
+  assert.ok(!(await field('watch.com')).includes('jewelry'));
+  assert.ok(!(await field('ring.com')).includes('jewelry'));
+  assert.ok(!(await field('gemini.com')).includes('jewelry'));
+});
