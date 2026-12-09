@@ -214,7 +214,7 @@ test('time: no fixed recency cut-off; a display limit favours neither older nor 
 test('repeat sales: only explicit links between distinct transactions are compared', async () => {
   const { analyzeMarket } = await import('../../js/dive/market.js');
   const P = { fact_recording: true, descriptive_analysis: true, automated_ingestion: true, calibration: false, public_display: true };
-  const r = o => rec({ calibration_eligible: false, permissions: P, ...o });
+  const r = o => rec({ calibration_eligible: false, permissions: P, transaction_mechanism: 'negotiated_offer', ...o });
   const n = normalizePackage(pkg([
     // Linked chain in EUR without any FX rate: compared in its original currency.
     r({ tx_id: 'TST-TX-000001', domain: 'kaffee.de', currency: 'EUR', sale_price: 100000, sale_date: '2014' }),
@@ -252,14 +252,20 @@ test('repeat sales: incommensurable steps get no ratio or direction', async () =
   const { repeatSales } = await import('../../js/dive/market.js');
   const P = { fact_recording: true, descriptive_analysis: true, automated_ingestion: true, calibration: false, public_display: true };
   const pair = (a, b) => repeatSales(normalizePackage(pkg([
-    rec({ tx_id: 'TST-TX-000001', calibration_eligible: false, permissions: P, sale_date: '2010', ...a }),
-    rec({ tx_id: 'TST-TX-000002', calibration_eligible: false, permissions: P, sale_date: '2018', resale_of: 'TST-TX-000001', ...b }),
+    rec({ tx_id: 'TST-TX-000001', calibration_eligible: false, permissions: P, sale_date: '2010', transaction_mechanism: 'auction', ...a }),
+    rec({ tx_id: 'TST-TX-000002', calibration_eligible: false, permissions: P, sale_date: '2018', resale_of: 'TST-TX-000001', transaction_mechanism: 'auction', ...b }),
   ])).records).domains[0]?.steps[0];
   const cases = [
     [{ currency: 'EUR' }, {}, /different currencies/],
     [{ transaction_type: 'lease_to_own', evidence_class: 'lease_to_own', amount_basis: 'lease_to_own_total' }, { transaction_type: 'domain_only_settled' }, /mechanisms|amount bases|not available/],
     [{}, { amount_basis: 'net_cash_proceeds' }, /amount bases|not available/],
     [{ transaction_scope: 'bundle' }, {}, /domain-only|not available/],
+    // Same general classification, different detailed mechanisms: an auction is not a direct sale.
+    [{ transaction_type: 'domain_only_settled' }, { transaction_type: 'domain_only_settled', transaction_mechanism: 'direct_private' }, /different transaction mechanisms \(auction, direct private\)/],
+    // Missing or unknown mechanism evidence is never assumed to match.
+    [{ transaction_mechanism: undefined }, {}, /mechanism not established/],
+    [{}, { transaction_mechanism: 'unknown' }, /mechanism not established/],
+    [{ transaction_mechanism: 'other' }, { transaction_mechanism: 'other' }, /mechanism not established/],
   ];
   for (const [a, b, why] of cases) {
     const st = pair(a, b);
@@ -270,6 +276,19 @@ test('repeat sales: incommensurable steps get no ratio or direction', async () =
     assert.ok(st.reasons.some(x => why.test(x)), st.reasons.join('; '));
   }
   assert.equal(pair({ currency: 'EUR' }, {}).status, 'indeterminate');
+  // Control: the same established mechanism and otherwise commensurable observations are compared.
+  const same = pair({ transaction_type: 'domain_only_settled' }, { transaction_type: 'domain_only_settled' });
+  assert.equal(same.status, 'compared');
+  assert.equal(same.from.transaction_mechanism, 'auction');
+});
+
+test('contract revision 1.4: detailed mechanism values and registry-form identifiers are validated', () => {
+  const ok = pkg([rec({ tx_id: 'TX-SYN-20261209-IE01', transaction_mechanism: 'auction' }), rec({ tx_id: 'TST-TX-000009', domain: 'other.com', transaction_mechanism: 'direct_private' })]);
+  assert.deepEqual(validatePackage(ok, { mode: 'test' }).filter(e => /tx_id|transaction_mechanism/.test(e)), []);
+  const bad = pkg([rec({ tx_id: 'TX-SYN-20261209-IE02', transaction_mechanism: 'handshake' }), rec({ tx_id: 'tx syn 1', domain: 'x.com' })]);
+  const errs = validatePackage(bad, { mode: 'test' });
+  assert.ok(errs.some(e => /transaction_mechanism "handshake"/.test(e)));
+  assert.ok(errs.some(e => /not a stable identifier/.test(e)));
 });
 
 test('resale links are validated: distinct identity, same domain, earlier date, no cycles', () => {
