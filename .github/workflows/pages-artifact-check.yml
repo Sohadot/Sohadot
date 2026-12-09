@@ -39,3 +39,6 @@ jobs:
 
       - name: TopSight acquisition browser acceptance (mocked delivery)
         run: python3 -m unittest tests.test_topsight_acquisition_browser -v
+
+      - name: Valuation engine V3 browser gate
+        run: python3 -m unittest tests.test_valuation_v3_browser -v

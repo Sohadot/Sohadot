@@ -5,6 +5,12 @@ on:
     paths:
       - "data/valuation_*.json"
       - "js/valuation-*.js"
+      - "js/dive/**"
+      - "data/dive/**"
+      - "scripts/dive/**"
+      - "workers/**"
+      - "_headers"
+      - "deploy/pages-manifest.json"
       - "valuation.html"
       - "kb/**"
       - "llms.txt"
@@ -50,6 +56,12 @@ jobs:
 
       - name: Seed investigation matrix up to date
         run: python scripts/render_seed_investigation.py --check
+
+      - name: DIVE reference package is current
+        run: python scripts/dive/build_reference_package.py --check
+
+      - name: DIVE validation (relevance and ownership-neutrality gated)
+        run: node scripts/dive/validate.mjs
 
       - name: Accuracy backtest (reported, not gated)
         run: node scripts/valuation_backtest.mjs
