@@ -31,7 +31,7 @@ const legacyFetch = async url => {
 const ctx = vm.createContext({ fetch: legacyFetch, Math, Set, Promise, JSON, Array, Object, String, Number });
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/valuation-engine.js'), 'utf8'), ctx);
 
-const engine = await createEngine(nodeFetchJson(ROOT, fs, path));
+const engine = await createEngine(nodeFetchJson(ROOT, fs, path), { includeUnpublished: true });
 const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
 const cell = s => String(s).replace(/\|/g, '\\|');
 const rows = [];

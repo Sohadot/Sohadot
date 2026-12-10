@@ -23,8 +23,8 @@ import { analyzeRisk } from './risk.js';
 import { analyzeDevelopment } from './development.js';
 import { confidenceReport, traceability } from './confidence.js';
 
-export async function createEngine(fetchJson, { evidenceOverride = null, calibrationOverride = null, evidenceMode = 'production' } = {}) {
-  const data = createDataSource(fetchJson, { evidenceOverride });
+export async function createEngine(fetchJson, { evidenceOverride = null, calibrationOverride = null, evidenceMode = 'production', includeUnpublished = false } = {}) {
+  const data = createDataSource(fetchJson, { evidenceOverride, includeUnpublished });
   const lexicon = await new Lexicon(data).init();
   const [evidence, calibration, aggregates, psl] = await Promise.all([
     loadEvidence(data, { mode: evidenceMode }),

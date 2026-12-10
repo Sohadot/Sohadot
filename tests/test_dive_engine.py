@@ -72,7 +72,9 @@ class DivePublicationGates(unittest.TestCase):
         manifest = json.loads((ROOT / "deploy" / "pages-manifest.json").read_text())
         listed = set(manifest["javascript"]) | set(manifest["runtime_data"])
         files = [p.relative_to(ROOT).as_posix() for p in [*(ROOT / "js" / "dive").glob("*.js"), *(ROOT / "data" / "dive").rglob("*")] if p.is_file()]
-        missing = sorted(f for f in files if f not in listed)
+        # A file deliberately withheld must be named in "exclude" with a note; it may not just be omitted.
+        withheld = set(manifest["exclude"]) & set(manifest.get("exclusion_notes", {}))
+        missing = sorted(f for f in files if f not in listed and f not in withheld)
         self.assertEqual(missing, [], "DIVE runtime files missing from the Pages manifest")
         self.assertIn("workers/**", manifest["exclude"])
 

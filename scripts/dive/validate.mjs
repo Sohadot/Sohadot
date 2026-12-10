@@ -92,7 +92,7 @@ async function privateHoldout(pkgPath, outPath) {
   if (pkg.purpose !== 'private_validation') throw new Error(`a financial holdout needs a package exported with --purpose holdout (this one is ${pkg.purpose})`);
   const norm = normalizePackage(pkg, { context: 'private' });
   const holdout = norm.records.filter(r => r.usable_for_validation && r.price_usd);
-  const eng = await createEngine(fetchJson);
+  const eng = await createEngine(fetchJson, { includeUnpublished: true });
   const lk = leakageControl(eng.evidence.records, holdout);
   const rows = [];
   let classA = 0, classB = 0;
@@ -131,7 +131,7 @@ if (process.argv.includes('--private-package')) {
 const report = { engine: null, generated_for: NOW.toISOString().slice(0, 10), retrieval: null, financial_production: null, financial_synthetic: null, neutrality: null };
 
 // 1. Retrieval
-const engine = await createEngine(fetchJson);
+const engine = await createEngine(fetchJson, { includeUnpublished: true });
 report.engine = engine.version;
 const labels = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/dive/relevance-labels.v0.json'), 'utf8'));
 const judgements = [];

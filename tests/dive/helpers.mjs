@@ -8,8 +8,8 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const fetchJson = nodeFetchJson(ROOT, fs, path);
 export const NOW = new Date('2026-12-09T00:00:00Z');
 let enginePromise = null;
-export const engine = () => (enginePromise ??= createEngine(fetchJson));
-export const data = () => createDataSource(fetchJson);
+export const engine = () => (enginePromise ??= createEngine(fetchJson, { includeUnpublished: true }));
+export const data = () => createDataSource(fetchJson, { includeUnpublished: true });
 export const readJson = rel => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 export const noNetwork = async () => { throw new Error('network access is not allowed in this test'); };
 

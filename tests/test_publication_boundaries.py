@@ -154,5 +154,32 @@ class CrawlerAllowlist(unittest.TestCase):
         self.assertEqual([p for p in self.allowed if re.search(r"comps|evidence|sales", p)], [])
 
 
+class SalesPackagesNotPublished(unittest.TestCase):
+    """Comparable-sales packages stay out of the public build until their source
+    rights are established, and no published page or script links to them."""
+
+    SALES = ("data/valuation_comps.json", "data/dive/evidence/approved-comps.v1.json")
+
+    def test_not_in_published_lists(self):
+        for key in ("pages", "site_files", "assets", "javascript", "runtime_data", "required"):
+            for path in self.SALES:
+                self.assertNotIn(path, MANIFEST.get(key, []), f"{path} listed in {key}")
+        for path in self.SALES:
+            self.assertIn(path, MANIFEST["exclude"])
+
+    def test_engine_does_not_request_the_package(self):
+        cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
+        self.assertIs(cfg.get("evidence_package_published"), False)
+
+    def test_no_published_file_links_to_it(self):
+        for key in ("pages", "site_files"):
+            for rel in MANIFEST.get(key, []):
+                path = ROOT / rel
+                if path.is_file() and path.suffix in (".html", ".txt", ".xml"):
+                    text = path.read_text(encoding="utf-8", errors="ignore")
+                    for sales in self.SALES:
+                        self.assertNotIn(sales, text, f"{rel} links to {sales}")
+
+
 if __name__ == "__main__":
     unittest.main()
