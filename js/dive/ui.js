@@ -373,11 +373,13 @@ function overviewName(r) {
   const brand = r.risk.brand;
   const brandLine = brand && ['high', 'possible'].includes(brand.conflict?.level)
     ? `<p class="dv-ov-warn">${level(brand.conflict.level === 'high' ? 'high' : 'caution', 'Brand indicator')} ${esc(brand.items?.[0]?.finding || brand.conflict.basis)} <span class="dv-src">automated indicator, not a legal finding</span></p>` : '';
-  return ov('What the name is', `<p>${words(lx.status)}${parts && lx.segments.length > 1 ? `: ${parts}` : ''} · .${esc(id.suffixUnicode)} <span class="dv-src">${esc(sm.extensionFit?.reason || '')}</span></p>
-    ${meanings ? `<ul class="dv-list dv-ov-list">${meanings}</ul>` : '<p class="dv-src">No dictionary meaning is recorded for this name; that does not mean it has no meaning or value.</p>'}
+  // The split into parts and the related fields are the engine's reading (interpretation); the
+  // dictionary and list entries quoted for each part are recorded facts. Each line says which.
+  return ov('What the name is', `<p>${kind('interpretation')} ${words(lx.status)}${parts && lx.segments.length > 1 ? `: ${parts}` : ''} · .${esc(id.suffixUnicode)} <span class="dv-src">${esc(sm.extensionFit?.reason || '')}</span></p>
+    ${meanings ? `<div class="dv-label">${kind('fact')} Recorded meanings of each part</div><ul class="dv-list dv-ov-list">${meanings}</ul>` : '<p class="dv-src">No dictionary meaning is recorded for this name; that does not mean it has no meaning or value.</p>'}
     ${readingLine(lx)}
-    ${sm.industries?.length ? `<p>Related fields: ${esc(sm.industries.slice(0, 3).map(i => i.label).join(', '))} <span class="dv-src">plausible relevance, not demand</span></p>` : ''}
-    ${brandLine}`, 'fact');
+    ${sm.industries?.length ? `<p>${kind('interpretation')} Related fields: ${esc(sm.industries.slice(0, 3).map(i => i.label).join(', '))} <span class="dv-src">plausible relevance, not demand</span></p>` : ''}
+    ${brandLine}`);
 }
 
 // GM-specified default: first-ever registration (only if established), current registration
@@ -387,8 +389,10 @@ function overviewRegistration(r) {
   if (!reg || reg.state === 'not_requested') return ov('Registration', `<p class="dv-src">Registry facts are fetched only when you ask.</p>`);
   const rows = [];
   const first = r.history?.firstRegistration;
-  if (first?.established) rows.push(['First registered', esc(first.date)]);
   if (reg.state === 'registered') {
+    // The first-ever registration is always listed, and stated as unknown unless established:
+    // the current registration date is not the first-ever registration.
+    rows.push(['First-ever registration', first?.established ? esc(first.date) : 'not established (the current registration date below is not the first-ever registration)']);
     rows.push(['Current registration since', reg.created ? esc(reg.created.slice(0, 10)) : 'not published']);
     rows.push(['Expires', reg.expires ? esc(reg.expires.slice(0, 10)) : 'not published']);
     rows.push(['Registrar', esc(reg.registrar?.name || 'not published')]);
