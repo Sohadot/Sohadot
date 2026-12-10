@@ -135,11 +135,19 @@ class ValuationV3BrowserTest(unittest.TestCase):
         context, page, external, errors = self.new_page(1280)
         page.goto(self.origin + "/valuation.html", wait_until="load")
         self.analyse(page, "healthpilot.com")
-        expect(page.locator("#dv-registration")).to_contain_text("Nothing is sent until you press the button")
+        expect(page.locator(".dv-lookup")).to_contain_text("Nothing is sent until you press the button")
         page.locator("#dvLookupBtn").click()
         page.wait_for_function("!document.querySelector('.dv-lookup')", timeout=60000)
         self.assertIn("rdap", external)
         expect(page.locator("#dvRegBody")).to_contain_text("2003-04-01")
+        # The default overview shows the registration start, expiry and registrar, escaped, and no raw objects.
+        overview = page.locator("#dvOverview")
+        expect(overview).to_contain_text("Current registration since")
+        expect(overview).to_contain_text("2027-04-01")
+        expect(overview).to_contain_text("Mock Registrar")
+        expect(overview).not_to_contain_text("Current registration age")
+        self.assertEqual(overview.locator("img").count(), 0, "registry text must be escaped in the overview")
+        self.assertNotIn("[object Object]", page.locator("#resultCard").text_content())
         self.assertEqual(page.locator("#dvRegBody img").count(), 0, "registry text must be escaped")
         cross = page.locator("#dvCrossBody")
         expect(cross).to_contain_text("never means available")
@@ -147,6 +155,22 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.assertTrue(states)
         self.assertFalse([t for t in states if "available" in t], "no lookup state may be reported as available")
         expect(cross).to_contain_text("does not prove the name is available")
+        self.assertEqual(errors, [])
+        context.close()
+
+    def test_mobile_default_view_is_concise(self):
+        context, page, _external, errors = self.new_page(390)
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "goddessdo.com")
+        overview = page.locator("#dvOverview")
+        for heading in ("Value", "What the name is", "Registration", "Historical examples", "Opportunities"):
+            expect(overview).to_contain_text(heading)
+        expect(overview).to_contain_text("engage in")
+        expect(overview).not_to_contain_text("uproarious party")
+        # Methodology and detail stay available but closed by default.
+        self.assertFalse(page.locator("#dvAdvanced").evaluate("e => e.open"))
+        expect(page.locator("#dvAdvanced")).to_contain_text("Six separate dimensions of value")
+        self.assertFalse(page.evaluate("document.documentElement.scrollWidth > window.innerWidth"), "no horizontal overflow on mobile")
         self.assertEqual(errors, [])
         context.close()
 

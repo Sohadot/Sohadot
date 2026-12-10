@@ -514,6 +514,8 @@ function describeSegment(s, lex) {
     inflected: !!info.inflected, translation: info.translation || null, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
+    // Every part of speech the word can take (WordNet), not only that of its leading sense.
+    posAll: info.wordnet ? [...(info.wordnet.p || [...new Set(info.wordnet.s.map(x => x[0]))].join(''))] : [],
     collocation: info.wordnet?.c || null,
     register: reg.register, registerBasis: reg.basis,
     rarity: rarityOf(info),

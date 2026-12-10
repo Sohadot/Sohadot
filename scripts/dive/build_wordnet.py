@@ -11,9 +11,15 @@ Each lemma key is lower-case ASCII letters only. Multi-word collocations
 ("ice cream") are also stored under their concatenated form ("icecream") with
 the spaced form kept, so a domain label can match them. Per lemma we keep:
   f  - total sense-tagged frequency from cntlist (corpus evidence of use)
-  s  - up to 3 senses in WordNet order: [pos, lexname, topics, gloss]
+  s  - up to 2 senses: [pos, lexname, topics, gloss]
+       Senses of every part of speech are ranked together by their
+       sense-tagged frequency (index.sense tag counts), so the most used
+       sense leads ("do" the verb, not "do" the party); ties keep part-of-
+       speech order (noun, verb, adjective, adverb) and WordNet sense order.
        topics = topic domains (";c" pointers) of the synset or of its first
        two hypernym levels, as readable lemma names; gloss only on sense 1.
+  p  - every part of speech the lemma has in WordNet (letters from "nvar"),
+       so phrase analysis can tell what a word can be, not only its leading sense.
   c  - the spaced collocation, when the key was formed by concatenation
        (two-word collocations only, no gloss, key at most 16 letters).
   b  - base form(s) for irregular inflections from the WordNet exception
@@ -96,6 +102,17 @@ def load_counts(d):
     return counts
 
 
+def load_sense_counts(d):
+    """Tag count of each (pos, synset offset, lemma) from index.sense."""
+    out = {}
+    for line in (d / "index.sense").read_text(encoding="latin-1").splitlines():
+        sense_key, offset, _sense_number, tag_cnt = line.split()
+        lemma, rest = sense_key.split("%", 1)
+        pos = {"1": "n", "2": "v", "3": "a", "4": "r", "5": "a"}[rest[0]]
+        out[(pos, offset, lemma.lower())] = int(tag_cnt)
+    return out
+
+
 def clean_gloss(gloss):
     gloss = gloss.split(";")[0].strip().strip('"').strip()
     if len(gloss) > GLOSS_MAX:
@@ -108,7 +125,10 @@ def main(dict_dir):
     lexnames = load_lexnames(d)
     synsets = parse_data(d)
     counts = load_counts(d)
+    sense_counts = load_sense_counts(d)
     entries = {}
+    candidates = defaultdict(list)  # key -> [(-tag count, pos rank, sense rank, pos, offset, is_coll)]
+    pos_rank = {p: i for i, p in enumerate(POS_FILES)}
     for pos, fname in POS_FILES.items():
         for line in (d / f"index.{fname}").read_text(encoding="latin-1").splitlines():
             if line.startswith("  "):
@@ -129,14 +149,24 @@ def main(dict_dir):
             e["f"] += counts.get(lemma, 0)
             if "_" in lemma or "-" in lemma:
                 e.setdefault("c", lemma.replace("_", " ").replace("-", " "))
-            for off in offsets:
-                if len(e["s"]) >= MAX_SENSES:
-                    break
-                s = synsets[(pos, off)]
-                sense = [pos, lexnames[s["lex"]], topic_names(synsets, (pos, off))]
-                if not e["s"] and not is_coll:
-                    sense.append(clean_gloss(s["gloss"]))
-                e["s"].append(sense)
+            for rank, off in enumerate(offsets):
+                tag = sense_counts.get((pos, off, lemma.lower()), 0)
+                candidates[key].append((-tag, pos_rank[pos], rank, pos, off, is_coll))
+    for key, cands in candidates.items():
+        e = entries[key]
+        e["p"] = "".join(p for p in POS_FILES if any(c[3] == p for c in cands))
+        seen = set()
+        for _, _, _, pos, off, is_coll in sorted(cands):
+            if len(e["s"]) >= MAX_SENSES:
+                break
+            if (pos, off) in seen:
+                continue
+            seen.add((pos, off))
+            s = synsets[(pos, off)]
+            sense = [pos, lexnames[s["lex"]], topic_names(synsets, (pos, off))]
+            if not e["s"] and not is_coll:
+                sense.append(clean_gloss(s["gloss"]))
+            e["s"].append(sense)
     for pos, fname in POS_FILES.items():
         for line in (d / f"{fname}.exc").read_text(encoding="latin-1").splitlines():
             parts = line.split()
@@ -165,7 +195,7 @@ def main(dict_dir):
         "lemma_count": len(entries),
         "shards": sorted(shards),
         "lexnames": [lexnames[k] for k in sorted(lexnames)],
-        "fields": {"f": "sense-tagged corpus frequency (cntlist)", "s": "senses: [pos, lexname, topic domains, gloss(first sense only)]", "c": "spaced collocation form", "b": "base forms of an irregular inflection"},
+        "fields": {"f": "sense-tagged corpus frequency (cntlist)", "s": "senses ranked by tagged frequency: [pos, lexname, topic domains, gloss(first sense only)]", "p": "parts of speech the lemma has", "c": "spaced collocation form", "b": "base forms of an irregular inflection"},
     }
     (OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT / "LICENSE-WORDNET.txt").write_text(license_text + "\n", encoding="utf-8")

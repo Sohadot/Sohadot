@@ -139,7 +139,7 @@ export async function analyzeCrossTld(identity, semantic, data, { extensions = n
     let registration = { state: reg.state, created: reg.created || null, registrar: reg.registrar?.name || null, message: reg.message || null };
     if (reg.state === 'no_record' && profile?.restricted) registration = { ...registration, state: 'restricted', message: `No record returned; .${ext} is restricted (${profile.restricted}).` };
     let usage = { state: 'unknown', source: null, message: 'Not observed.' };
-    if (reg.state === 'registered') {
+    if (reg.state === 'registered' || reg.state === 'registered_dns') {
       if (reg.parkingIndicator) usage = { state: 'parked', source: 'RDAP nameservers', message: `Nameservers belong to a parking or sale service (${reg.parkingIndicator}).` };
       if (usageEndpoint) usage = await probeUsage(domain, { endpoint: usageEndpoint, fetchImpl });
       else if (includeDns && usage.state === 'unknown') usage = await dohAddressState(domain, { fetchImpl });
@@ -153,8 +153,8 @@ export async function analyzeCrossTld(identity, semantic, data, { extensions = n
 }
 
 export function adoptionSummary(results) {
-  const checked = results.filter(r => ['registered', 'no_record', 'restricted'].includes(r.registration.state));
-  const registered = results.filter(r => r.registration.state === 'registered');
+  const checked = results.filter(r => ['registered', 'registered_dns', 'no_record', 'restricted'].includes(r.registration.state));
+  const registered = results.filter(r => ['registered', 'registered_dns'].includes(r.registration.state));
   const active = registered.filter(r => r.usage.state === 'active');
   const parked = registered.filter(r => ['parked', 'for_sale'].includes(r.usage.state));
   const resolving = registered.filter(r => r.usage.state === 'resolves');

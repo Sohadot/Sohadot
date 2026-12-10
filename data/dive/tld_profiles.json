@@ -696,7 +696,8 @@
    "io": "https://rdap.identitydigital.services/rdap/",
    "ac": "https://rdap.identitydigital.services/rdap/",
    "sh": "https://rdap.identitydigital.services/rdap/",
-   "us": "https://rdap.nic.us/"
+   "us": "https://rdap.nic.us/",
+   "me": "https://rdap.identitydigital.services/rdap/"
   },
   "checked": "2026-12-09"
  }
