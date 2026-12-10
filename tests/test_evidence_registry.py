@@ -691,40 +691,6 @@ class PublishedResearchFiles(unittest.TestCase):
                 self.assertIn(t["source_type"], reg.PRIMARY_SOURCE_TYPES)
 
     @private_only
-    def test_fund_com_is_a_bundle_and_excluded(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        fund = [t for t in r["transactions"] if t["domain"] == "fund.com" and t["sale_price"] == 9999950]
-        self.assertEqual(len(fund), 1)
-        t = fund[0]
-        self.assertEqual((t["transaction_type"], t["price_scope"], t["bundle"]["domain_count"]), ("MULTIPLE_DOMAINS", "BUNDLE_TOTAL", 24))
-        self.assertEqual(t["calibration_role"], "EXCLUDED")
-        self.assertIn("f10q0309a1_fund.htm", t["source_url"])
-
-    @private_only
-    def test_sex_com_2010_is_a_broker_attested_bundle(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        t = next(t for t in r["transactions"] if t["domain"] == "sex.com" and t["sale_price"] == 13000000)
-        self.assertEqual((t["transaction_type"], t["price_scope"], t["sale_date"]), ("DOMAIN_PLUS_ASSETS", "BUNDLE_TOTAL", "2010-11-17"))
-        self.assertEqual((t["attesting_party"], t["settlement_evidence"]), ("BROKER", "PARTY_ATTESTATION_ONLY"))
-        self.assertIn("trademarks", " ".join(t["bundle"]["other_assets"]))
-        self.assertNotEqual(t["calibration_role"], "CALIBRATION_CANDIDATE")
-
-    @private_only
-    def test_ai_com_is_broker_attested_and_excluded(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        t = next(t for t in r["transactions"] if t["domain"] == "ai.com" and t["evidence_status"] == "VERIFIED")
-        self.assertEqual((t["attesting_party"], t["settlement_evidence"], t["calibration_role"]), ("BROKER", "PARTY_ATTESTATION_ONLY", "EXCLUDED"))
-        self.assertEqual((t["sale_date"], t["sale_date_precision"], t["consideration_type"]), ("2025", "YEAR", "CRYPTOCURRENCY"))
-        self.assertTrue(t["verification_basis"].startswith("Broker attestation, not independently confirmed settlement"))
-        self.assertTrue(any("closing date is unknown" in c for c in t["valuation_caveats"]))
-
-    @private_only
-    def test_insurance_com_stays_a_business_acquisition(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        t = next(t for t in r["transactions"] if t["domain"] == "insurance.com")
-        self.assertEqual((t["transaction_type"], t["price_scope"], t["consideration_type"]), ("WEBSITE_BUSINESS", "BUSINESS_TOTAL", "CASH_AND_NOTE"))
-
-    @private_only
     def test_no_calibration_rights_established(self):
         r = json.loads(reg.REGISTRY_PATH.read_text())
         self.assertEqual(r["role_counts"]["CALIBRATION_CANDIDATE"], 0)

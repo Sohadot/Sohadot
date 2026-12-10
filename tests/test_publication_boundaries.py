@@ -178,6 +178,7 @@ class SalesPackagesNotPublished(unittest.TestCase):
         "docs/valuation-evidence/SEED_45_INVESTIGATION.md",
         "research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json",
         "tests/fixtures/valuation_engine_baseline.json",
+        "docs/valuation-evidence/sprint-1b/ENGINE_BIAS_BASELINE.md",
     )
 
     def test_sales_records_are_not_tracked(self):

@@ -1,5 +1,8 @@
 # Sprint 1A Findings and Unresolved Questions
 
+> **Note (2026-12-10):** individual sale amounts were removed from this document. Record-level sales data whose source rights are unresolved is kept privately and is no longer published in this repository. The analysis and conclusions are unchanged.
+
+
 - **Sprint:** 1A, Comparable Sales Evidence Registry & Independent Holdout Foundation
 - **Baseline:** `main` at `262b875` (PR #44 merged)
 - **Date:** 2026-10-09 (revised twice the same day after independent reviews)
@@ -59,9 +62,9 @@ No paid sources, APIs or scraping of restricted services were used.
   - diamond.com (domain plus associated IP)
   - sex.com 2010 (domain plus related trademarks)
 - **Price or date conflicts:**
-  - ai.com: no reviewed support for $11M/2023; the documented sale is $70M,
+  - ai.com: no reviewed support for [amount removed]/2023; the documented sale is [amount removed],
     closed in 2025.
-  - agents.ai: $125,000, not $400,000.
+  - agents.ai: [amount removed], not [amount removed]
   - slots.com: sold May 2010, not 2013.
 - **Price never disclosed:** gpt.com, crypto.com.
 
@@ -69,17 +72,17 @@ No paid sources, APIs or scraping of restricted services were used.
 
 | Domain | What is verified | Source |
 | --- | --- | --- |
-| voice.com | $30.0M cash, 2019-05-30 | MicroStrategy 10-Q, 8-K |
-| clothes.com | $4,864,000, 2008-05 | Zappos statements in Amazon 424B3 |
-| medicare.com | $4.8M ($4.5M cash + $0.3M receivables), 2014-03-31 | eHealth 10-Q |
-| insurance.com | Website business, $33.0M cash + $2.6M note, 2010-07 | QuinStreet 10-K |
-| internet.com | Business assets, $18M subject to adjustment, 2009-11-30 | WebMediaBrands 8-K |
-| fund.com | Bundle of 24 domains and one trademark, $9,999,950 in total, 2007. No amount attributed to fund.com, and its economic value stays disputed. | Fund.com Inc. 10-Q/A |
-| ai.com | $70M, 2025 (exact closing date unknown). **Broker attestation, not independently confirmed settlement.** Crypto consideration; EXCLUDED from calibration. | Broker of record's release (PR Newswire, 2026-02-09) |
-| sex.com | $13M cash for the domain plus a couple of related trademarks, completed 2010-11-17 (bundle total, unallocated). **Broker attestation**; court approval reported, order not reviewed. REFERENCE_ONLY. | Sedo's release; The Register (2010-10-20, 2010-10-28); TheDomains; DN Journal |
+| voice.com | [amount removed] cash, 2019-05-30 | MicroStrategy 10-Q, 8-K |
+| clothes.com | [amount removed], 2008-05 | Zappos statements in Amazon 424B3 |
+| medicare.com | [amount removed], 2014-03-31 | eHealth 10-Q |
+| insurance.com | Website business, [amount removed] cash + [amount removed] note, 2010-07 | QuinStreet 10-K |
+| internet.com | Business assets, [amount removed] subject to adjustment, 2009-11-30 | WebMediaBrands 8-K |
+| fund.com | Bundle of 24 domains and one trademark, [amount removed] in total, 2007. No amount attributed to fund.com, and its economic value stays disputed. | Fund.com Inc. 10-Q/A |
+| ai.com | [amount removed], 2025 (exact closing date unknown). **Broker attestation, not independently confirmed settlement.** Crypto consideration; EXCLUDED from calibration. | Broker of record's release (PR Newswire, 2026-02-09) |
+| sex.com | [amount removed] cash for the domain plus a couple of related trademarks, completed 2010-11-17 (bundle total, unallocated). **Broker attestation**; court approval reported, order not reviewed. REFERENCE_ONLY. | Sedo's release; The Register (2010-10-20, 2010-10-28); TheDomains; DN Journal |
 
-**Disputed:** sex.com's earlier purchase. Figures and dates conflict: $11.5M
-(Sedo, via DN Journal), $12M–$14M in 2006 (The Register), and about $12M in
+**Disputed:** sex.com's earlier purchase. Figures and dates conflict: [amount removed]
+(Sedo, via DN Journal), [amount removed] in 2006 (The Register), and about [amount removed] in
 cash and stock in January 2005 (DN Journal). Gary Kremen said the deal mixed
 cash and equity.
 
@@ -132,22 +135,22 @@ cash and equity.
 | Item | Change |
 | --- | --- |
 | R1 Provenance | Every evidence source must be read directly, with an https URL, access date, locator, quote checked against raw text, review method and document hash. Unchecked automated extraction is rejected. |
-| R2 fund.com | Re-examined using the 10-Q/A (filed 2009-11-30): 24 domains and one trademark, $9,999,950, 2007. Recorded as a VERIFIED bundle with `price_scope: BUNDLE_TOTAL`, unallocated and EXCLUDED. The disputed economic value moved to `valuation_caveats`. insurance.com stays a website-business acquisition (cash plus note). |
+| R2 fund.com | Re-examined using the 10-Q/A (filed 2009-11-30): 24 domains and one trademark, [amount removed], 2007. Recorded as a VERIFIED bundle with `price_scope: BUNDLE_TOTAL`, unallocated and EXCLUDED. The disputed economic value moved to `valuation_caveats`. insurance.com stays a website-business acquisition (cash plus note). |
 | R3 Reported evidence | All 23 previously search-only REPORTED/DISPUTED records were re-reviewed from original sources, so none had to be downgraded. Search summaries remain as leads. Precise dates added: agents.ai 2023-07-13; slots.com 2010-05-13; ai.com release 2026-02-09, first reports 2026-02-06, and closing year 2025 with April unconfirmed. |
 | R4 Rights | Four separate rights, each with its own basis. Public accessibility cannot grant storage, modelling or redistribution rights. Unknown rights block calibration. |
 | R5 Holdout | Fail-closed FROZEN validation. Private manifest checks (outside the repository, hash, count, eligibility, source share, overlap with seed, comps, registry and name variants). Repository-wide manifest detection. A controls map that cannot claim more than the code enforces. |
 | R6 Tests | Adversarial cases for every confirmed weakness (see the PR). |
 
 **Corrections caused by direct review:**
-- **candy.com:** previously DISPUTED from a search summary ("$1.7M payout vs
-  $3M"). The reviewed 2023 article shows $3M cash plus equity, with $1.7M
+- **candy.com:** previously DISPUTED from a search summary ("[amount removed] payout vs
+  [amount removed]"). The reviewed 2023 article shows [amount removed] cash plus equity, with [amount removed]
   coming from a later share sale. Now REPORTED, cash and stock, EXCLUDED for
   its non-cash component.
 - **crypto.com:** previously DISPUTED. The reviewed source reports the
   transaction with an unconfirmed price. Now REPORTED with the price
   undisclosed.
-- **sex.com 2006:** previously DISPUTED on a Sedo $11.5M figure seen only in
-  search results. Now DISPUTED on reviewed sources: price $12M–$14M, and the
+- **sex.com 2006:** previously DISPUTED on a Sedo [amount removed] figure seen only in
+  search results. Now DISPUTED on reviewed sources: price [amount removed], and the
   date 2005 vs 2006.
 - **Bundles:** fb.com and diamond.com are now recorded as bundles, matching
   their sources' wording.

@@ -1,5 +1,8 @@
 # Transaction Evidence Registry v1
 
+> **Note (2026-12-10):** individual sale amounts were removed from this document. Record-level sales data whose source rights are unresolved is kept privately and is no longer published in this repository. The analysis and conclusions are unchanged.
+
+
 - **Status:** Research standard (Sprint 1A, revised after independent review). Not used by the production valuation engine.
 - **Schema version:** `transaction-evidence/v1` (registry data version 1.2.0)
 - **Files:**
@@ -34,7 +37,7 @@ never one domain's price.
 | `UNKNOWN` | any |
 
 Example: `fund.com`'s documented 2007 transaction bought 24 domain names and
-one trademark for $9,999,950 in total. It is recorded as a verified bundle,
+one trademark for [amount removed] in total. It is recorded as a verified bundle,
 with no amount attributed to fund.com.
 
 ## 3. Provenance: what counts as a source

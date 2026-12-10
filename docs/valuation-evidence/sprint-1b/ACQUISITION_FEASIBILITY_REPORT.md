@@ -15,7 +15,7 @@
 | Acquisition feasibility (this report) | `ACQUISITION_FEASIBILITY_REPORT.md` |
 | Source-rights matrix | `SOURCE_ACQUISITION_AND_RIGHTS_MAP.md` |
 | Candidate data architecture | `DATA_PIPELINE_ARCHITECTURE.md`; code `scripts/sales_pipeline.py` |
-| Baseline engine-bias assessment | `ENGINE_BIAS_BASELINE.md`; code `scripts/assess_comparable_selection.mjs`; data `research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json` |
+| Baseline engine-bias assessment | `ENGINE_BIAS_BASELINE.md` (record-level; kept privately since 2026-12-10); code `scripts/assess_comparable_selection.mjs`; data `research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json` |
 | Plan for the first 500 qualified transactions | `FIRST_500_PLAN.md` |
 | Reproducible quality report (pilot on the 49 registry records) | `PILOT_QUALITY_REPORT.md` (generated) |
 
@@ -67,7 +67,7 @@
 
 ## 2. Engine bias: why expansion matters, and why it is not enough
 
-Detailed in `ENGINE_BIAS_BASELINE.md`.
+Detailed in `ENGINE_BIAS_BASELINE.md`, which lists individual sales and is kept privately since 2026-12-10.
 
 > **Synthetic probes and simulated data.** The figures below describe how
 > engine v2.5 behaves on a synthetic corpus of 805 probe names and on
