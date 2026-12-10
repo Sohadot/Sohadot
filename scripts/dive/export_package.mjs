@@ -131,24 +131,33 @@ export function toRecord(row, dropped = new Set()) {
 }
 
 // Credential-like text never leaves the registry in a package, even in a kept field.
+// The scanners return field paths only: never a record identifier, a domain or the matched text.
 const SECRET_MARKER = /\b(api[_-]?key|password|passwd|secret[_-]?key|private[_-]?key|aws_secret_access_key|bearer\s+[a-z0-9._-]{16,})\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/i;
 export function secretMarkers(rec) {
   const hits = [];
   const scan = (v, where) => {
     if (typeof v === 'string' && SECRET_MARKER.test(v)) hits.push(where);
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) scan(x, `${where}.${k}`);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) scan(x, where ? `${where}.${k}` : k);
   };
-  scan(rec, rec.tx_id || 'record');
+  scan(rec, '');
   return hits;
+}
+
+// A refusal names only the kind of finding, the field names and how many kept records carry it,
+// so the operator can find the rows in the registry without the message repeating their content.
+export function fieldReport(perRecord, what) {
+  const fields = [...new Set(perRecord.flat())].sort();
+  const records = perRecord.filter(h => h.length).length;
+  return `${what} in ${records} kept record(s), field(s): ${fields.join(', ')}. Correct them in the registry and export again.`;
 }
 
 export function privateLinks(rec) {
   const hits = [];
   const scan = (v, where) => {
     if (typeof v === 'string' && PRIVATE_LINK.test(v)) hits.push(where);
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) scan(x, `${where}.${k}`);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) scan(x, where ? `${where}.${k}` : k);
   };
-  scan(rec, rec.tx_id || 'record');
+  scan(rec, '');
   return hits;
 }
 
@@ -335,10 +344,10 @@ async function main() {
   const keptSet = new Set(kept);
   const dropped = new Set(converted.filter(c => keptSet.has(c.rec)).flatMap(c => [...c.dropped]));
   const narrowed = kept.filter(r => narrowedSet.has(r)).length;
-  const leaks = kept.flatMap(privateLinks);
-  if (leaks.length) { console.error(`aborted: private document links in ${leaks.length} field(s):\n${leaks.join('\n')}`); process.exit(1); }
-  const secrets = kept.flatMap(secretMarkers);
-  if (secrets.length) { console.error(`aborted: credential-like text in ${secrets.length} field(s):\n${secrets.join('\n')}`); process.exit(1); }
+  const leaks = kept.map(privateLinks);
+  if (leaks.some(h => h.length)) { console.error(`aborted: ${fieldReport(leaks, 'private document links')}`); process.exit(1); }
+  const secrets = kept.map(secretMarkers);
+  if (secrets.some(h => h.length)) { console.error(`aborted: ${fieldReport(secrets, 'credential-like text')}`); process.exit(1); }
   const batchErrors = opts.target === 'private' ? privateChecks(kept, opts) : syntheticChecks(kept, opts.synthetic);
   if (batchErrors.length) { console.error(`aborted:\n${batchErrors.join('\n')}`); process.exit(1); }
   const fx = opts.fx ? JSON.parse(fs.readFileSync(opts.fx, 'utf8')) : null;

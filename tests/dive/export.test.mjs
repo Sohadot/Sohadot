@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from './helpers.mjs';
-import { parseCsv, toRecord, selectRecords, buildPackage, checkPaths, privateLinks, parseAllowlist, privateChecks, syntheticChecks, insideRepo, PRIVATE_FIELDS, writeOwnerOnly, existingOutputErrors, reservedNameErrors, secretMarkers } from '../../scripts/dive/export_package.mjs';
+import { parseCsv, toRecord, selectRecords, buildPackage, checkPaths, privateLinks, parseAllowlist, privateChecks, syntheticChecks, insideRepo, PRIVATE_FIELDS, writeOwnerOnly, existingOutputErrors, reservedNameErrors, secretMarkers, fieldReport } from '../../scripts/dive/export_package.mjs';
 import { validatePackage, normalizePackage } from '../../js/dive/evidence.js';
 
 // SYNTHETIC intake rows: invented names and prices, never market data. Every identity carries SYN.
@@ -293,7 +293,27 @@ test('Windows reserved device names and trailing dots or spaces are refused in p
 
 test('credential-like text in a kept record stops the export', () => {
   assert.deepEqual(secretMarkers({ tx_id: 'SYN-1', source_reference: 'Reported sale, page 4', notes: 'password reset page for the marketplace' }).length, 1);
-  assert.deepEqual(secretMarkers({ tx_id: 'SYN-2', notes: '-----BEGIN RSA PRIVATE KEY-----' }), ['SYN-2.notes']);
-  assert.deepEqual(secretMarkers({ tx_id: 'SYN-3', notes: 'api_key=abc' }), ['SYN-3.notes']);
+  assert.deepEqual(secretMarkers({ tx_id: 'SYN-2', notes: '-----BEGIN RSA PRIVATE KEY-----' }), ['notes']);
+  assert.deepEqual(secretMarkers({ tx_id: 'SYN-3', notes: 'api_key=abc', evidence: { quote: 'password: x' } }), ['notes', 'evidence.quote']);
+  assert.equal(fieldReport([['notes'], [], ['notes', 'evidence.quote']], 'credential-like text'),
+    'credential-like text in 2 kept record(s), field(s): evidence.quote, notes. Correct them in the registry and export again.');
   assert.deepEqual(secretMarkers({ tx_id: 'SYN-4', domain: 'keypass.com', notes: 'secretary of state filing; private sale' }), []);
+});
+
+test('the command refuses credential-like text and private links without repeating identifiers, domains or values', () => {
+  const dir = tmpdir('dive-export-secret-');
+  const out = path.join(dir, 'out.json');
+  for (const [extra, kind] of [
+    [{ notes_public: 'api_key=SYNTHETICVALUE123' }, /credential-like text in 1 kept record\(s\), field\(s\): notes_public\./],
+    [{ notes_public: 'see https://docs.google.com/document/d/abcdefghijklmnopqrstuvwxyz789/edit' }, /private document links in 1 kept record\(s\), field\(s\): notes_public\./],
+  ]) {
+    const input = path.join(dir, 'in.json');
+    fs.writeFileSync(input, JSON.stringify([row(1, { ...SALE, domain: 'diagnosticname.com', ...extra })]));
+    const res = cli('scripts/dive/export_package.mjs', ['--input', input, '--target', 'private', '--out', out, '--allow', 'SYN-TX-0001', '--synthetic', ...COMMON]);
+    assert.equal(res.status, 1, 'the export is refused');
+    assert.match(res.stderr, kind);
+    assert.doesNotMatch(res.stdout + res.stderr, /SYN-TX-0001|diagnosticname|SYNTHETICVALUE123|abcdefghijklmnopqrstuvwxyz789|docs\.google/);
+    assert.equal(fs.existsSync(out), false, 'no package is written');
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
 });
