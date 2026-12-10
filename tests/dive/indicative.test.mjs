@@ -1,11 +1,11 @@
 // Indicative monetary estimate: synthetic anchors only (never production evidence).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { indicativeEstimate, roundSig, selectAnchor } from '../../js/dive/indicative.js';
+import { indicativeEstimate, roundSig, selectAnchor, anchorProblem } from '../../js/dive/indicative.js';
 import { indicativeView } from '../../js/dive/valuation.js';
 
 const SYN = (over = {}) => ({ id: 'synthetic-com', source: 'synthetic test fixture', synthetic: true, rights_status: 'SYNTHETIC',
-  price_basis: 'completed_sale_gross', market_side: 'retail', segment: { extension: 'com' }, n: 500,
+  price_basis: 'completed_sale_gross', market_side: 'retail', segment: { extension: 'com' }, n: 500, period: '2025', sample: { provenance: 'synthetic' },
   quantiles: { p10: 700, p25: 1500, p50: 3200, p75: 8000, p90: 21000 }, ...over });
 const base = (over = {}) => ({ identity: { suffix: 'com' }, lexicalStatus: 'compound', extensionClass: 'legacy_gtld', profileLevel: 'moderate', dimensions: [], ...over });
 
@@ -24,12 +24,38 @@ test('the profile picks a position inside the anchor; nothing is multiplied', ()
   for (const r of [s, m, l]) { assert.ok(r.low >= 700 && r.high <= 21000); assert.ok(r.low <= r.central && r.central <= r.high); }
 });
 
-test('young high-potential vs old weak: registration age and other-extension registrations do not change the figure', () => {
-  const young = indicativeEstimate(base({ profileLevel: 'strong', registrationAgeYears: 1, otherExtensions: 0 }), [SYN()]);
-  const old = indicativeEstimate(base({ profileLevel: 'limited', registrationAgeYears: 28, otherExtensions: 40 }), [SYN()]);
+test('young high-potential vs old weak: context is reported, not applied', () => {
+  const young = indicativeEstimate(base({ profileLevel: 'strong', context: { registrationAgeYears: 1, otherExtensionsRegistered: 0, otherExtensionsChecked: 20 } }), [SYN()]);
+  const old = indicativeEstimate(base({ profileLevel: 'limited', context: { registrationAgeYears: 28, otherExtensionsRegistered: 18, otherExtensionsChecked: 20 } }), [SYN()]);
   assert.ok(young.central > old.central);
-  const sameProfile = indicativeEstimate(base({ profileLevel: 'moderate', otherExtensions: 60 }), [SYN()]);
-  assert.equal(sameProfile.central, indicativeEstimate(base({ profileLevel: 'moderate', otherExtensions: 0 }), [SYN()]).central);
+  const age = old.contextSignals.find(c => c.signal === 'Current registration age');
+  assert.match(age.observation, /28 years/); assert.equal(age.applied, false);
+  const without = indicativeEstimate(base({ profileLevel: 'limited' }), [SYN()]);
+  assert.equal(old.central, without.central);
+  assert.equal(without.contextSignals.find(c => c.signal === 'Same name on other extensions').observation, 'not checked');
+});
+
+test('an exact market side is preferred to a mixed one regardless of sample size; mixed is labelled', () => {
+  const mixedBig = SYN({ id: 'mixed', market_side: 'mixed', n: 5000, quantiles: { p10: 100, p25: 200, p50: 400, p75: 900, p90: 2000 } });
+  const retailSmall = SYN({ id: 'retail', n: 40 });
+  const r = indicativeEstimate(base(), [mixedBig, retailSmall]);
+  assert.equal(r.anchor.id, 'retail'); assert.equal(r.marketSide, 'retail');
+  const w = indicativeEstimate(base(), [mixedBig, retailSmall], { side: 'wholesale' });
+  assert.equal(w.anchor.id, 'mixed'); assert.equal(w.marketSide, 'mixed');
+  assert.match(w.marketLabel, /does not separate/);
+  assert.ok(w.assumptions.some(a => /mixed-market/.test(a)));
+});
+
+test('anchors with a median only, non-finite values, a non-sale basis or no provenance are set aside with a reason', () => {
+  assert.match(anchorProblem(SYN({ quantiles: { p50: 3000 } })), /only a median/);
+  assert.match(anchorProblem(SYN({ quantiles: { p10: 1, p25: 2, p50: 3, p75: 4, p90: Infinity } })), /finite/);
+  assert.match(anchorProblem(SYN({ quantiles: { p10: NaN, p25: 2, p50: 3, p75: 4, p90: 5 } })), /finite/);
+  assert.match(anchorProblem(SYN({ price_basis: 'asking_price' })), /not a completed sale/);
+  assert.match(anchorProblem(SYN({ sample: undefined })), /provenance/);
+  assert.match(anchorProblem(SYN({ n: 0 })), /sample size/);
+  const r = indicativeEstimate(base(), [SYN({ id: 'median-report', quantiles: { p50: 3000 } })]);
+  assert.equal(r.state, 'no_anchor');
+  assert.deepEqual(r.setAside.map(x => x.id), ['median-report']);
 });
 
 test('a broader segment is used only with a wider range and is reported', () => {
@@ -50,7 +76,9 @@ test('figures are withheld unless the gate is open and the anchor is cleared', (
   const open = { release_authorized: true, validation_status: 'ACCEPTED' };
   const v1 = indicativeView(syn, open);
   assert.equal(v1.state, 'withheld'); assert.equal(v1.central, undefined); assert.equal(v1.low, undefined);
-  const cleared = indicativeEstimate(base(), [SYN({ synthetic: false, rights_status: 'CLEARED' })]);
+  const noUrl = indicativeEstimate(base(), [SYN({ synthetic: false, rights_status: 'CLEARED' })]);
+  assert.equal(noUrl.releasable, false);
+  const cleared = indicativeEstimate(base(), [SYN({ synthetic: false, rights_status: 'CLEARED', source_url: 'https://example.org/report' })]);
   assert.equal(indicativeView(cleared, { release_authorized: false, validation_status: 'ACCEPTED' }).central, undefined);
   assert.equal(indicativeView(cleared, { release_authorized: true, validation_status: 'NOT_STARTED' }).central, undefined);
   assert.equal(indicativeView(cleared, open).central, 3200);

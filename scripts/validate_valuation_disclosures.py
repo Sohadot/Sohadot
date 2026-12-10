@@ -26,6 +26,7 @@ Exits 0 and prints PASS if valid, otherwise prints each violation prefixed
 """
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -144,6 +145,12 @@ def check_calibration(errors, calibration=None):
     for a in ind.get("anchors") or []:
         if a.get("synthetic") or a.get("rights_status") != "CLEARED":
             errors.append(f"calibration.json: indicative anchor {a.get('id')!r} is synthetic or not rights-cleared")
+        q = a.get("quantiles") or {}
+        vals = [q.get(k) for k in ("p10", "p25", "p50", "p75", "p90")]
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in vals) or vals != sorted(vals):
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} needs a complete, finite, increasing distribution (a median alone is not one)")
+        if a.get("price_basis") not in ("completed_sale_gross", "completed_sale_net") or not (a.get("sample") or {}).get("provenance") or not a.get("source_url"):
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} needs a completed-sale price basis, sample provenance and a source URL")
     if ind.get("release_authorized") and ind.get("validation_status") != "ACCEPTED":
         errors.append("calibration.json: indicative price released without an ACCEPTED validation")
     if cal.get("status") == "INACTIVE":

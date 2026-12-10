@@ -139,7 +139,14 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
     indicative: (() => {
       const cfg = calibrationConfig?.indicative;
       if (identity.status === 'reserved' || !cfg) return null;
-      const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions };
+      const xs = crossTld?.summary;
+      const context = {
+        registrationAgeYears: ctx.registration?.currentRegistrationAgeYears ?? null,
+        otherExtensionsRegistered: xs && xs.checked ? xs.registered : null,
+        otherExtensionsChecked: xs && xs.checked ? xs.checked : null,
+        developmentStage: development?.stage || null,
+      };
+      const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions, context };
       return { method: cfg.method_version, gate: cfg.release_gate,
         retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail' }), cfg),
         wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale' }), cfg) };

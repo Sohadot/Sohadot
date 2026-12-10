@@ -347,7 +347,7 @@ function indicativeLine(ind) {
   if (!r) return 'Not applicable';
   if (r.state === 'no_anchor') return 'Not available yet: no cleared price distribution exists for names like this one.';
   if (r.state === 'withheld') return 'Not released: the method has not yet passed independent validation.';
-  if (r.released) return `About $${r.central.toLocaleString('en-US')} (range $${r.low.toLocaleString('en-US')} – $${r.high.toLocaleString('en-US')}), an indication, not an appraisal`;
+  if (r.released) return `About $${r.central.toLocaleString('en-US')} (range $${r.low.toLocaleString('en-US')} – $${r.high.toLocaleString('en-US')}), ${r.marketLabel}; an indication, not an appraisal`;
   return 'Not available';
 }
 
@@ -360,7 +360,7 @@ function renderIndicative(ind) {
       <div class="vb-sub">${esc(ind.gate)}</div>
       ${r.reason ? `<p class="dv-src">${esc(r.reason)}</p>` : ''}
       ${r.remediation?.length ? `<p class="dv-src"><strong>What is needed:</strong></p>${list(r.remediation, esc)}` : ''}
-      ${r.released ? `${list(r.assumptions, esc)}${list(r.limitations, esc)}` : ''}
+      ${r.released ? `${list(r.assumptions, esc)}${list(r.limitations, esc)}${list(r.contextSignals || [], c => `<strong>${esc(c.signal)}</strong>: ${esc(c.observation)} <span class="dv-src">${esc(c.couldIndicate)} ${esc(c.why)}</span>`)}` : ''}
     </div>`;
 }
 
