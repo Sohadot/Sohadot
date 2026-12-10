@@ -66,3 +66,100 @@ test('strategic summary uses correct articles and shows IDN labels as written', 
   assert.match((await e.analyze('4567.com', { now: NOW })).summary, /^4567\.com is a numeric name\./);
   assert.match((await e.analyze('münchen.de', { now: NOW })).summary, /^münchen\.de reads as “münchen”\./);
 });
+
+test('a plural is not hidden by an unranked proper-noun entry; the name reading is kept as an alternative', async () => {
+  const e = await engine();
+  const r = await e.analyze('banks.com', { now: NOW });
+  const seg = r.lexical.segments[0];
+  assert.equal(seg.lemma, 'bank');
+  assert.equal(seg.alternative.category, 'noun.person');
+  assert.ok(r.semantic.industries.some(i => i.id === 'finance'));
+  assert.ok(!r.semantic.industries.some(i => i.id === 'science'));
+  assert.ok(r.lexical.interpretations.some(t => /also listed as a person name/.test(t)));
+  // A ranked exact entry is never replaced by a base form.
+  const news = await e.analyze('news.com', { now: NOW });
+  assert.equal(news.lexical.segments[0].lemma, 'news');
+});
+
+test('a word that names a subject field belongs to it; new industry families are linked by whole words only', async () => {
+  const e = await engine();
+  const field = async (d) => (await e.analyze(d, { now: NOW })).semantic.industries.map(i => i.id);
+  assert.ok((await field('medicine.org')).includes('health'));
+  assert.ok((await field('law.com')).includes('legal'));
+  assert.ok((await field('sapphire.com')).includes('jewelry'));
+  assert.ok((await field('shoes.com')).includes('fashion'));
+  // Ambiguous words are not forced into a family, and substrings never link.
+  assert.ok(!(await field('watch.com')).includes('jewelry'));
+  assert.ok(!(await field('ring.com')).includes('jewelry'));
+  assert.ok(!(await field('gemini.com')).includes('jewelry'));
+});
+
+test('a regular foreign plural is recognised only as a whole label, including umlauts written either way', async () => {
+  for (const name of ['bücher.de', 'buecher.de']) {
+    const lx = (await analyze(name)).lexical;
+    assert.equal(lx.status, 'multilingual_word', name);
+    assert.equal(lx.segments.length, 1, name);
+    assert.equal(lx.segments[0].lemma, 'buch', name);
+    assert.ok(lx.segments[0].inflected && /low confidence/.test(lx.segments[0].sources.join(' ')), name);
+  }
+  // Inside a split, an inflected foreign form is not accepted: "asili" (an Italian plural)
+  // must not break "liaison".
+  const mixed = (await analyze('asiliaison.com')).lexical;
+  assert.deepEqual(mixed.segments.map(s => s.text), ['asi', 'liaison']);
+  // English words and their own inflections keep their English reading.
+  assert.equal((await analyze('kinder.com')).lexical.segments[0].multilingual, false);
+});
+
+test('an interior "n" between two words is a possible "and", labelled as uncertain and carrying no meaning', async () => {
+  const r = await analyze('biontech.com');
+  assert.deepEqual(r.lexical.segments.map(s => s.text), ['bio', 'n', 'tech']);
+  const n = r.lexical.segments[1];
+  assert.equal(n.kind, 'connector');
+  assert.ok(r.lexical.interpretations.some(t => /may be a contraction of "and".*uncertain/.test(t)));
+  assert.ok(!r.semantic.meanings.some(m => m.word === 'n'), 'the connector is not given a dictionary sense');
+  // A single letter at the start or end is not a connector.
+  const lead = (await analyze('nbot.com')).lexical.segments;
+  assert.ok(!lead.some(s => s.kind === 'connector'));
+});
+
+test('a listed foreign word gets a curated English equivalent and links to industries through it', async () => {
+  const k = await analyze('kaffee.de');
+  assert.equal(k.lexical.status, 'multilingual_word');
+  const m = k.semantic.meanings.find(x => x.word === 'kaffee');
+  assert.equal(m.category, 'translation');
+  assert.match(m.gloss, /German for "coffee"/);
+  assert.ok(k.semantic.industries.some(i => i.id === 'food' && i.evidence.some(e => /German for "coffee"/.test(e.via))));
+  // A regular plural reaches its listed base.
+  assert.ok((await analyze('bücher.de')).semantic.industries.some(i => i.id === 'media'));
+  // Words in compounds translate the same way.
+  const c = await analyze('kaffeehaus.de');
+  assert.deepEqual(c.lexical.segments.map(s => s.text), ['kaffee', 'haus']);
+  // An English word keeps its English reading even when a language lists the same spelling.
+  const v = await analyze('salute.it');
+  assert.ok(!v.semantic.meanings.some(x => x.category === 'translation'));
+});
+
+test('the most used sense leads across parts of speech, and an unlinked meaning is not called narrow', async () => {
+  // "do" is overwhelmingly a verb in tagged corpora; its rare noun "party" sense must not lead.
+  const r = await analyze('goddessdo.com');
+  const m = r.semantic.meanings.find(x => x.word === 'do');
+  assert.equal(m.gloss, 'engage in');
+  assert.doesNotMatch(JSON.stringify(r.semantic.meanings), /uproarious party/);
+  // Nouns whose noun sense is the common one keep it.
+  assert.match((await analyze('applebox.com')).semantic.meanings.find(x => x.word === 'box').gloss, /container/);
+  // No linked industry is not evidence of a narrow market: breadth is undetermined and liquidity treats it as unknown.
+  assert.equal(r.commercial.breadth.level, 'undetermined');
+  assert.equal(r.liquidity.factors.find(f => f.name === 'Buyer breadth').level, 'unknown');
+  // With half or more of the liquidity factors unassessable, no liquidity level is asserted.
+  assert.equal(r.liquidity.level, 'not determined');
+  assert.match(r.summary, /Liquidity is not determined/);
+  assert.ok(r.commercial.useCases.every(u => !/\ba [aeiou]/i.test(u.useCase)), JSON.stringify(r.commercial.useCases));
+});
+
+test('phrase coherence uses every part of speech a word can take, not only its leading sense', async () => {
+  // "trust" leads with its verb sense but is also a noun, so "trust path" is a modifier + noun phrase.
+  const r = await analyze('trustpath.com');
+  assert.equal(r.semantic.meanings.find(m => m.word === 'trust').gloss, 'have confidence or faith in');
+  assert.equal(r.semantic.coherence.level, 'coherent');
+  assert.ok(r.lexical.segments.find(s => s.text === 'trust').posAll.includes('n'));
+});

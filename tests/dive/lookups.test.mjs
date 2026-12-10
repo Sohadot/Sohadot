@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { data, engine, mockResponse, NOW } from './helpers.mjs';
 import { lookupRegistration, RequestLimiter, parseRdapDomain } from '../../js/dive/registration.js';
-import { analyzeCrossTld, adoptionSummary, extensionSet } from '../../js/dive/crosstld.js';
+import { analyzeCrossTld, adoptionSummary, extensionSet, extensionPlan } from '../../js/dive/crosstld.js';
 
 const rdapBody = {
   objectClassName: 'domain', ldhName: 'PAINT.COM', status: ['client transfer prohibited', 'pending delete'],
@@ -64,7 +64,9 @@ test('cross-TLD: states and usage are observational; DNS absence is not availabi
   assert.equal(by.org.usage.state, 'parked');
   assert.equal(by.io.registration.state, 'rate_limited');
   assert.equal(by.xyz.registration.state, 'no_record');
-  assert.equal(by.de.registration.state, 'unsupported');
+  // .de has no public RDAP service; DNS shows no delegation, which is reported without implying availability.
+  assert.equal(by.de.registration.state, 'not_in_dns');
+  assert.match(by.de.registration.message, /does not show that the name is available/);
   assert.equal(ct.usageProbe, 'not_activated');
   assert.match(ct.summary.caution, /no price effect/);
   assert.equal(adoptionSummary([]).registrationLevel, 'not_determined');
@@ -110,4 +112,170 @@ test('optional files are not requested when known to be absent', async () => {
   assert.deepEqual(await src.wordnetShard('xq'), {});
   assert.ok((await src.wordnetShard('pa')).paint);
   assert.ok(!requested.some(p => /aggregate-stats|wordnet\/xq/.test(p)), requested.join(', '));
+});
+
+test('registration lifecycle, re-registration and transfer events are read without overstating them', async () => {
+  const { parseRdapDomain, lifecycleOf } = await import('../../js/dive/registration.js');
+  const now = new Date('2026-12-09T00:00:00Z');
+  assert.equal(lifecycleOf(['pending delete'], null, now).stage, 'pending_delete');
+  assert.equal(lifecycleOf(['redemption period'], null, now).stage, 'redemption');
+  assert.equal(lifecycleOf(['client hold'], '2027-01-01T00:00:00Z', now).stage, 'on_hold');
+  assert.equal(lifecycleOf(['auto renew period'], null, now).stage, 'grace');
+  assert.equal(lifecycleOf(['active'], '2026-01-01T00:00:00Z', now).stage, 'past_expiry');
+  const act = lifecycleOf(['client transfer prohibited'], '2027-12-09T00:00:00Z', now);
+  assert.equal(act.stage, 'active');
+  assert.equal(act.expiresInDays, 365);
+  assert.match(act.meaning, /locked/);
+  const facts = parseRdapDomain({ objectClassName: 'domain', status: ['active'], events: [
+    { eventAction: 'registration', eventDate: '2015-03-01T00:00:00Z' },
+    { eventAction: 'reregistration', eventDate: '2015-03-01T00:00:00Z' },
+    { eventAction: 'transfer', eventDate: '2020-06-01T00:00:00Z' },
+  ] }, { now });
+  assert.equal(facts.reregistered.slice(0, 4), '2015');
+  assert.equal(facts.transferred.slice(0, 4), '2020');
+});
+
+test('history handles one-sided date bounds, unknown registry states and reported versus verified sales', async () => {
+  const { registrationHistory } = await import('../../js/dive/registration.js');
+  const reg = { state: 'registered', created: '2012-05-01T00:00:00Z' };
+  const sale = (lo, hi, extra = {}) => ({ tx_id: 'SYN-TX-0001', domain: 'example-history.com', date_bounds: { lo, hi }, source_reference: { title: 'synthetic source' }, ...extra });
+  const noNull = h => assert.ok(!/null|undefined|NaN/.test(JSON.stringify([h.facts, h.interpretations, h.gaps])), JSON.stringify(h));
+  // Upper bound only, before the current registration: it predates it, without claiming continuity.
+  const upperBefore = registrationHistory(reg, [sale(null, '2008-06')]);
+  assert.equal(upperBefore.relation, 'evidence_predates_current_registration');
+  assert.match(upperBefore.facts.map(f => f.fact).join(' '), /on or before 2008-06/);
+  assert.match(upperBefore.interpretations[0], /Whether it stayed registered in between is not established/);
+  // Upper bound only, after the start: the order cannot be determined.
+  assert.equal(registrationHistory(reg, [sale(null, '2015-01')]).relation, 'undetermined');
+  // Lower bound only: after the start it is within; before the start it is undetermined.
+  assert.equal(registrationHistory(reg, [sale('2013-02', null)]).relation, 'evidence_within_current_registration');
+  const lowerOpen = registrationHistory(reg, [sale('2005-03', null)]);
+  assert.equal(lowerOpen.relation, 'undetermined');
+  assert.match(lowerOpen.interpretations[0], /on or after 2005-03/);
+  assert.ok(lowerOpen.gaps.some(g => /lower or upper bound/.test(g)));
+  // An undated sale is never placed in time, and no "between ... and null" text appears anywhere.
+  const undated = registrationHistory(reg, [sale(null, null)]);
+  assert.equal(undated.relation, 'unknown');
+  assert.equal(undated.earliestDocumented, null);
+  assert.ok(undated.gaps.some(g => /no usable date/.test(g)));
+  for (const h of [upperBefore, lowerOpen, undated]) noNull(h);
+  // Unknown registry states: no creation date is assumed and the state is named.
+  for (const state of ['error', 'rate_limited', 'unsupported']) {
+    const h = registrationHistory({ state }, [sale('2005-01', '2005-12')]);
+    assert.equal(h.relation, 'unknown');
+    assert.ok(h.gaps.some(g => g.includes(state.replace(/_/g, ' '))), h.gaps.join(' | '));
+    noNull(h);
+  }
+  const noCreated = registrationHistory({ state: 'registered', created: null }, [sale('2005-01', '2005-12')]);
+  assert.equal(noCreated.relation, 'unknown');
+  assert.ok(noCreated.gaps.some(g => /does not publish a creation date/.test(g)));
+  // Reported and verified sales keep distinct wording.
+  const reported = registrationHistory(reg, [sale('2005-01', '2005-12', { evidence_status: 'REPORTED' })]);
+  assert.equal(reported.earliestDocumented.kind, 'reported sale');
+  assert.match(reported.facts[1].fact, /reported sale .*not independently verified/);
+  assert.match(reported.interpretations[0], /^A reported sale/);
+  const verified = registrationHistory(reg, [sale('2005-01', '2005-12', { evidence_status: 'VERIFIED' })]);
+  assert.equal(verified.earliestDocumented.kind, 'verified sale');
+  assert.doesNotMatch(verified.facts[1].fact, /not independently verified/);
+  assert.match(verified.interpretations[0], /^A verified sale/);
+});
+
+test('history sets documented sales against the current registration and never calls the creation date the first registration', async () => {
+  const { registrationHistory } = await import('../../js/dive/registration.js');
+  const reg = { state: 'registered', created: '2012-05-01T00:00:00Z' };
+  const sale = (from, to) => ({ tx_id: 'SYN-1', domain: 'example-history.com', date_bounds: { lo: from, hi: to }, source_reference: { title: 'synthetic source' } });
+  const before = registrationHistory(reg, [sale('2005-01', '2005-12')]);
+  assert.equal(before.relation, 'evidence_predates_current_registration');
+  assert.match(before.interpretations[0], /held before the current record began/);
+  assert.equal(registrationHistory(reg, [sale('2018-02', '2018-02')]).relation, 'evidence_within_current_registration');
+  assert.equal(registrationHistory(reg, [sale('2012-01', '2012-12')]).relation, 'overlapping');
+  const none = registrationHistory({ state: 'not_requested' }, []);
+  assert.equal(none.relation, 'unknown');
+  assert.ok(none.gaps.some(g => /first-ever registration date is not established/.test(g)));
+  for (const h of [before, none]) assert.ok(!JSON.stringify(h).includes('first registered on'));
+  // The engine attaches a history to every report, before and after lookups.
+  const e = await engine();
+  assert.ok((await e.analyze('voices.com', { now: NOW })).history);
+});
+
+test('extensions are chosen from the name\'s meaning, language, places and script, each with its reason', async () => {
+  const e = await engine();
+  const plan = async d => { const r = await e.analyze(d, { now: NOW }); return { r, p: await extensionPlan(r.identity, r.semantic, e.data, null, r.lexical) }; };
+  const why = (p, ext) => p.find(x => x.extension === ext)?.reasons.map(r => r.kind) || [];
+  const k = (await plan('kaffee.de')).p;
+  assert.deepEqual(why(k, 'food'), ['industry']);
+  assert.ok(why(k, 'at').includes('language') && why(k, 'ch').includes('language'));
+  assert.ok(!k.some(x => x.extension === 'de'), 'the queried extension is not repeated');
+  const law = (await plan('lawyers.com')).p;
+  assert.ok(law.find(x => x.extension === 'law').reasons[0].text.includes('restricted'));
+  assert.ok(why((await plan('germanycars.com')).p, 'de').includes('place'));
+  const idn = (await plan('xn--mgbh0fb.com')).p;
+  assert.ok(idn.some(x => x.extension === 'xn--wgbh1c' && why(idn, 'xn--wgbh1c').includes('script')));
+  assert.ok(!(await plan('paint.com')).p.some(x => x.reasons.some(r => r.kind === 'script')), 'Latin labels get no script extensions');
+  // A user selection keeps automatic reasons where they exist and is respected as given.
+  const { r } = await plan('kaffee.de');
+  const sel = await extensionPlan(r.identity, r.semantic, e.data, ['at', 'org'], r.lexical);
+  assert.deepEqual(sel.map(x => [x.extension, x.reasons[0].kind]), [['at', 'language'], ['org', 'default']]);
+  // The list never exceeds the configured maximum, and meaning-based additions survive trimming.
+  const tld = await e.data.tld();
+  assert.ok(k.length <= tld.cross_tld.max_extensions);
+});
+
+test('registry lookups fall back to DNS delegation, retry once, and space requests to one host', async () => {
+  const { lookupRegistration, RequestLimiter, dnsDelegation } = await import('../../js/dive/registration.js');
+  const e = await engine();
+  const ns = name => ({ Status: 0, Answer: [{ name: name + '.', type: 2, data: 'ns1.example.net.' }] });
+  // Unsupported extension, delegated in DNS: registered, without invented dates or registrar.
+  const delegated = await lookupRegistration('example-dns.de', e.data, { fetchImpl: async url => mockResponse(200, ns('example-dns.de')), now: NOW });
+  assert.equal(delegated.state, 'registered_dns');
+  assert.equal(delegated.created, undefined);
+  assert.equal(delegated.registrar, undefined);
+  assert.match(delegated.registryNote, /No public RDAP service/);
+  // A registry that fails twice (network error) falls back to DNS; one retry is made first.
+  let calls = 0;
+  const failing = async url => {
+    if (url.includes('cloudflare-dns.com')) return mockResponse(200, { Status: 3 });
+    calls++; throw new TypeError('Failed to fetch');
+  };
+  const r = await lookupRegistration('example-dns.io', e.data, { fetchImpl: failing, retryDelayMs: 1, now: NOW });
+  assert.equal(calls, 2);
+  assert.equal(r.state, 'not_in_dns');
+  assert.match(r.registryNote, /Could not reach/);
+  // A failure that is followed by a successful retry is an ordinary answer.
+  let n = 0;
+  const flaky = async url => (++n === 1 ? Promise.reject(new TypeError('Failed to fetch')) : mockResponse(404, {}));
+  assert.equal((await lookupRegistration('example-dns.io', e.data, { fetchImpl: flaky, retryDelayMs: 1, now: NOW })).state, 'no_record');
+  // An unclear DNS answer leaves the registry's own state unchanged.
+  assert.equal(await dnsDelegation('x.de', { fetchImpl: async () => mockResponse(500, {}) }), 'unknown');
+  const unknown = await lookupRegistration('example-dns.de', e.data, { fetchImpl: async () => mockResponse(500, {}), now: NOW });
+  assert.equal(unknown.state, 'unsupported');
+  // Concurrent requests to one host are spaced, not sent together.
+  // With the clock standing still, each later request must wait for its own reserved slot.
+  const waits = [];
+  const lim = new RequestLimiter({ minGapMs: 700, now: () => 0, sleep: async ms => { waits.push(ms); } });
+  await Promise.all([1, 2, 3].map(() => lim.run('rdap.example', async () => null)));
+  assert.deepEqual(waits.sort((a, b) => a - b), [700, 1400]);
+  // Another host is not held back by the first.
+  await lim.run('rdap.other.example', async () => null);
+  assert.equal(waits.length, 2);
+});
+
+test('the earliest web capture is historical evidence, never the first registration', async () => {
+  const { archiveEarliest, registrationHistory } = await import('../../js/dive/registration.js');
+  const found = await archiveEarliest('example-history.com', { fetchImpl: async () => mockResponse(200, { archived_snapshots: { closest: { available: true, status: '200', timestamp: '20010202025900', url: 'http://web.archive.org/web/20010202025900/http://example-history.com/' } } }) });
+  assert.equal(found.state, 'found');
+  assert.equal(found.date, '2001-02-02');
+  assert.match(found.url, /^https:\/\/web\.archive\.org\//);
+  assert.equal((await archiveEarliest('x.com', { fetchImpl: async () => mockResponse(200, { archived_snapshots: {} }) })).state, 'none');
+  assert.equal((await archiveEarliest('x.com', { fetchImpl: async () => mockResponse(200, { archived_snapshots: {}, error: { code: 'timeout' } }) })).state, 'unknown');
+  assert.equal((await archiveEarliest('x.com', { fetchImpl: async () => { throw new TypeError('Failed to fetch'); } })).state, 'unknown');
+  // A capture before the current registration is reported as earlier use, without claiming continuity or a first registration.
+  const h = registrationHistory({ state: 'registered', created: '2012-05-01T00:00:00Z' }, [], found);
+  assert.equal(h.relation, 'evidence_predates_current_registration');
+  assert.equal(h.firstRegistration.established, false);
+  assert.ok(h.facts.some(f => /Earliest web capture of the name: 2001-02-02/.test(f.fact)));
+  assert.match(h.interpretations.join(' '), /Whether it stayed registered in between is not established/);
+  assert.ok(h.gaps.some(g => /not when it was first registered/.test(g)));
+  // Without a capture, nothing is inferred.
+  assert.ok(registrationHistory({ state: 'registered', created: '2012-05-01T00:00:00Z' }, [], { state: 'none' }).gaps.some(g => /says nothing about its registration history/.test(g)));
 });

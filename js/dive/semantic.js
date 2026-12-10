@@ -19,6 +19,9 @@ const FUNCTION_OF_LEXNAME = {
   'noun.relation': 'relation', 'noun.shape': 'shape', 'noun.motive': 'motive', 'noun.Tops': 'general concept',
 };
 
+const LANGUAGE = { de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese' };
+const translationText = tr => tr.map(t => `${LANGUAGE[t.lang] || t.lang} for "${t.english}"`).join('; ');
+
 export async function analyzeSemantic(identity, lexical, data) {
   const lex = await data.lexicon();
   const tld = await data.tld();
@@ -36,6 +39,9 @@ export async function analyzeSemantic(identity, lexical, data) {
     } else if (w.acronym) {
       out.meanings.push({ word: w.text, lemma: w.text, gloss: w.acronym, category: 'acronym', source: 'DIVE acronym list' });
       out.facts.push({ fact: `${w.text.toUpperCase()}: commonly ${w.acronym}`, source: 'DIVE acronym list' });
+    } else if (w.translation) {
+      out.meanings.push({ word: w.text, lemma: w.lemma, gloss: translationText(w.translation), category: 'translation', translation: w.translation, source: lex.translationSource });
+      out.facts.push({ fact: `"${w.lemma}": ${translationText(w.translation)}`, source: lex.translationSource });
     } else if (w.geo) {
       out.meanings.push({ word: w.text, lemma: w.text, gloss: `place name (${w.geo})`, category: 'place', source: 'DIVE geography list' });
     } else if (w.given || w.surname) {
@@ -61,6 +67,21 @@ export async function analyzeSemantic(identity, lexical, data) {
     let direct = false;
     for (const key of new Set([w.text, w.lemma])) {
       for (const id of lex.keywordIndex.get(key) || []) { add(id, w.text, `"${key}" is an industry term`, 'direct'); direct = true; }
+    }
+    // A word that is itself the name of a WordNet subject field ("medicine", "law", "music")
+    // belongs to that field directly; WordNet does not list a field as its own topic.
+    if (!direct && !w.acronym) {
+      for (const key of new Set([w.text, w.lemma])) {
+        for (const id of lex.topicIndex.get(key) || []) { add(id, w.text, `"${key}" names the WordNet subject field "${key}"`, 'direct'); direct = true; }
+      }
+    }
+    // A foreign word links through its curated English equivalent, by the same rules.
+    if (!direct && w.translation) {
+      for (const t of w.translation) {
+        for (const id of new Set([...(lex.keywordIndex.get(t.english) || []), ...(lex.topicIndex.get(t.english) || [])])) {
+          add(id, w.text, `"${w.lemma}" is ${LANGUAGE[t.lang] || t.lang} for "${t.english}"`, 'direct'); direct = true;
+        }
+      }
     }
     // A word with a commercial industry term takes that sense; WordNet topics
     // of other senses ("bank" as sloping land) are not added on top.
@@ -120,7 +141,7 @@ export async function analyzeSemantic(identity, lexical, data) {
   const unknown = (lexical.segments || []).filter(s => s.kind === 'unknown').length;
   if (!words.length) out.clarity = { level: 'opaque', reason: 'no recognised words: meaning must be built by the user' };
   else if (lexical.ambiguity?.ambiguous) out.clarity = { level: 'ambiguous', reason: `alternative readings: ${lexical.ambiguity.readings.map(r => `"${r}"`).join(', ')}` };
-  else if (words.every(w => !w.senses.length && !w.acronym && !w.geo && !w.given && !w.surname && !lex.keywordIndex.has(w.text))) out.clarity = { level: 'obscure', reason: 'attested in a word list, but no definition is available in the bundled dictionary' };
+  else if (words.every(w => !w.senses.length && !w.acronym && !w.geo && !w.given && !w.surname && !w.translation && !lex.keywordIndex.has(w.text))) out.clarity = { level: 'obscure', reason: 'attested in a word list, but no definition is available in the bundled dictionary' };
   else if (unknown) out.clarity = { level: 'partial', reason: 'part of the name is not a recognised word' };
   else if (words.length === 1 && head?.senses.length >= 2 && new Set(head.senses.map(s => s.lexname)).size >= 2 && !head.common) out.clarity = { level: 'ambiguous', reason: 'several unrelated dictionary senses' };
   else out.clarity = { level: 'clear', reason: words.length > 1 ? 'every part is a recognised word' : 'a recognised single word' };
@@ -140,12 +161,15 @@ export async function analyzeSemantic(identity, lexical, data) {
 
   // Naming coherence for multi-word names.
   if (words.length >= 2) {
+    // A phrase pattern is judged on what each word can be (any of its parts of speech), so a
+    // noun used as a modifier ("trust path") is not misread because its commonest sense is a verb.
+    const can = words.map(w => new Set(w.posAll?.length ? w.posAll : [w.senses[0]?.pos || (w.acronym || w.geo ? 'n' : '?')]));
     const poss = words.map(w => w.senses[0]?.pos || (w.acronym ? 'n' : w.geo ? 'n' : '?'));
-    const headPos = poss[poss.length - 1];
+    const isMod = c => c.has('a') || c.has('s') || c.has('n');
     let level, reason;
     if (words.length > 3) { level = 'weak'; reason = 'more than three words'; }
-    else if (headPos === 'n' && poss.slice(0, -1).every(p => ['a', 's', 'n'].includes(p))) { level = 'coherent'; reason = 'modifier + noun phrase'; }
-    else if (poss[0] === 'v' && headPos === 'n') { level = 'coherent'; reason = 'verb + object phrase'; }
+    else if (can[can.length - 1].has('n') && can.slice(0, -1).every(isMod)) { level = 'coherent'; reason = 'modifier + noun phrase'; }
+    else if (can[0].has('v') && can[can.length - 1].has('n')) { level = 'coherent'; reason = 'verb + object phrase'; }
     else { level = 'loose'; reason = 'the words do not form a standard phrase pattern'; }
     out.coherence = { level, reason, pattern: poss.join('+') };
   }
@@ -166,6 +190,6 @@ export async function analyzeSemantic(identity, lexical, data) {
   if (out.industries.length) {
     out.interpretations.push(`Relates to ${out.industries.map(i => `${i.label} (${i.evidence.map(e => e.via).join('; ')})`).join(', ')}.`);
   }
-  out.limitations.push('Meanings come from WordNet 3.0 (English). Industry links use a curated term list and WordNet topic labels; they describe plausible relevance, not demand.');
+  out.limitations.push('Meanings come from WordNet 3.0 (English); foreign words are given a curated English equivalent where one is listed, not a full definition. Industry links use a curated term list and WordNet topic labels; they describe plausible relevance, not demand.');
   return out;
 }

@@ -22,6 +22,15 @@ const MORPH_RULES = [
   ['er', ''], ['er', 'e'], ['est', ''], ['est', 'e'], ['ly', ''],
 ];
 
+// Regular plural and inflection endings of the languages in the common-word list
+// (fr, es, de, it, pt), applied only to a word that nothing else recognises and only
+// when the remaining base is itself on that list. German umlauts reach this point with
+// their diacritics removed ("bücher" -> "bucher") or written out ("buecher").
+const FOREIGN_FORM_RULES = [
+  ['nen', ''], ['en', ''], ['er', ''], ['es', ''], ['n', ''], ['e', ''], ['s', ''], ['x', ''],
+  ['i', 'o'], ['e', 'a'],
+];
+
 export function characterProfile(label) {
   const chars = Array.from(label);
   const letters = chars.filter(c => /[a-z]/.test(c)).length;
@@ -98,6 +107,23 @@ export class Lexicon {
     } else if (entry && entry.s.length) {
       sources.push('WordNet 3.0');
     }
+    // WordNet folds proper nouns into lower case: "banks" is listed only as a person (the
+    // botanist), which would hide the plural of "bank". When an exact entry is unranked (no
+    // frequency) and names only a person or a place, a regular inflection whose base is a ranked
+    // common word is taken as the main reading; the proper-noun reading is kept as an alternative.
+    let alternative = null;
+    if (entry && entry.s.length && !entry.f && entry.s.every(s => ['noun.person', 'noun.location'].includes(s[1])) && word.length > 3) {
+      for (const [suffix, repl] of MORPH_RULES) {
+        if (!word.endsWith(suffix) || word.length - suffix.length < 2) continue;
+        const base = word.slice(0, -suffix.length) + repl;
+        const be = await this.wn(base);
+        if (be && be.s.length && be.f > 0) {
+          alternative = { reading: word, gloss: entry.s[0][3] || null, category: entry.s[0][1], source: 'WordNet 3.0' };
+          entry = be; lemma = base; sources.length = 0; sources.push(`WordNet (form of "${base}")`);
+          break;
+        }
+      }
+    }
     if ((!entry || !entry.s.length) && word.length > 3) {
       for (const [suffix, repl] of MORPH_RULES) {
         if (!word.endsWith(suffix) || word.length - suffix.length < 2) continue;
@@ -109,19 +135,63 @@ export class Lexicon {
     if (entry && !entry.s.length) entry = null;
     const common = this.english.has(word);
     const extended = this.extended.has(word);
-    const multilingual = !common && !entry && this.multi.words.has(word);
+    // A curated translation is used only for a word that is not recognised as English.
+    const translation = !common && !entry ? this.lex.translations.get(word) || null : null;
+    const multilingual = !common && !entry && (this.multi.words.has(word) || !!translation);
     if (common) sources.push('common English list');
     if (extended && !entry) sources.push('extended English list');
-    if (multilingual) sources.push(`common-word list (${this.multi.languages.join('/')})`);
+    if (multilingual && this.multi.words.has(word)) sources.push(`common-word list (${this.multi.languages.join('/')})`);
+    if (translation) sources.push(`${this.lex.translationSource} (${translation.map(t => `${t.lang}: "${t.english}"`).join(', ')})`);
     const given = this.names.given.has(word), surname = this.names.surnames.has(word);
     const geo = this.lex.geo.get(word) || null;
     const acronym = this.lex.acronyms.get(word) || null;
-    if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) return null;
+    if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) {
+      // A coined name known as a commercial identity (five letters or more) is recognised as a
+      // name, so that it can be found inside a longer label. This is checked before an
+      // inflected foreign form, which is only a low-confidence reading.
+      const id = word.length >= 5 ? this.lex.knownIdentities.get(word)?.[0] : null;
+      const curated = word.length >= 5 && this.lex.famousMarks.has(word);
+      if (id || curated) return {
+        word, lemma: word, wordnet: null, common: false, extended: false, multilingual: false,
+        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0,
+        mark: id ? { label: id.label, qid: id.qid } : { label: word, qid: null },
+        sources: [id ? `known commercial identity (Wikidata ${id.qid})` : 'DIVE famous-marks indicator list'],
+      };
+      const form = this.foreignForm(word);
+      if (!form) return null;
+      const tr = this.lex.translations.get(form) || null;
+      return {
+        word, lemma: form, wordnet: null, common: false, extended: false, multilingual: true, inflected: true,
+        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0, translation: tr,
+        sources: [`form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`,
+          ...(tr ? [`${this.lex.translationSource} (${tr.map(t => `${t.lang}: "${t.english}"`).join(', ')})`] : [])],
+      };
+    }
     return {
       word, lemma, wordnet: entry, common, extended, multilingual,
-      given, surname, geo, acronym, sources,
+      given, surname, geo, acronym, sources, alternative, translation,
+      glossaryOnly: !!translation && !this.multi.words.has(word) && !extended && !given && !surname && !geo && !acronym,
       frequency: entry ? entry.f : 0,
     };
+  }
+
+  // A regular inflected form of a word on the common-word list, or null. Bases shorter
+  // than four letters are not accepted, so short fragments are not read as foreign words.
+  foreignForm(word) {
+    if (word.length < 5) return null;
+    const variants = [word];
+    const unfolded = word.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+    if (unfolded !== word) variants.push(unfolded);
+    for (const v of variants) {
+      const known = w => this.multi.words.has(w) || this.lex.translations.has(w);
+      if (v !== word && v.length >= 4 && known(v)) return v;
+      for (const [suffix, repl] of FOREIGN_FORM_RULES) {
+        if (!v.endsWith(suffix)) continue;
+        const base = v.slice(0, -suffix.length) + repl;
+        if (base.length >= 4 && base !== v && known(base)) return base;
+      }
+    }
+    return null;
   }
 
   // Cost of using `word` as one segment; lower is better. Unknown chunks are
@@ -132,12 +202,13 @@ export class Lexicon {
     if (word.length <= 2 && !info.common && !info.acronym) return 5;
     if (word.length <= 3 && !info.common && !info.wordnet && !info.acronym) return 4;
     if (info.acronym && !info.common && !info.wordnet) return 1.6;
+    if (info.mark) return 1.7;
     if (info.common) return word.length <= 2 ? 1.3 : 1;
     if (info.wordnet && info.frequency > 0) return 1.15;
     if (info.wordnet) return 1.35;
     if (info.geo || info.given || info.surname) return 1.3;
     if (info.extended) return 1.6;
-    if (info.multilingual) return 1.8;
+    if (info.multilingual) return info.inflected ? 2.1 : 1.8;
     return 3;
   }
 
@@ -146,9 +217,16 @@ export class Lexicon {
     // near-best segmentations (ambiguity).
     const n = text.length;
     const infos = new Map();
+    // An inflected foreign form, and a glossary word of under four letters known from no
+    // other list ("cha", "te"), are accepted only for the whole run: inside a split they
+    // too easily turn a fragment of an unknown word into a foreign word.
     const get = async (i, j) => {
       const key = `${i}:${j}`;
-      if (!infos.has(key)) infos.set(key, await this.lookup(text.slice(i, j)));
+      if (!infos.has(key)) {
+        const info = await this.lookup(text.slice(i, j));
+        const fragile = info?.inflected || (info?.glossaryOnly && j - i < 4);
+        infos.set(key, fragile && !(i === 0 && j === n) ? null : info);
+      }
       return infos.get(key);
     };
     const best = Array(n + 1).fill(null);
@@ -160,7 +238,9 @@ export class Lexicon {
         const word = text.slice(i, j);
         const info = await get(i, j);
         if (!info && word.length > 1 && j - i < n && !(i === 0 || j === n)) continue;
-        const c = this.segmentCost(info, word);
+        // An interior "n" between two words is read as the contraction of "and"
+        // ("rock n roll", "bio n tech"); elsewhere a single letter keeps its high cost.
+        const c = word === 'n' && i > 0 && j < n ? 3 : this.segmentCost(info, word);
         for (const prev of best[i]) candidates.push({ cost: prev.cost + c, parts: [...prev.parts, [i, j]] });
       }
       candidates.sort((a, b) => a.cost - b.cost);
@@ -170,7 +250,11 @@ export class Lexicon {
     const out = [];
     for (const cand of finals) {
       const segs = [];
-      for (const [i, j] of cand.parts) segs.push({ text: text.slice(i, j), info: await get(i, j) });
+      for (const [i, j] of cand.parts) {
+        const seg = { text: text.slice(i, j), info: await get(i, j) };
+        if (seg.text === 'n' && i > 0 && j < n) seg.connector = 'and';
+        segs.push(seg);
+      }
       out.push({ cost: Math.round(cand.cost * 100) / 100, segments: segs });
     }
     return out;
@@ -268,7 +352,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
       if (/^\d+$/.test(run)) { segments.push({ text: run, kind: 'number', info: null }); continue; }
       const segs = await lx.segment(run);
       const top = segs[0];
-      top.segments.forEach(s => segments.push({ ...s, kind: s.info ? 'word' : 'unknown' }));
+      top.segments.forEach(s => segments.push({ ...s, kind: s.connector ? 'connector' : s.info ? 'word' : 'unknown' }));
       for (const alt of segs.slice(1)) {
         const fullyKnown = alt.segments.every(s => s.info);
         if (fullyKnown && alt.cost - top.cost <= 0.7 && alt.segments.length > 0) {
@@ -304,11 +388,16 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     result.pronounceability = { level: worst.level === 'difficult' && result.segments.some(s => s.acronym) ? 'pronounceable' : worst.level, reasons: worst.reasons, basis: 'judged per word' };
   }
   knownWords.length = 0; knownWords.push(...knownWordsNow);
+  result.segments.forEach((s, i) => {
+    if (s.kind !== 'connector') return;
+    const before = result.segments[i - 1]?.text, after = result.segments[i + 1]?.text;
+    result.interpretations.push(`The single "${s.text}" between "${before}" and "${after}" may be a contraction of "${s.reading}" (as in "rock n roll"); it may also be an abbreviation. This reading is uncertain.`);
+  });
   const isSingle = result.segments.length === 1 && knownWords.length === 1;
   const knownLetters = knownWords.reduce((n, s) => n + s.text.length, 0);
   unknown = result.segments.filter(s => s.kind === 'unknown');
   const acronym = lex.acronyms.get(form);
-  const famous = lex.famousMarks.has(form);
+  const famous = lex.famousMarks.has(form) || lex.knownIdentities.has(form);
   if (acronym && !(whole && (whole.common || whole.wordnet?.f > 0))) {
     result.status = 'acronym';
     result.recognised.push({ type: 'acronym', value: form.toUpperCase(), detail: acronym, source: 'DIVE acronym list' });
@@ -380,7 +469,12 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     if (s.geo) result.recognised.push({ type: 'geographic', value: s.text, detail: s.geo, source: 'DIVE geography list' });
     if (s.acronym && result.status !== 'acronym' && s.text.length <= 5) result.recognised.push({ type: 'acronym', value: s.text.toUpperCase(), detail: s.acronym, source: 'DIVE acronym list' });
   }
-  if (famous) result.recognised.push({ type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
+  if (famous) {
+    const id = lex.knownIdentities.get(form)?.[0];
+    result.recognised.push(id
+      ? { type: 'famous_mark', value: form, detail: `matches the commercial identity "${id.label}"`, source: `Wikidata ${id.qid}` }
+      : { type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
+  }
 
   // Ambiguity: alternative full readings or senses across unrelated categories.
   const readings = [result.segments.map(s => s.text).join(' '), ...result.alternatives.map(a => a.join(' '))];
@@ -398,6 +492,9 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   if (result.register.register && result.register.register !== 'general') {
     result.interpretations.push(`Specialist ${result.register.register} vocabulary (${result.register.basis}). Specialisation is not the same as rarity.`);
   }
+  for (const seg of result.segments.filter(x => x.alternative)) {
+    result.interpretations.push(`"${seg.text}" is read as a form of "${seg.lemma}"; it is also listed as a ${seg.alternative.category === 'noun.person' ? 'person' : 'place'} name (${seg.alternative.gloss}).`);
+  }
   if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
   result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words without language identification.');
   return result;
@@ -406,14 +503,19 @@ export async function analyzeLexical(identity, data, lexicon = null) {
 function describeSegment(s, lex) {
   if (s.kind === 'number') return { text: s.text, kind: 'number', sources: ['character analysis'] };
   const info = s.info;
+  if (s.kind === 'connector') {
+    return { text: s.text, kind: 'connector', reading: s.connector, sources: [`possibly a contraction of "${s.connector}"`] };
+  }
   if (!info) return { text: s.text, kind: 'unknown', sources: [] };
   const reg = registerOf(info, lex);
   return {
-    text: s.text, kind: 'word', lemma: info.lemma,
-    common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual,
-    given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
+    text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
+    common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
+    inflected: !!info.inflected, translation: info.translation || null, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
+    // Every part of speech the word can take (WordNet), not only that of its leading sense.
+    posAll: info.wordnet ? [...(info.wordnet.p || [...new Set(info.wordnet.s.map(x => x[0]))].join(''))] : [],
     collocation: info.wordnet?.c || null,
     register: reg.register, registerBasis: reg.basis,
     rarity: rarityOf(info),

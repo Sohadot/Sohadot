@@ -549,6 +549,78 @@
    "semantic": [
     "commerce"
    ]
+  },
+  "at": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Austria"
+  },
+  "be": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Belgium"
+  },
+  "pt": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Portugal"
+  },
+  "br": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Brazil"
+  },
+  "mx": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Mexico"
+  },
+  "ar": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Argentina"
+  },
+  "xn--p1ai": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Russia",
+   "script": "Cyrillic",
+   "unicode": "рф"
+  },
+  "xn--mgbaam7a8h": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "United Arab Emirates",
+   "script": "Arabic",
+   "unicode": "امارات"
+  },
+  "xn--mgberp4a5d4ar": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Saudi Arabia",
+   "script": "Arabic",
+   "unicode": "السعودية"
+  },
+  "xn--wgbh1c": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Egypt",
+   "script": "Arabic",
+   "unicode": "مصر"
+  },
+  "xn--fiqs8s": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "China",
+   "script": "Han",
+   "unicode": "中国"
+  },
+  "xn--3e0b707e": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "South Korea",
+   "script": "Hangul",
+   "unicode": "한국"
   }
  },
  "reserved": {
@@ -570,7 +642,7 @@
   ]
  },
  "cross_tld": {
-  "note": "Default extensions checked by the cross-TLD module. Users can change the selection; industry extensions are added when the semantic module links the name to that industry.",
+  "note": "Default extensions checked by the cross-TLD module. Users can change the selection. Extensions are added, each with its reason, when the semantic module links the name to an industry (industry and restricted extensions), when a word is attributed to a language (language_extensions), when a word names a country (that country's extension) and when the label is written in a script that has internationalised country extensions. Default extensions are dropped from the end first when the list exceeds max_extensions.",
   "default": [
    "com",
    "net",
@@ -589,7 +661,34 @@
    "fr",
    "ca"
   ],
-  "max_extensions": 24
+  "max_extensions": 24,
+  "language_extensions": {
+   "note": "Country-code extensions added when the name contains a word the glossary attributes to that language. They are candidates to check, not markets the name is known to serve.",
+   "de": [
+    "de",
+    "at",
+    "ch"
+   ],
+   "fr": [
+    "fr",
+    "be",
+    "ch",
+    "ca"
+   ],
+   "es": [
+    "es",
+    "mx",
+    "ar"
+   ],
+   "it": [
+    "it",
+    "ch"
+   ],
+   "pt": [
+    "pt",
+    "br"
+   ]
+  }
  },
  "rdap_supplement": {
   "note": "RDAP base URLs for extensions missing from the IANA bootstrap registry but observed to answer standard RDAP queries. Checked against example names only. An extension absent from both lists is reported as an unsupported lookup.",
@@ -597,7 +696,8 @@
    "io": "https://rdap.identitydigital.services/rdap/",
    "ac": "https://rdap.identitydigital.services/rdap/",
    "sh": "https://rdap.identitydigital.services/rdap/",
-   "us": "https://rdap.nic.us/"
+   "us": "https://rdap.nic.us/",
+   "me": "https://rdap.identitydigital.services/rdap/"
   },
   "checked": "2026-12-09"
  }
