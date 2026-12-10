@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from './helpers.mjs';
-import { parseCsv, toRecord, selectRecords, buildPackage, checkPaths, privateLinks, parseAllowlist, privateChecks, syntheticChecks, insideRepo, PRIVATE_FIELDS, writeOwnerOnly, existingOutputErrors } from '../../scripts/dive/export_package.mjs';
+import { parseCsv, toRecord, selectRecords, buildPackage, checkPaths, privateLinks, parseAllowlist, privateChecks, syntheticChecks, insideRepo, PRIVATE_FIELDS, writeOwnerOnly, existingOutputErrors, reservedNameErrors, secretMarkers } from '../../scripts/dive/export_package.mjs';
 import { validatePackage, normalizePackage } from '../../js/dive/evidence.js';
 
 // SYNTHETIC intake rows: invented names and prices, never market data. Every identity carries SYN.
@@ -278,4 +278,22 @@ test('diagnostics never name or count a withheld record: links, narrowing and co
   assert.doesNotMatch(said, /SYN-TX-0002|SYN-TX-0003|withheldname|google/);
   assert.match(res.stdout, /1 record\(s\), 1 non-contract column\(s\) dropped, 0 eligibility flag\(s\) narrowed/, 'counts cover the kept row only');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Windows reserved device names and trailing dots or spaces are refused in paths on every system', () => {
+  for (const p of ['/tmp/x/CON', '/tmp/nul.json', '/tmp/COM1/pkg.json', '/tmp/lpt9.txt', '/tmp/dir./pkg.json', '/tmp/pkg.json ']) {
+    assert.ok(reservedNameErrors(p).length, p);
+  }
+  for (const p of ['/tmp/console/pkg.json', '/tmp/nullable.json', '/tmp/com10x/pkg.json', '/tmp/v1.0/pkg.json']) {
+    assert.deepEqual(reservedNameErrors(p), [], p);
+  }
+  const out = path.join(os.tmpdir(), 'NUL');
+  assert.ok(checkPaths({ input: path.join(os.tmpdir(), 'in.csv'), out, target: 'private' }).some(e => /reserved/.test(e)));
+});
+
+test('credential-like text in a kept record stops the export', () => {
+  assert.deepEqual(secretMarkers({ tx_id: 'SYN-1', source_reference: 'Reported sale, page 4', notes: 'password reset page for the marketplace' }).length, 1);
+  assert.deepEqual(secretMarkers({ tx_id: 'SYN-2', notes: '-----BEGIN RSA PRIVATE KEY-----' }), ['SYN-2.notes']);
+  assert.deepEqual(secretMarkers({ tx_id: 'SYN-3', notes: 'api_key=abc' }), ['SYN-3.notes']);
+  assert.deepEqual(secretMarkers({ tx_id: 'SYN-4', domain: 'keypass.com', notes: 'secretary of state filing; private sale' }), []);
 });

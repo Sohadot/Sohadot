@@ -130,6 +130,18 @@ export function toRecord(row, dropped = new Set()) {
   return rec;
 }
 
+// Credential-like text never leaves the registry in a package, even in a kept field.
+const SECRET_MARKER = /\b(api[_-]?key|password|passwd|secret[_-]?key|private[_-]?key|aws_secret_access_key|bearer\s+[a-z0-9._-]{16,})\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/i;
+export function secretMarkers(rec) {
+  const hits = [];
+  const scan = (v, where) => {
+    if (typeof v === 'string' && SECRET_MARKER.test(v)) hits.push(where);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) scan(x, `${where}.${k}`);
+  };
+  scan(rec, rec.tx_id || 'record');
+  return hits;
+}
+
 export function privateLinks(rec) {
   const hits = [];
   const scan = (v, where) => {
@@ -233,8 +245,17 @@ export function insideRepo(p) {
 
 const isLink = p => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
+// Windows reserved device names (CON, NUL, COM1 … with or without an extension) open a device
+// instead of a file on that system, so they are refused in any part of a path on every system.
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i;
+export function reservedNameErrors(p) {
+  if (!p) return [];
+  const bad = path.resolve(p).split(/[\\/]+/).filter(part => WINDOWS_RESERVED.test(part) || /[. ]$/.test(part) && part !== '.' && part !== '..');
+  return bad.length ? [`the path uses a reserved or trailing-dot/space name (${bad.join(', ')}), which Windows maps to a device or rewrites`] : [];
+}
+
 export function checkPaths({ input, out, target }) {
-  const errors = [];
+  const errors = [...reservedNameErrors(input), ...reservedNameErrors(out)];
   if (insideRepo(input)) errors.push('the intake file must be outside the repository');
   if (target === 'private' && insideRepo(out)) errors.push('a private package must be written outside the repository');
   if (target === 'public') {
@@ -316,6 +337,8 @@ async function main() {
   const narrowed = kept.filter(r => narrowedSet.has(r)).length;
   const leaks = kept.flatMap(privateLinks);
   if (leaks.length) { console.error(`aborted: private document links in ${leaks.length} field(s):\n${leaks.join('\n')}`); process.exit(1); }
+  const secrets = kept.flatMap(secretMarkers);
+  if (secrets.length) { console.error(`aborted: credential-like text in ${secrets.length} field(s):\n${secrets.join('\n')}`); process.exit(1); }
   const batchErrors = opts.target === 'private' ? privateChecks(kept, opts) : syntheticChecks(kept, opts.synthetic);
   if (batchErrors.length) { console.error(`aborted:\n${batchErrors.join('\n')}`); process.exit(1); }
   const fx = opts.fx ? JSON.parse(fs.readFileSync(opts.fx, 'utf8')) : null;

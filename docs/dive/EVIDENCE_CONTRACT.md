@@ -218,6 +218,8 @@ by `;`). The tool never reads the registry itself.
 | Allowlist | only the record fields in this contract are kept; every other column is dropped |
 | Permissions | fail closed: a missing or unrecognised value is `false`; an eligibility flag never exceeds its permission (`display_eligible` needs `public_display`, `calibration_eligible` needs `calibration`) |
 | Private links | any Google Docs, Drive or Sheets link, or another private document link, aborts the export |
+| Credentials | credential-like text in an exported field (an API key, password or secret-key marker, a bearer token, a PEM private key) aborts the export, naming only the field |
+| Path names | Windows reserved device names (`CON`, `NUL`, `COM1`, `LPT1` …, with or without an extension) and names ending in a dot or space are refused in the intake and output paths on every system, because Windows maps them to a device or rewrites them |
 | Public target | only records with display eligibility, `public_display` and `automated_ingestion`; links to records that are not exported are removed so the package does not refer to them |
 | Private target | only records named in an explicit transaction-ID allowlist (`--allow`, required) **and** carrying `private_validation`; `descriptive_analysis` alone never qualifies. Every record needs established source rights (`license_basis` not `restricted` or `not_established`), a source reference and a provenance `lineage`, or nothing is written. Only the minimum necessary fields are kept (identity, amount and basis, completion, mechanism and scope, date kind and bounds, provenance, rights and permission verdicts); notes, tags and classification are dropped. `visibility: "private"`, owner-only file permissions, never committed or deployed |
 | Purpose | `--purpose integration` (default) labels the package `private_integration_check`: it may only be used to verify the integration path. `--purpose holdout` labels it `private_validation`, the only purpose a financial holdout run accepts |
@@ -225,6 +227,18 @@ by `;`). The tool never reads the registry itself.
 | Output file | written to a new owner-only (`0600`) file created exclusively beside the target, synced and renamed over it, so an existing file's wider permissions never carry over. An existing output that is a symbolic link, a hard link to another file or not a regular file is refused |
 | Synthetic data | `--synthetic` labels the package `synthetic: true`; records with a `SYN-` identity need it, and synthetic and real records are never mixed. A synthetic package is refused as production evidence and as a financial holdout |
 | Validation | the package is checked with `validatePackage()` (production rules for a public package) and is not written if any error remains |
+
+### Before any real-data operation
+
+The export tool verifies location, permissions, allowlists, credentials and atomic owner-only writes itself. The following are prerequisites it cannot verify, and each must be confirmed by the operator before a real (non-synthetic) record is exported:
+
+| Prerequisite | Status |
+|---|---|
+| Rights binding: each record's rights basis refers to a licence or permission document the operator holds | not implemented in the tool; checked by the registry reviewers |
+| Disk encryption of the machine and folder holding intake files and private packages | to be confirmed by the operator |
+| Encrypted backup of private packages, or a decision that packages are disposable and regenerated from the registry | to be confirmed by the operator |
+| Atomic writes and path isolation | implemented (see *Output file*, *Location* and *Path names*) |
+| Real imports, financial holdout and production calibration | disabled until separately authorised |
 
 The package carries `contract_revision: "1.4"`, `record_count` (exported records only) and a
 `content_sha256` over its sorted records. A public package then goes through
