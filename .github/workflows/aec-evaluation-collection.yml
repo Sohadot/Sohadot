@@ -1,0 +1,57 @@
+name: AEC Evaluation Private Collection — Unit and Security
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  service:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify Worker syntax
+        run: node --check aec-evaluation-service/worker.mjs
+
+      - name: Run isolated Worker security and integration tests
+        run: node --test aec-evaluation-service/test/*.test.mjs
+
+      - name: Verify private D1 schema with SQLite engine
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          sql=Path('aec-evaluation-service/schema.sql').read_text()
+          db=sqlite3.connect(':memory:')
+          db.executescript(sql)
+          db.execute("INSERT INTO aec_engineering_evaluations(id,consent_version,payload) VALUES(?,?,?)",
+                     ("27b2ea5b-4e7f-4f15-9cda-08cdfcf52ad9","2026-12-10",'{"protocol":"AEC-UAT-ENG-001"}'))
+          assert db.execute("SELECT count(*) FROM aec_engineering_evaluations").fetchone()[0] == 1
+          db.execute("DELETE FROM aec_engineering_evaluations WHERE id=?",("27b2ea5b-4e7f-4f15-9cda-08cdfcf52ad9",))
+          assert db.execute("SELECT count(*) FROM aec_engineering_evaluations").fetchone()[0] == 0
+          cols={r[1] for r in db.execute("PRAGMA table_info(aec_invitations)")}
+          assert cols=={"code_hash","expires_at","used_at","used_by"}, cols
+          print("PASS: isolated D1-compatible schema, write and deletion; invitation table holds hashes only")
+          PY
+
+      - name: Confirm public collection remains disabled until operator activation
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          c=json.loads(Path('validation/aec-engineering/submission-config.json').read_text())
+          assert c['enabled'] is False and c['apiBase'] is None
+          w=Path('aec-evaluation-service/wrangler.toml.example').read_text()
+          assert 'COLLECTION_ENABLED = "false"' in w and 'COLLECTION_ENABLED = "true"' not in w
+          assert 'workers_dev = false' in w and 'preview_urls = false' in w, 'no workers.dev or version URL route'
+          print('PASS: fail-closed pilot configuration and server-side kill switch off')
+          PY
