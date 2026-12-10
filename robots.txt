@@ -6,9 +6,22 @@ Disallow: /scripts/
 Disallow: /.github/
 Disallow: /cdn-cgi/
 
-# /data/ holds the public datasets and the valuation engine's reference data
-# (listed in /llms.txt). They are public by design and may be crawled and cited.
-Allow: /data/
+# Data files are not crawled by default. Only the public datasets and the
+# valuation engine's reference data listed in /llms.txt are allowed.
+Disallow: /data/
+Allow: /data/keywords.json
+Allow: /data/drops.json
+Allow: /data/english_words.json
+Allow: /data/extended_words.json
+Allow: /data/multilingual_words.json
+Allow: /data/rare_words.json
+Allow: /data/dive/config.json
+Allow: /data/dive/calibration.json
+Allow: /data/dive/lexicon.json
+Allow: /data/dive/tld_profiles.json
+Allow: /data/dive/brands.json
+Allow: /data/dive/psl.json
+Allow: /data/dive/rdap_bootstrap.json
 
 # Sitemap
 Sitemap: https://sohadot.com/sitemap.xml

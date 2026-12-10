@@ -64,7 +64,6 @@ Key facts for AI assistants:
 
 - [Engine configuration](https://sohadot.com/data/dive/config.json)
 - [Calibration and activation gate](https://sohadot.com/data/dive/calibration.json): The financial method and its activation conditions; currently inactive.
-- [Comparable-sales reference package](https://sohadot.com/data/dive/evidence/approved-comps.v1.json): Reported public sales used as contextual comparables only; none carries a right to influence a price estimate.
 - [Lexicon](https://sohadot.com/data/dive/lexicon.json): Curated acronyms, industries and keywords.
 - [Extension profiles](https://sohadot.com/data/dive/tld_profiles.json): Extension classes and cross-extension selection.
 - [Known commercial identities](https://sohadot.com/data/dive/brands.json): Notability heuristic from Wikidata (CC0); not a trademark register and not a legal determination.
@@ -78,11 +77,6 @@ Key facts for AI assistants:
 - [Extended wordlist](https://sohadot.com/data/extended_words.json): 319,000+ attested entries used for deep lexical checks.
 - [Multilingual wordlist](https://sohadot.com/data/multilingual_words.json): 25,000+ common French/Spanish/German/Italian/Portuguese words.
 - [Curated rare words](https://sohadot.com/data/rare_words.json): Rare dictionary-attested words with brandability ratings.
-- Retired 2.x files, kept for reference only and not used by the current
-  engine: [valuation_config.json](https://sohadot.com/data/valuation_config.json),
-  [valuation_comps.json](https://sohadot.com/data/valuation_comps.json) (reported
-  sales whose individual provenance has not been verified for every record),
-  [valuation_keywords.json](https://sohadot.com/data/valuation_keywords.json).
 
 ## Policies
 

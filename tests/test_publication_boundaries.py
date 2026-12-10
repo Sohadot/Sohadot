@@ -123,5 +123,36 @@ class RegistrarExportsNeverTracked(unittest.TestCase):
         self.assertEqual([p for p in tracked if REGISTRAR_EXPORT_NAME.search(p)], [])
 
 
+class CrawlerAllowlist(unittest.TestCase):
+    """robots.txt keeps /data/ closed except for an explicit list of public files.
+
+    Each allowed data file must be published by the Pages manifest and listed in
+    llms.txt, and every data file llms.txt links to must be allowed, so the two
+    files cannot drift apart. Sales-record files are never allowed.
+    """
+
+    def setUp(self):
+        self.robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
+        self.llms = (ROOT / "llms.txt").read_text(encoding="utf-8")
+        self.allowed = re.findall(r"^Allow: (/data/\S+)$", self.robots, re.M)
+
+    def test_data_is_closed_by_default(self):
+        self.assertIn("Disallow: /data/", self.robots.splitlines())
+        self.assertNotIn("Allow: /data/", self.robots.splitlines())
+
+    def test_allowed_files_are_published_and_listed(self):
+        published = set(MANIFEST["runtime_data"]) | set(MANIFEST.get("site_files", []))
+        for path in self.allowed:
+            self.assertIn(path.lstrip("/"), published, path)
+            self.assertIn("https://sohadot.com" + path, self.llms, path)
+
+    def test_llms_data_links_are_allowed(self):
+        linked = set(re.findall(r"https://sohadot\.com(/data/[^)\s]+)", self.llms))
+        self.assertEqual(sorted(linked - set(self.allowed)), [])
+
+    def test_no_sales_records_allowed(self):
+        self.assertEqual([p for p in self.allowed if re.search(r"comps|evidence|sales", p)], [])
+
+
 if __name__ == "__main__":
     unittest.main()
