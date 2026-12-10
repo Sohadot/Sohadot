@@ -133,7 +133,7 @@ const scored = r => JSON.stringify({
 test('a brand match never changes a score: identical structural inputs score identically with and without the match', async () => {
   const fixture = {
     status: 'built', source: 'Wikidata', license: 'CC0 1.0 (Wikidata data)', retrieved: '2026-12-09', criteria: { min_sitelinks: 30 },
-    entries: ['zentrovax', 'facebook', 'google', 'shell', 'ford', 'sprite'].map((k, i) =>
+    entries: ['zentrovax', 'facebook', 'google', 'shell', 'ford', 'sprite', 'nfl', 'bmw'].map((k, i) =>
       ({ keys: [k], label: `Synthetic ${k}`, qid: `Q900001${i}`, sitelinks: 45, website_host: `${k}.example`, classes: ['public company'] })),
   };
   const lexicon = await readJson('data/dive/lexicon.json');
@@ -142,7 +142,7 @@ test('a brand match never changes a score: identical structural inputs score ide
   const without = await createEngine(rel => rel === 'data/dive/brands.json' ? Promise.resolve({ ...fixture, entries: [] })
     : rel === 'data/dive/lexicon.json' ? Promise.resolve(noMarks) : fetchJson(rel));
   // Coined, ordinary, brand-derived and person-name cases, each with a known-name match in one engine only.
-  for (const name of ['zentrovax.com', 'facebook.com', 'google.com', 'shell.com', 'ford.com', 'sprite.com']) {
+  for (const name of ['zentrovax.com', 'facebook.com', 'google.com', 'shell.com', 'ford.com', 'sprite.com', 'nfl.com', 'bmw.de']) {
     const a = await withMatch.analyze(name, { now: NOW });
     const b = await without.analyze(name, { now: NOW });
     assert.ok(a.lexical.recognised.some(x => x.type === 'famous_mark'), `${name}: matched in the brand engine`);
@@ -194,4 +194,86 @@ test('the production identity list contains no synthetic fixtures and states the
   const keys = new Set(b.entries.flatMap(e => e.keys));
   for (const generic of ['about', 'global', 'open', 'shop', 'web', 'corporate', 'group', 'holdings', 'media', 'play', 'corp', 'world'])
     assert.ok(!keys.has(generic), `generic host key "${generic}" in production data`);
+});
+
+test('the intrinsic profile rates four characteristics separately and is not saturated', async () => {
+  const e = await engine();
+  const prof = async n => (await e.analyze(n, { now: NOW })).valuation.dimensions[0].detail;
+  const v = await prof('voice.com');
+  assert.deepEqual(v.dimensions.map(d => d.id), ['linguistic', 'structural', 'commercial', 'extension']);
+  assert.equal(v.level, 'strong');
+  // Controls from practical review: none of these reads as strongly as a category word.
+  for (const n of ['payotis.com', 'goddessdo.com', 'quillmeadow.com', 'texasroofing.com']) assert.notEqual((await prof(n)).level, 'strong', n);
+  // A coined name is not assumed weaker than a dictionary word, and a letter–digit code is limited.
+  assert.equal((await prof('zuno.com')).level, 'strong');
+  assert.equal((await prof('xq7k2.net')).level, 'limited');
+  // Held-out names of different kinds spread across the levels.
+  const held = ['oncology.org', 'münchen.de', 'kaffee.de', 'sanjoseplumbing.com', 'quantumdots.io', 'dubaiyachts.com', 'photonicicon.com', 'blue-widgets-online.net', 'ctatop.com', 'zyntrova.com'];
+  const levels = new Set(); for (const n of held) levels.add((await prof(n)).level);
+  assert.ok(levels.size >= 3, [...levels].join(','));
+  // A name with no fixed industry is open, which is not rated against it.
+  assert.equal((await prof('zuno.com')).dimensions.find(d => d.id === 'commercial').rating, 'open');
+});
+
+test('contextual classification: proper-name parts, fragment splits and weak development paths', async () => {
+  const e = await engine();
+  const pay = await e.analyze('payotis.com', { now: NOW });
+  assert.equal(pay.semantic.clarity.level, 'partial');
+  assert.ok(pay.lexical.segments.find(s => s.text === 'otis').nameLed);
+  assert.ok(!pay.semantic.industries.some(i => i.id === 'science'), 'a proper-name part adds no industry');
+  // "roof + ing" only splits a word into a fragment: not a competing reading. Real alternatives stay.
+  const tr = await e.analyze('texasroofing.com', { now: NOW });
+  assert.equal(tr.lexical.ambiguity.ambiguous, false);
+  assert.equal(tr.semantic.clarity.level, 'clear');
+  assert.equal((await e.analyze('penisland.com', { now: NOW })).lexical.ambiguity.ambiguous, true);
+  // A tool suggested only by a verb is a weak indication listed after better-supported paths.
+  const gd = await e.analyze('goddessdo.com', { now: NOW });
+  const util = gd.development.possibilities.find(p => p.id === 'utility');
+  assert.equal(util.support, 'weak');
+  assert.equal(gd.development.possibilities.at(-1).id, 'utility');
+  assert.ok(gd.semantic.coherence.viaSecondary);
+  assert.equal((await e.analyze('photonicsoftware.com', { now: NOW })).development.possibilities.find(p => p.id === 'utility')?.support ?? 'meaning', 'meaning');
+  // A part that is an industry term ("pay") does not by itself make its industry's buyers direct.
+  assert.ok(pay.commercial.buyers.every(b => b.strength !== 'direct'), 'payotis: no direct industry buyers');
+  // A place joined to a trade names a local service: local businesses first, industry-wide buyers related.
+  assert.match(tr.commercial.buyers[0].category, /^local businesses in the "roofing" field/);
+  assert.equal(tr.commercial.buyers[0].strength, 'direct');
+  assert.ok(tr.commercial.buyers.slice(1).every(b => b.strength !== 'direct'));
+  const roof = await e.analyze('roofing.com', { now: NOW });
+  assert.ok(roof.commercial.buyers.some(b => b.strength === 'direct') && !roof.commercial.buyers.some(b => /^local businesses/.test(b.category)));
+  // Development paths for a known commercial identity carry a rights note; ordinary names do not.
+  assert.match((await e.analyze('google.com', { now: NOW })).development.rightsNote, /only for the rights holder or with its consent/);
+  assert.equal((await e.analyze('quillmeadow.com', { now: NOW })).development.rightsNote, null);
+});
+
+test('eponymous specialist terms keep their field; plain proper names do not gain one', async () => {
+  const e = await engine();
+  // "for whom the Pitot tube was named", "developed the Geiger counter": the word is a direct term.
+  for (const name of ['smartpitot.com', 'pitot.com', 'geiger.com', 'dopplerradar.com']) {
+    const r = await e.analyze(name, { now: NOW });
+    assert.ok(r.lexical.segments.every(s => !s.nameLed), `${name}: not read as a mere proper name`);
+    assert.ok(r.semantic.industries.some(i => i.id === 'science'), `${name}: keeps its science link`);
+  }
+  // A person not known for a term of their own stays a proper name, and adds no field.
+  for (const [name, part] of [['payotis.com', 'otis'], ['hoover.com', 'hoover']]) {
+    const r = await e.analyze(name, { now: NOW });
+    assert.ok(r.lexical.segments.find(s => s.text === part).nameLed, `${name}: "${part}" is a proper name`);
+    assert.ok(!r.semantic.industries.some(i => i.id === 'science'), name);
+  }
+});
+
+test('short initialisms, numbers and letter–digit codes are rated by form, not by pronounceability', async () => {
+  const e = await engine();
+  const dims = async n => Object.fromEntries(
+    (await e.analyze(n, { now: NOW })).valuation.dimensions.find(d => d.id === 'intrinsic').detail.dimensions.map(d => [d.id, d.rating]));
+  // Spelled letter by letter or digit by digit: neither penalised as unpronounceable nor rewarded.
+  for (const n of ['nfl.com', 'cnn.com', 'bmw.de', 'qxz.com', '888.com', '3m.com', 'x7.com']) {
+    const d = await dims(n);
+    assert.equal(d.linguistic, 'medium', n);
+    assert.equal(d.structural, 'high', n);
+  }
+  // A short pronounceable dictionary word is still read as a word; longer codes still read as codes.
+  assert.equal((await dims('abc.com')).linguistic, 'high');
+  assert.equal((await dims('xq7k2.net')).linguistic, 'low');
+  assert.equal((await dims('xq7k2.net')).structural, 'low');
 });

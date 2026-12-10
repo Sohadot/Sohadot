@@ -163,10 +163,18 @@ export function nodeFetchJson(root, fs, path) {
 }
 
 // Browser helper: fetch JSON relative to the site root.
-export function browserFetchJson(base = '/', version = DIVE_VERSION) {
+// A temporary server or network failure (a 5xx or 429 reply, or no reply) is retried twice with
+// a short pause, so a first visit does not fail on a passing error. A missing file (404) and other
+// client errors are not retried: they are reported at once.
+export function browserFetchJson(base = '/', version = DIVE_VERSION, { fetchImpl = (...a) => fetch(...a), delays = [400, 1200], sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   return async rel => {
-    const res = await fetch(`${base}${rel}?v=${encodeURIComponent(version)}`, { credentials: 'omit' });
-    if (!res.ok) throw new Error(`Could not load ${rel} (${res.status})`);
-    return res.json();
+    for (let attempt = 0; ; attempt++) {
+      let res = null, failure = null;
+      try { res = await fetchImpl(`${base}${rel}?v=${encodeURIComponent(version)}`, { credentials: 'omit' }); } catch (e) { failure = e; }
+      if (res?.ok) return res.json();
+      const transient = !res || res.status >= 500 || res.status === 429;
+      if (!transient || attempt >= delays.length) throw new Error(`Could not load ${rel} (${res ? res.status : failure?.message || 'network error'})`);
+      await sleep(delays[attempt]);
+    }
   };
 }
