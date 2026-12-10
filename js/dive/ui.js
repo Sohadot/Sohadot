@@ -402,6 +402,11 @@ function overviewRegistration(r) {
 
 function overviewExtensions(r) {
   const ct = r.crossTld;
+  // After a full discovery, the overview leads with the names registered on other extensions.
+  if (r.discovery?.coverage) {
+    const reg = r.discovery.results.filter(x => x.group === 'confirmed' || x.group === 'dns_evidence');
+    return ov('Other extensions', `<p>${reg.length ? `Registered: <span class="dv-ov-ext">${reg.slice(0, 24).map(x => esc(x.domain)).join(', ')}${reg.length > 24 ? ', …' : ''}</span>` : 'Not found registered on any other checked extension.'}</p><p class="dv-src">${esc(r.discovery.coverage.statement)} A missing record is not proof of availability.</p>`, 'fact');
+  }
   if (!ct) return '';
   // Grouped by registry answer, so each explanation appears once.
   const groups = new Map();
@@ -476,7 +481,7 @@ export async function renderReport(r, exts = []) {
       ${section('identity', 'Domain identity', 'Identity and normalisation', renderIdentity(r), { open: false })}
       ${section('lexical', 'Lexical & semantic', 'What the name is', renderLexical(r), { open: false })}
       ${section('registration', 'Registration intelligence', 'Registration details', `<div id="dvRegBody">${renderRegistration(r)}</div>`, { open: false })}
-      ${section('crosstld', 'Cross-TLD intelligence', 'The same name on other extensions', `<div id="dvCrossBody">${renderCrossTld(r)}</div>`, { open: false })}
+      ${section('crosstld', 'Cross-TLD intelligence', 'The same name on other extensions', `<div id="dvDiscover">${renderDiscovery(r)}</div><div id="dvCrossBody">${renderCrossTld(r)}</div>`, { open: false })}
       ${section('commercial', 'Commercial positioning', 'Who could use it, and how', renderCommercial(r), { open: false })}
       ${section('comparables', 'Comparable intelligence', 'Relevant transactions', renderComparables(r), { open: false })}
       ${section('market', 'Market evidence', 'Approved market evidence', renderMarket(r), { open: false })}
@@ -488,6 +493,75 @@ export async function renderReport(r, exts = []) {
     <p class="dv-src dv-experimental">${esc(DISCLOSURE.experimental)}</p>`;
   card.classList.add('show');
   $('dvLookupBtn')?.addEventListener('click', runLookups);
+  wireDiscovery();
+}
+
+// ---------- Exact-label discovery on every extension ----------
+
+const DISCOVERY_GROUPS = [
+  ['confirmed', 'Registered (registry record)', 'The registry\'s RDAP service returned a record for this exact name.'],
+  ['dns_evidence', 'Registered (DNS delegation only)', 'No registry record could be read, but the name is delegated in DNS, so it is registered.'],
+  ['no_record', 'No registry record', 'The registry returned no record. This is not proof of availability: names can be reserved, blocked, premium or restricted.'],
+  ['dns_absent', 'No DNS delegation', 'Only DNS could be checked and the name is not delegated. Registered names can exist without DNS, so this says nothing about availability.'],
+  ['not_registrable', 'Not registrable', 'Reserved by Internet standards.'],
+  ['unknown', 'Could not be determined', 'No public registry service, a rate limit or a failed request. Nothing is inferred.'],
+];
+let discoveryCtrl = null;
+
+function renderDiscovery(r, state = null) {
+  if (!r?.ok) return '';
+  const d = state || r.discovery;
+  const intro = `<p class="method-text">${kind('fact')} Which other extensions hold exactly “${esc(r.identity.label)}”, whatever its meaning. This asks every top-level extension in the Public Suffix List and the common co/com/net/org country suffixes, in batches, from your browser. Registries limit how fast they may be asked, so a full check takes several minutes; registered names appear as they are found, and you can stop at any time.</p>`;
+  const controls = `<div class="dv-actions"><button type="button" class="val-btn" id="dvDiscoverBtn"${d?.running ? ' disabled' : ''}>${d ? 'Check every extension again' : 'Check every extension'}</button>${d?.running ? '<button type="button" class="val-btn dv-secondary" id="dvDiscoverStop">Stop</button>' : ''}<span class="dv-src" id="dvDiscoverProgress" aria-live="polite">${d?.running ? `Checked ${esc(d.checked)} of ${esc(d.total)}…` : ''}</span></div>`;
+  if (!d || (d.running && !d.results?.length)) return intro + controls;
+  const results = d.results || [];
+  const groups = DISCOVERY_GROUPS.map(([g, title, note]) => {
+    const rows = results.filter(x => x.group === g);
+    if (!rows.length) return '';
+    const shown = g === 'confirmed' || g === 'dns_evidence'
+      ? `<ul class="dv-list dv-ov-exts">${rows.map(x => `<li><strong>${esc(x.domain)}</strong>${x.created ? ` <span class="dv-src">record created ${esc(x.created.slice(0, 10))}</span>` : ''}${x.registrar ? ` <span class="dv-src">· ${esc(x.registrar)}</span>` : ''}</li>`).join('')}</ul>`
+      : `<details class="dv-ov-more"><summary>${esc(rows.length)} extension(s)</summary><p class="dv-ov-ext">${rows.map(x => esc('.' + x.suffix)).join(', ')}</p></details>`;
+    return `<div class="dv-label">${esc(title)} · ${esc(rows.length)}</div>${shown}<p class="dv-src">${esc(note)}</p>`;
+  }).join('');
+  const cov = d.coverage;
+  return intro + controls + (cov ? `<p><strong>${esc(cov.statement)}</strong></p>` : '') + groups
+    + (cov ? `<p class="dv-src">Sources: ${esc(d.inventory?.sources?.suffixes || '')}; ${esc(d.inventory?.sources?.rdap || '')}; Cloudflare DNS over HTTPS where no registry service exists. ${cov.limits.map(esc).join(' ')}</p>` : '');
+}
+
+function wireDiscovery() {
+  $('dvDiscoverBtn')?.addEventListener('click', runDiscovery);
+  $('dvDiscoverStop')?.addEventListener('click', () => discoveryCtrl?.abort());
+}
+
+async function runDiscovery() {
+  if (!current?.ok) return;
+  const report = current;
+  discoveryCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const live = { running: true, checked: 0, total: 0, results: [] };
+  const paint = () => { $('dvDiscover').innerHTML = renderDiscovery(report, live); wireDiscovery(); };
+  paint();
+  let lastPaint = 0;
+  try {
+    const eng = await getEngine();
+    const out = await eng.discover(report, {
+      signal: discoveryCtrl?.signal,
+      onProgress: ({ checked, total, row }) => {
+        live.checked = checked; live.total = total; live.results.push(row);
+        const p = $('dvDiscoverProgress');
+        if (p) p.textContent = `Checked ${checked} of ${total}…`;
+        // Registered names are shown as they arrive; the full list is redrawn at most every 2 s.
+        if (row.group === 'confirmed' || row.group === 'dns_evidence' || Date.now() - lastPaint > 2000) { lastPaint = Date.now(); paint(); }
+      },
+    });
+    if (current !== report) return; // a new name was analysed meanwhile
+    current = { ...current, discovery: { ...out, running: false } };
+    $('dvDiscover').innerHTML = renderDiscovery(current);
+    wireDiscovery();
+    $('dvOverview').innerHTML = renderOverview(current);
+  } catch (err) {
+    const p = $('dvDiscoverProgress');
+    if (p) p.textContent = `The check stopped: ${err?.message || err}. Nothing was inferred from the failure.`;
+  }
 }
 
 function showError(msg) { const e = $('errorMsg'); e.textContent = msg; e.style.display = 'block'; }

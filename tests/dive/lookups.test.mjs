@@ -279,3 +279,100 @@ test('the earliest web capture is historical evidence, never the first registrat
   // Without a capture, nothing is inferred.
   assert.ok(registrationHistory({ state: 'registered', created: '2012-05-01T00:00:00Z' }, [], { state: 'none' }).gaps.some(g => /says nothing about its registration history/.test(g)));
 });
+
+test('discovery: every extension in the inventory, independent of meaning, with coverage totals', async () => {
+  const { discoveryInventory, discoverRegistrations, DISCOVERY_STATE_ORDER } = await import('../../js/dive/crosstld.js');
+  const e = await engine();
+  const report = await e.analyze('paint.com', { now: NOW });
+  const inv = await discoveryInventory(report.identity, e.data);
+  // Top-level extensions of every kind, unrelated to the name's meaning, and multi-label suffixes.
+  for (const s of ['net', 'de', 'bio', 'science', 'aaa', 'co.uk', 'com.au']) assert.ok(inv.suffixes.includes(s), s);
+  assert.ok(!inv.suffixes.includes('com'), 'the queried extension itself is not repeated');
+  assert.ok(inv.topLevel > 1000 && inv.multiLabel > 300);
+  assert.equal(inv.total, inv.withRdap + inv.dnsOnly);
+
+  const seen = [];
+  const fetchImpl = async url => {
+    seen.push(url);
+    if (url.includes('cloudflare-dns.com')) {
+      const name = decodeURIComponent(url.match(/name=([^&]+)/)[1]);
+      return name === 'paint.de' ? mockResponse(200, { Status: 0, Answer: [{ type: 2, name: 'paint.de.', data: 'ns1.example.' }] }) : mockResponse(200, { Status: 3 });
+    }
+    if (url.includes('/domain/paint.bio') || url.includes('/domain/paint.aaa') || url.includes('/domain/paint.co.uk')) return mockResponse(200, rdapBody);
+    if (url.includes('/domain/paint.xyz')) return mockResponse(429, {});
+    if (url.includes('/domain/paint.net')) throw new TypeError('Failed to fetch');
+    return mockResponse(404, {});
+  };
+  const limiter = new RequestLimiter({ maxConcurrent: 64, minGapMs: 0 });
+  const progress = [];
+  const out = await discoverRegistrations(report.identity, e.data, { fetchImpl, limiter, now: NOW, onProgress: p => progress.push(p.checked) });
+  const by = s => out.results.find(r => r.suffix === s);
+  // Registered names are found on semantically unrelated extensions (a brand TLD, .bio) and on a
+  // multi-label suffix; .de has no RDAP service, so its registration is DNS evidence only.
+  assert.equal(by('bio').state, 'registered');
+  assert.equal(by('aaa').state, 'registered');
+  assert.equal(by('co.uk').state, 'registered');
+  assert.equal(by('de').state, 'registered_dns');
+  assert.equal(by('de').group, 'dns_evidence');
+  // No record, no DNS, rate limits and failures are never availability.
+  assert.equal(by('org').group, 'no_record');
+  assert.equal(by('xyz').state, 'rate_limited');
+  assert.equal(by('xyz').group, 'unknown');
+  assert.ok(['unknown', 'dns_absent'].includes(by('net').group), 'a failed registry request falls back to DNS and never becomes "available"');
+  assert.doesNotMatch(JSON.stringify(out), /"available"/);
+  // Registered first, in the fixed state order.
+  const idx = out.results.map(r => DISCOVERY_STATE_ORDER.indexOf(r.state));
+  assert.deepEqual(idx, [...idx].sort((a, b) => a - b));
+  assert.equal(out.results[0].state, 'registered');
+  // Coverage reports checked / total and is not complete while anything is undetermined.
+  assert.equal(out.coverage.checked, inv.total);
+  assert.equal(out.coverage.total, inv.total);
+  assert.equal(out.coverage.confirmed, 3);
+  assert.equal(out.coverage.dnsEvidence, 1);
+  assert.equal(out.coverage.complete, false);
+  assert.match(out.coverage.statement, new RegExp(`Checked ${inv.total} of ${inv.total}`));
+  assert.ok(out.coverage.limits.some(l => /not proof of availability/.test(l)));
+  assert.equal(progress.length, inv.total);
+  // Requests name only the exact label under each suffix.
+  assert.ok(seen.every(u => /paint\.[a-z0-9.-]+/i.test(decodeURIComponent(u))));
+});
+
+test('discovery: an aborted scan stops early and reports partial coverage', async () => {
+  const { discoverRegistrations } = await import('../../js/dive/crosstld.js');
+  const e = await engine();
+  const report = await e.analyze('paint.com', { now: NOW });
+  const ctrl = new AbortController();
+  let n = 0;
+  const fetchImpl = async () => { if (++n >= 40) ctrl.abort(); return mockResponse(404, {}); };
+  const out = await discoverRegistrations(report.identity, e.data, { fetchImpl, limiter: new RequestLimiter({ maxConcurrent: 64, minGapMs: 0 }), signal: ctrl.signal, batchSize: 30, now: NOW });
+  assert.equal(out.coverage.stopped, true);
+  assert.ok(out.coverage.checked < out.coverage.total);
+  assert.match(out.coverage.statement, /stopped before the end/);
+  assert.match(out.coverage.limits[0], /incomplete/);
+});
+
+test('limiter: per-host spacing can differ for a public DNS resolver', async () => {
+  let t = 0;
+  const waits = [];
+  const limiter = new RequestLimiter({ maxConcurrent: 1, minGapMs: 700, hostGapMs: { 'cloudflare-dns.com': 120 }, now: () => t, sleep: async ms => { waits.push(ms); t += ms; } });
+  await limiter.run('cloudflare-dns.com', async () => {});
+  await limiter.run('cloudflare-dns.com', async () => {});
+  await limiter.run('rdap.example', async () => {});
+  await limiter.run('rdap.example', async () => {});
+  assert.deepEqual(waits, [120, 700]);
+});
+
+test('discovery order: default extensions first, then interleaved by registry server, DNS-only last; nothing dropped', async () => {
+  const { discoveryInventory, discoveryOrder } = await import('../../js/dive/crosstld.js');
+  const e = await engine();
+  const report = await e.analyze('paint.com', { now: NOW });
+  const inv = await discoveryInventory(report.identity, e.data);
+  const order = await discoveryOrder(inv.suffixes, e.data);
+  assert.deepEqual([...order].sort(), [...inv.suffixes].sort());
+  assert.deepEqual(order.slice(0, 3), ['net', 'org', 'io']);
+  const [rdap, tld] = await Promise.all([e.data.rdap(), e.data.tld()]);
+  const hasRdap = s => !!(rdap.servers[s.split('.').pop()] || tld.rdap_supplement?.servers?.[s.split('.').pop()]);
+  const defaults = new Set(tld.cross_tld.default);
+  const firstDnsOnly = order.findIndex(s => !hasRdap(s) && !defaults.has(s));
+  assert.ok(firstDnsOnly > order.indexOf('bio') && order.slice(firstDnsOnly).every(s => !hasRdap(s)), 'DNS-only suffixes after RDAP ones');
+});
