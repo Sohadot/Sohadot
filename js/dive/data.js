@@ -40,7 +40,8 @@ export function createDataSource(fetchJson, { evidenceOverride = null, includeUn
     calibration: () => load('calibration'),
     config: () => load('config'),
     // The comparable-sales package is requested only when the configuration says it is published.
-    // Private tests and maintenance scripts read the tracked file with includeUnpublished.
+    // Private maintenance scripts read a private copy with includeUnpublished (scripts/private_evidence.mjs);
+    // the package is not tracked in the repository.
     evidence: () => evidenceOverride ? Promise.resolve(evidenceOverride) : once('evidence:gated', async () => {
       const cfg = await load('config').catch(() => ({}));
       if (!cfg.evidence_package_published && !includeUnpublished) { const e = new Error('evidence package not published'); e.code = 'NOT_PUBLISHED'; throw e; }

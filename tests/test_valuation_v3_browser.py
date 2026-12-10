@@ -84,12 +84,30 @@ class ValuationV3BrowserTest(unittest.TestCase):
         return context, page, external, errors
 
     def enable_reference_package(self, page):
-        """Test-only: the public build withholds the comparable package (evidence_package_published
-        is false). These rendering tests read the tracked file from the repository server instead,
-        so the comparable views can still be exercised; nothing here is published."""
+        """Test double of the server response for the comparable package.
+
+        The public build withholds the package (evidence_package_published is false) and the
+        repository holds no sales records. These rendering tests turn the flag on and answer the
+        package request with an in-memory TEST DOUBLE: invented prices and sources, never written
+        to disk or published. It has to pass the production loader, which rejects packages
+        flagged synthetic, so the flag is left unset here and the package id says what it is."""
         cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
         cfg["evidence_package_published"] = True
+
+        def record(i, domain):
+            return {"tx_id": f"TST-TX-{990000 + i:06d}", "domain": domain, "sale_price": 10000 * (i + 1), "currency": "USD",
+                    "price_precision": "exact", "sale_date": f"{2010 + i}-01", "marketplace": "broker", "venue_class": "broker",
+                    "market_side": "retail", "source_reference": {"title": "browser test double (invented)", "url": "https://example.invalid/test-double"},
+                    "transaction_scope": "domain_only", "evidence_status": "VERIFIED", "license_basis": "public_record",
+                    "calibration_eligible": False, "display_eligible": True, "resale_of": None, "correction_of": None}
+
+        double = {"schema": "approved-comps.v1", "package_id": "browser-test-double", "export_version": "test",
+                  "purpose": "reference_context_only", "synthetic": False,
+                  "description": "TEST DOUBLE served only by the browser test route: invented values, not market evidence.",
+                  "currency_base": "USD", "fx": {"method": "annual average", "source": None, "rates": {}},
+                  "records": [record(i, d) for i, d in enumerate(["voice.com", "hotels.com", "beer.com"])]}
         page.route(re.compile(r"/data/dive/config\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(cfg)))
+        page.route(re.compile(r"/data/dive/evidence/approved-comps\.v1\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(double)))
 
     def analyse(self, page, name):
         page.locator("#domainInput").fill(name)

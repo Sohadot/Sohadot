@@ -14,11 +14,16 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_evidence  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RESEARCH_DIR = REPO_ROOT / "research" / "valuation-evidence"
-REGISTRY_PATH = RESEARCH_DIR / "registry" / "transactions.v1.json"
-INVESTIGATION_PATH = RESEARCH_DIR / "investigations" / "seed-45.v1.json"
-OUTPUT_PATH = REPO_ROOT / "docs" / "valuation-evidence" / "SEED_45_INVESTIGATION.md"
+# The matrix lists individual sales, so it is rendered into the private
+# evidence directory, never into the repository (see private_evidence.py).
+REGISTRY_PATH = private_evidence.path(private_evidence.REGISTRY)
+INVESTIGATION_PATH = private_evidence.path(private_evidence.INVESTIGATION)
+OUTPUT_PATH = private_evidence.path(private_evidence.INVESTIGATION_DOC)
 
 
 def money(amount, currency):
@@ -119,18 +124,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if not private_evidence.available(private_evidence.REGISTRY, private_evidence.INVESTIGATION):
+        print(private_evidence.unavailable_message("rendering the seed investigation matrix"))
+        return
     registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
     investigation = json.loads(INVESTIGATION_PATH.read_text(encoding="utf-8"))
     text = render(registry, investigation)
     if args.check:
         if not OUTPUT_PATH.exists() or OUTPUT_PATH.read_text(encoding="utf-8") != text:
-            print(f"FAIL: {OUTPUT_PATH.relative_to(REPO_ROOT)} is out of date; run scripts/render_seed_investigation.py")
+            print(f"FAIL: {OUTPUT_PATH.name} is out of date; run scripts/render_seed_investigation.py")
             sys.exit(1)
         print("PASS: seed investigation matrix is up to date")
         return
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(text, encoding="utf-8")
-    print(f"Wrote {OUTPUT_PATH.relative_to(REPO_ROOT)}")
+    print(f"Wrote {OUTPUT_PATH.name}")
 
 
 if __name__ == "__main__":

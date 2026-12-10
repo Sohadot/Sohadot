@@ -10,7 +10,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../js/dive/engine.js';
-import { nodeFetchJson } from '../../js/dive/data.js';
+import { privateAwareFetchJson, resolveData } from '../private_evidence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NOW = new Date('2026-12-09T00:00:00Z');
@@ -25,13 +25,14 @@ const PROBES = [
 const cache = new Map();
 const legacyFetch = async url => {
   const rel = url.replace(/^\//, '').replace(/\?.*$/, '');
-  if (!cache.has(rel)) cache.set(rel, JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')));
+  if (!cache.has(rel)) cache.set(rel, JSON.parse(fs.readFileSync(resolveData(rel), 'utf8')));
   return { json: async () => cache.get(rel) };
 };
 const ctx = vm.createContext({ fetch: legacyFetch, Math, Set, Promise, JSON, Array, Object, String, Number });
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/valuation-engine.js'), 'utf8'), ctx);
 
-const engine = await createEngine(nodeFetchJson(ROOT, fs, path), { includeUnpublished: true });
+// The comparable package and the 2.x sales files are private evidence (scripts/private_evidence.mjs).
+const engine = await createEngine(privateAwareFetchJson(fs), { includeUnpublished: true });
 const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
 const cell = s => String(s).replace(/\|/g, '\\|');
 const rows = [];

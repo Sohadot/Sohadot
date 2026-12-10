@@ -3,9 +3,11 @@
 
 Usage: python3 scripts/dive/build_reference_package.py [--check]
 
-Source: research/valuation-evidence/registry/transactions.v1.json (the public
-Sprint 1A registry already in this repository). The private institutional evidence registry
-is NOT read. Records are mapped to the approved-comps.v1 contract under the
+Source: the Sprint 1A registry (transactions.v1.json). Neither the registry
+nor the package is published in this repository while source rights are
+reviewed: both are read from and written to the private evidence directory
+(see scripts/private_evidence.py). The private institutional evidence
+registry is NOT read. Records are mapped to the approved-comps.v1 contract under the
 registry's own decisions:
 
   * included only when calibration_role is REFERENCE_ONLY, the evidence
@@ -24,8 +26,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "research" / "valuation-evidence" / "registry" / "transactions.v1.json"
-OUT = ROOT / "data" / "dive" / "evidence" / "approved-comps.v1.json"
+sys.path.insert(0, str(ROOT / "scripts"))
+import private_evidence  # noqa: E402
+
+SRC = private_evidence.path(private_evidence.REGISTRY)
+OUT = private_evidence.path(private_evidence.REFERENCE_PACKAGE)
 
 SCOPE = {"DOMAIN_ONLY": "domain_only", "MULTIPLE_DOMAINS": "bundle", "DOMAIN_PLUS_ASSETS": "domain_plus_assets", "WEBSITE_BUSINESS": "business", "BUSINESS_ASSETS": "business"}
 VENUE = {"BROKER": "broker", "PRIVATE": "private", "CORPORATE_TRANSACTION": "corporate", "BANKRUPTCY_SALE": "bankruptcy", "AUCTION": "auction", "MARKETPLACE": "marketplace"}
@@ -86,10 +91,13 @@ def build():
 
 
 def main():
+    if not private_evidence.available(private_evidence.REGISTRY):
+        print(private_evidence.unavailable_message("building the reference package"))
+        return
     text = build()
     if "--check" in sys.argv:
         if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
-            sys.exit("FAIL: data/dive/evidence/approved-comps.v1.json is out of date; run scripts/dive/build_reference_package.py")
+            sys.exit("FAIL: the private approved-comps.v1.json is out of date; run scripts/dive/build_reference_package.py")
         print("PASS: reference package up to date")
         return
     OUT.parent.mkdir(parents=True, exist_ok=True)

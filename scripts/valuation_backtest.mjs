@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { resolveData, privateAvailable, ENV } from './private_evidence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -61,7 +62,7 @@ function parseArgs(argv) {
 const jsonCache = new Map();
 function readJson(rel) {
   if (!jsonCache.has(rel)) {
-    jsonCache.set(rel, JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')));
+    jsonCache.set(rel, JSON.parse(fs.readFileSync(resolveData(rel), 'utf8')));
   }
   return jsonCache.get(rel);
 }
@@ -180,6 +181,8 @@ function printSummary(title, s) {
 }
 
 async function main() {
+  // The 2.x sales files are private evidence (scripts/private_evidence.mjs).
+  if (!privateAvailable('data/valuation_comps.json', 'data/valuation_comps_seed.json')) { console.log(`NOT RUN: needs private sales evidence (${ENV} not set)`); return; }
   const args = parseArgs(process.argv.slice(2));
   const generated = readJson('data/valuation_comps.json');
   const sales = readJson('data/valuation_comps_seed.json').sales.map(normalizeSale);

@@ -698,10 +698,10 @@
     "data/drops_candidates.csv": "Input to scripts/generate_drops.py; no page or script fetches it.",
     "data/keywords_seed.json": "Input to scripts/generate_keywords.py; no page or script fetches it.",
     "data/site-navigation.json": "Input to scripts/sync_navigation.py and validate_navigation.py; navigation is rendered into the HTML at build time.",
-    "data/valuation_comps_seed.json": "Input to scripts/generate_valuation_data.py; the site serves the generated data/valuation_comps.json.",
+    "data/valuation_comps_seed.json": "Retired 2.x sales input. Sales records are not tracked in this repository; the private copy lives outside it (scripts/private_evidence.py). Excluded here as a safeguard should the file reappear.",
     "workers/**": "Cloudflare Worker source for the optional DIVE usage probe; deployed separately only after authorisation, never part of the Pages artifact.",
-    "data/valuation_comps.json": "Reported-sales dataset of the retired 2.x engine; not published while its source rights and per-record provenance are reviewed.",
-    "data/dive/evidence/approved-comps.v1.json": "Comparable-sales reference package; not published while its source rights are reviewed. The engine reads it only in tests and maintenance scripts (evidence_package_published is false).",
+    "data/valuation_comps.json": "Reported-sales dataset of the retired 2.x engine. Sales records are not tracked in this repository; the private copy lives outside it (scripts/private_evidence.py). Excluded here as a safeguard should the file reappear.",
+    "data/dive/evidence/approved-comps.v1.json": "Comparable-sales reference package; not published while its source rights are reviewed (evidence_package_published is false). Sales records are not tracked in this repository; the private copy lives outside it (scripts/private_evidence.py). Excluded here as a safeguard should the file reappear.",
     "js/valuation-engine.js": "Retired 2.x engine; no page loads it, and its sales dataset is not published.",
     "js/valuation-ui.js": "Retired 2.x interface; no page loads it."
   },

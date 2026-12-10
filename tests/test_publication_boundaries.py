@@ -167,6 +167,24 @@ class SalesPackagesNotPublished(unittest.TestCase):
         for path in self.SALES:
             self.assertIn(path, MANIFEST["exclude"])
 
+    # Sales records whose source rights are unresolved are not tracked in this public
+    # repository at all (kept privately; see scripts/private_evidence.py).
+    PRIVATE_SALES_FILES = (
+        "data/valuation_comps.json",
+        "data/valuation_comps_seed.json",
+        "data/dive/evidence/approved-comps.v1.json",
+        "research/valuation-evidence/registry/transactions.v1.json",
+        "research/valuation-evidence/investigations/seed-45.v1.json",
+        "docs/valuation-evidence/SEED_45_INVESTIGATION.md",
+        "research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json",
+        "tests/fixtures/valuation_engine_baseline.json",
+    )
+
+    def test_sales_records_are_not_tracked(self):
+        tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split())
+        for path in self.PRIVATE_SALES_FILES:
+            self.assertNotIn(path, tracked, f"{path} must stay out of the public repository")
+
     def test_engine_does_not_request_the_package(self):
         cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
         self.assertIs(cfg.get("evidence_package_published"), False)

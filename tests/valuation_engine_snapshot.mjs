@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { resolveData } from '../scripts/private_evidence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,14 +24,14 @@ const PROBES = [
 const cache = new Map();
 const fetch = async (url) => {
   const rel = url.replace(/^\//, '').replace(/\?.*$/, '');
-  if (!cache.has(rel)) cache.set(rel, JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')));
+  if (!cache.has(rel)) cache.set(rel, JSON.parse(fs.readFileSync(resolveData(rel), 'utf8')));
   return { json: async () => cache.get(rel) };
 };
 
 const context = vm.createContext({ fetch, Math, Set, Promise, JSON, Array, Object, String, Number });
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/valuation-engine.js'), 'utf8'), context);
 
-const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/valuation_comps_seed.json'), 'utf8'));
+const seed = JSON.parse(fs.readFileSync(resolveData('data/valuation_comps_seed.json'), 'utf8'));
 const domains = [...seed.sales.map(s => s.domain.toLowerCase()), ...PROBES];
 
 const round = n => Math.round(n * 100) / 100;

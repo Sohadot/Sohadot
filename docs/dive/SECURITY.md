@@ -80,9 +80,11 @@ through Cloudflare, a narrower list can be generated from
 
 ## Workflow integrity
 
-`update-valuation.yml` no longer pushes to `main`. It runs every check and
-then pushes the regenerated data to `automation/valuation-data-update` and
-opens (or updates) a review pull request; it never approves or merges.
+The weekly `update-valuation.yml` workflow, which regenerated the retired
+2.x sales file into the repository, has been removed together with that
+file: no workflow may rebuild or commit sales records into this public
+repository (enforced by `tests/test_dive_engine.py`). The permission rules
+below still apply to every remaining workflow.
 
 Minimum permissions:
 
