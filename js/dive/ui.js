@@ -352,6 +352,18 @@ function overviewValue(r) {
     </dl>`);
 }
 
+// How the name was read in context: the ranked reading, and any dictionary sense set aside.
+// These are interpretations, labelled as such.
+function readingLine(lx) {
+  const amb = lx.ambiguity || {};
+  const out = [];
+  if (amb.resolvedBy) out.push(`Most likely reading “${esc(amb.readings[0])}”; also possible, ranked lower: ${amb.readings.slice(1).map(x => `“${esc(x)}”`).join(', ')}.`);
+  else if (amb.ambiguous) out.push(`Also readable as ${amb.readings.slice(1).map(x => `“${esc(x)}”`).join(', ')}.`);
+  const aside = (lx.context || []).filter(c => c.setAside).map(c => `${esc(c.setAside)} (${esc(c.basis)})`);
+  if (aside.length) out.push(`Set aside in context: ${aside.join('; ')}.`);
+  return out.length ? `<p class="dv-src">${level('interpretation', 'Interpretation')} ${out.join(' ')}</p>` : '';
+}
+
 function overviewName(r) {
   const lx = r.lexical, sm = r.semantic, id = r.identity;
   const parts = lx.segments.map(x => esc(x.text)).join(' + ');
@@ -361,6 +373,7 @@ function overviewName(r) {
     ? `<p class="dv-ov-warn">${level(brand.conflict.level === 'high' ? 'high' : 'caution', 'Brand indicator')} ${esc(brand.items?.[0]?.finding || brand.conflict.basis)} <span class="dv-src">automated indicator, not a legal finding</span></p>` : '';
   return ov('What the name is', `<p>${words(lx.status)}${parts && lx.segments.length > 1 ? `: ${parts}` : ''} · .${esc(id.suffixUnicode)} <span class="dv-src">${esc(sm.extensionFit?.reason || '')}</span></p>
     ${meanings ? `<ul class="dv-list dv-ov-list">${meanings}</ul>` : '<p class="dv-src">No dictionary meaning is recorded for this name; that does not mean it has no meaning or value.</p>'}
+    ${readingLine(lx)}
     ${sm.industries?.length ? `<p>Related fields: ${esc(sm.industries.slice(0, 3).map(i => i.label).join(', '))} <span class="dv-src">plausible relevance, not demand</span></p>` : ''}
     ${brandLine}`, 'fact');
 }

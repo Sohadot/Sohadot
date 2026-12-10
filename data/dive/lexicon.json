@@ -1434,7 +1434,7 @@
   ]
  },
  "geography": {
-  "note": "Countries, U.S. states and major world cities (lower-case ASCII). Geographic recognition is a fact about the name; it does not establish geographic rights.",
+  "note": "Countries, U.S. states and major world cities (lower-case ASCII). Geographic recognition is a fact about the name; it does not establish geographic rights. Abbreviations are recognised as places only where they are a separate part of the name.",
   "countries": [
    "afghanistan",
    "albania",
@@ -1801,7 +1801,15 @@
    "warszawa",
    "wien",
    "zurich"
-  ]
+  ],
+  "abbreviations": {
+   "usa": "United States",
+   "uk": "United Kingdom",
+   "uae": "United Arab Emirates",
+   "eu": "European Union",
+   "nyc": "New York City",
+   "ksa": "Saudi Arabia"
+  }
  },
  "parking_nameservers": {
   "note": "Nameserver host suffixes commonly operated by parking or domain-sale services. A match is an indicator that a name is parked or listed for sale, not proof.",
@@ -1835,6 +1843,7 @@
     "auto": "car",
     "backerei": "bakery",
     "bau": "construction",
+    "baum": "tree",
     "bier": "beer",
     "bild": "picture",
     "bildung": "education",
@@ -1854,6 +1863,8 @@
     "gemuse": "vegetable",
     "gericht": "court",
     "gesundheit": "health",
+    "gross": "great",
+    "gut": "good",
     "handel": "trade",
     "haus": "house",
     "heim": "home",
@@ -1883,11 +1894,13 @@
     "maschine": "machine",
     "maschinen": "machines",
     "medizin": "medicine",
+    "meer": "sea",
     "miete": "rent",
     "mobel": "furniture",
     "mode": "fashion",
     "musik": "music",
     "nachrichten": "news",
+    "neu": "new",
     "obst": "fruit",
     "pflege": "care",
     "preis": "price",
@@ -1897,6 +1910,7 @@
     "rezept": "recipe",
     "schmuck": "jewelry",
     "schokolade": "chocolate",
+    "schon": "beautiful",
     "schuhe": "shoes",
     "schule": "school",
     "sonne": "sun",
@@ -1934,9 +1948,13 @@
     "assurance": "insurance",
     "avocat": "lawyer",
     "banque": "bank",
+    "beau": "beautiful",
+    "belle": "beautiful",
     "biere": "beer",
     "bijou": "jewel",
     "bijoux": "jewelry",
+    "bon": "good",
+    "bonne": "good",
     "boulangerie": "bakery",
     "bourse": "exchange",
     "boutique": "shop",
@@ -1957,6 +1975,7 @@
     "energie": "energy",
     "foyer": "home",
     "fromage": "cheese",
+    "grand": "great",
     "hopital": "hospital",
     "image": "picture",
     "immobilier": "property",
@@ -1975,17 +1994,20 @@
     "mariage": "wedding",
     "medecin": "doctor",
     "medecine": "medicine",
+    "mer": "sea",
     "meuble": "furniture",
     "mode": "fashion",
     "monde": "world",
     "musique": "music",
     "nourriture": "food",
+    "nouveau": "new",
     "nouvelles": "news",
     "offre": "offer",
     "outil": "tool",
     "paiement": "payment",
     "pain": "bread",
     "patisserie": "pastry",
+    "petit": "small",
     "pharmacie": "pharmacy",
     "prix": "price",
     "professeur": "teacher",
@@ -2026,9 +2048,13 @@
     "aprender": "learning",
     "arte": "art",
     "banco": "bank",
+    "bella": "beautiful",
+    "bello": "beautiful",
     "bicicleta": "bicycle",
     "boda": "wedding",
     "bolsa": "exchange",
+    "buena": "good",
+    "bueno": "good",
     "cafe": "coffee",
     "carne": "meat",
     "carro": "car",
@@ -2062,6 +2088,7 @@
     "farmacia": "pharmacy",
     "fruta": "fruit",
     "futbol": "football",
+    "gran": "great",
     "herramienta": "tool",
     "herramientas": "tools",
     "hogar": "home",
@@ -2076,6 +2103,7 @@
     "libro": "book",
     "luz": "light",
     "maquina": "machine",
+    "mar": "sea",
     "medicina": "medicine",
     "medico": "doctor",
     "mercado": "market",
@@ -2085,6 +2113,7 @@
     "mundo": "world",
     "musica": "music",
     "noticias": "news",
+    "nuevo": "new",
     "oferta": "offer",
     "pago": "payment",
     "pagos": "payments",
@@ -2131,9 +2160,12 @@
     "assicurazione": "insurance",
     "avvocato": "lawyer",
     "banca": "bank",
+    "bella": "beautiful",
+    "bello": "beautiful",
     "bicicletta": "bicycle",
     "birra": "beer",
     "borsa": "exchange",
+    "buono": "good",
     "caffe": "coffee",
     "calcio": "football",
     "carne": "meat",
@@ -2168,6 +2200,7 @@
     "gioielli": "jewelry",
     "gioiello": "jewel",
     "giornale": "newspaper",
+    "gran": "great",
     "immagine": "picture",
     "immobiliare": "property",
     "imparare": "learning",
@@ -2176,6 +2209,7 @@
     "libro": "book",
     "luce": "light",
     "macchina": "car",
+    "mare": "sea",
     "matrimonio": "wedding",
     "medicina": "medicine",
     "medico": "doctor",
@@ -2186,6 +2220,7 @@
     "musica": "music",
     "negozio": "shop",
     "notizie": "news",
+    "nuovo": "new",
     "offerta": "offer",
     "ospedale": "hospital",
     "pagamenti": "payments",
@@ -2228,8 +2263,12 @@
     "aprender": "learning",
     "arte": "art",
     "banco": "bank",
+    "bela": "beautiful",
+    "belo": "beautiful",
     "bicicleta": "bicycle",
+    "boa": "good",
     "bolsa": "exchange",
+    "bom": "good",
     "cafe": "coffee",
     "carne": "meat",
     "carro": "car",
@@ -2282,6 +2321,7 @@
     "loja": "shop",
     "luz": "light",
     "maquina": "machine",
+    "mar": "sea",
     "medicina": "medicine",
     "medico": "doctor",
     "mercado": "market",
@@ -2290,6 +2330,7 @@
     "mundo": "world",
     "musica": "music",
     "noticias": "news",
+    "novo": "new",
     "oferta": "offer",
     "padaria": "bakery",
     "pagamento": "payment",
@@ -2320,6 +2361,336 @@
     "vinho": "wine",
     "voo": "flight"
    }
+  }
+ },
+ "function_words": {
+  "note": "Articles, pronouns, contractions and prepositions of English, French, Spanish, Italian, Portuguese and German (ASCII forms): word -> [English gloss, languages, role]. In a name of several parts, an English one is read as that function word wherever it stands; a foreign one only when it opens a phrase with a following recognised word and is not itself a frequent English word. Its dictionary senses (for example \"la\" as lanthanum, \"us\" as the United States) are then kept as set-aside readings, not used as the meaning of the name.",
+  "words": {
+   "la": [
+    "the",
+    [
+     "fr",
+     "es",
+     "it"
+    ],
+    "det"
+   ],
+   "le": [
+    "the",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "les": [
+    "the",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "l": [
+    "the",
+    [
+     "fr",
+     "it"
+    ],
+    "det"
+   ],
+   "el": [
+    "the",
+    [
+     "es"
+    ],
+    "det"
+   ],
+   "los": [
+    "the",
+    [
+     "es"
+    ],
+    "det"
+   ],
+   "las": [
+    "the",
+    [
+     "es"
+    ],
+    "det"
+   ],
+   "il": [
+    "the",
+    [
+     "it"
+    ],
+    "det"
+   ],
+   "lo": [
+    "the",
+    [
+     "it",
+     "es"
+    ],
+    "det"
+   ],
+   "gli": [
+    "the",
+    [
+     "it"
+    ],
+    "det"
+   ],
+   "os": [
+    "the",
+    [
+     "pt"
+    ],
+    "det"
+   ],
+   "der": [
+    "the",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "die": [
+    "the",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "das": [
+    "the",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "den": [
+    "the",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "dem": [
+    "the",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "un": [
+    "a",
+    [
+     "fr",
+     "es"
+    ],
+    "det"
+   ],
+   "une": [
+    "a",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "una": [
+    "a",
+    [
+     "es",
+     "it"
+    ],
+    "det"
+   ],
+   "uno": [
+    "a",
+    [
+     "es",
+     "it"
+    ],
+    "det"
+   ],
+   "ein": [
+    "a",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "eine": [
+    "a",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "de": [
+    "of",
+    [
+     "fr",
+     "es",
+     "pt"
+    ],
+    "det"
+   ],
+   "du": [
+    "of the",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "des": [
+    "of the",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "del": [
+    "of the",
+    [
+     "es",
+     "it"
+    ],
+    "det"
+   ],
+   "della": [
+    "of the",
+    [
+     "it"
+    ],
+    "det"
+   ],
+   "di": [
+    "of",
+    [
+     "it"
+    ],
+    "det"
+   ],
+   "da": [
+    "of the",
+    [
+     "pt"
+    ],
+    "det"
+   ],
+   "dos": [
+    "of the",
+    [
+     "pt"
+    ],
+    "det"
+   ],
+   "au": [
+    "to the",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "aux": [
+    "to the",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "al": [
+    "to the",
+    [
+     "es"
+    ],
+    "det"
+   ],
+   "und": [
+    "and",
+    [
+     "de"
+    ],
+    "det"
+   ],
+   "et": [
+    "and",
+    [
+     "fr"
+    ],
+    "det"
+   ],
+   "y": [
+    "and",
+    [
+     "es"
+    ],
+    "det"
+   ],
+   "us": [
+    "us",
+    [
+     "en"
+    ],
+    "pron"
+   ],
+   "we": [
+    "we",
+    [
+     "en"
+    ],
+    "pron"
+   ],
+   "me": [
+    "me",
+    [
+     "en"
+    ],
+    "pron"
+   ],
+   "my": [
+    "my",
+    [
+     "en"
+    ],
+    "det"
+   ],
+   "our": [
+    "our",
+    [
+     "en"
+    ],
+    "det"
+   ],
+   "your": [
+    "your",
+    [
+     "en"
+    ],
+    "det"
+   ],
+   "the": [
+    "the",
+    [
+     "en"
+    ],
+    "det"
+   ],
+   "of": [
+    "of",
+    [
+     "en"
+    ],
+    "det"
+   ],
+   "and": [
+    "and",
+    [
+     "en"
+    ],
+    "det"
+   ]
   }
  }
 }

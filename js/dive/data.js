@@ -117,6 +117,10 @@ export function compileLexicon(raw, brands = null) {
   for (const c of raw.geography.countries) geo.set(c, 'country');
   for (const s of raw.geography.us_states) if (!geo.has(s)) geo.set(s, 'U.S. state');
   for (const c of raw.geography.cities) if (!geo.has(c)) geo.set(c, 'city');
+  // Abbreviations are applied only to a separate part of a longer name (see lexical.js).
+  const geoAbbreviations = new Map(Object.entries(raw.geography.abbreviations || {}));
+  // Function words: word -> { gloss, langs, role }.
+  const functionWords = new Map(Object.entries(raw.function_words?.words || {}).map(([w, [gloss, langs, role]]) => [w, { gloss, langs, role: role || 'det' }]));
   // Translation index: foreign headword -> [{ lang, english }], several languages may share a word.
   const translations = new Map();
   for (const [lang, words] of Object.entries(raw.translations?.languages || {})) {
@@ -145,6 +149,8 @@ export function compileLexicon(raw, brands = null) {
     regulated: new Set(raw.regulated_terms.terms),
     trend: new Set(raw.trend_terms.terms),
     geo,
+    geoAbbreviations,
+    functionWords,
     parkingNs: raw.parking_nameservers.suffixes,
   };
 }

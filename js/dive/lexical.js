@@ -170,6 +170,9 @@ export class Lexicon {
     return {
       word, lemma, wordnet: entry, common, extended, multilingual,
       given, surname, geo, acronym, sources, alternative, translation,
+      // Listed equivalents even for a word also read as English ("sol"), used only in context.
+      translationAvailable: this.lex.translations.get(word) || null,
+      foreignListed: this.multi.words.has(word),
       glossaryOnly: !!translation && !this.multi.words.has(word) && !extended && !given && !surname && !geo && !acronym,
       frequency: entry ? entry.f : 0,
     };
@@ -345,18 +348,30 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   const tokens = form.split('-');
   const segments = [];
   const alternatives = [];
+  const altPhrase = []; // per alternative: true when phrase context ranks it below the chosen reading
   for (const token of tokens) {
     if (/^\d+$/.test(token)) { segments.push({ text: token, kind: 'number', info: null }); continue; }
     const letterRuns = token.match(/[a-z]+|\d+/g) || [];
     for (const run of letterRuns) {
       if (/^\d+$/.test(run)) { segments.push({ text: run, kind: 'number', info: null }); continue; }
       const segs = await lx.segment(run);
+      // Phrase context breaks near-ties: a reading in which a foreign article or preposition
+      // opens a phrase with a foreign word is preferred to an equally cheap one without it.
+      const near = segs.filter(c => c.segments.every(x => x.info) && c.cost - segs[0].cost <= 0.7);
+      const phrased = near.find(c => phraseScore(c.segments, lex) > phraseScore(segs[0].segments, lex));
+      if (phrased && phrased !== segs[0]) {
+        segs.splice(segs.indexOf(phrased), 1);
+        segs.unshift(phrased);
+        result.chosenByContext = phrased.segments.map(x => x.text);
+      }
       const top = segs[0];
       top.segments.forEach(s => segments.push({ ...s, kind: s.connector ? 'connector' : s.info ? 'word' : 'unknown' }));
+      const topScore = phraseScore(top.segments, lex);
       for (const alt of segs.slice(1)) {
         const fullyKnown = alt.segments.every(s => s.info);
-        if (fullyKnown && alt.cost - top.cost <= 0.7 && alt.segments.length > 0) {
+        if (fullyKnown && Math.abs(alt.cost - top.cost) <= 0.7 && alt.segments.length > 0) {
           alternatives.push(alt.segments.map(s => s.text));
+          altPhrase.push(phraseScore(alt.segments, lex) < topScore);
         }
       }
     }
@@ -379,6 +394,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
       result.facts.push({ fact: `"${form}" is the WordNet collocation "${whole.wordnet.c}"`, source: 'WordNet 3.0' });
     }
   }
+  applyPhraseContext(result, lex);
   const knownWordsNow = result.segments.filter(s => s.kind === 'word');
   if (result.segments.length > 1 && result.segments.every(s => s.kind === 'word')) {
     // Judge a compound by its parts: consonant runs across a word boundary
@@ -480,6 +496,13 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   const readings = [result.segments.map(s => s.text).join(' '), ...result.alternatives.map(a => a.join(' '))];
   const uniq = [...new Set(readings)];
   result.ambiguity = { ambiguous: uniq.length > 1, readings: uniq };
+  // Ranked readings: the chosen one first. When phrase context supports it over every listed
+  // alternative, the ambiguity is recorded as resolved by context (the alternatives stay listed).
+  const shown = altPhrase.slice(0, result.alternatives.length);
+  if (result.ambiguity.ambiguous && shown.length && shown.every(Boolean)) {
+    result.ambiguity.resolvedBy = 'phrase context';
+    result.ambiguity.ranked = uniq.map((r, i) => ({ reading: r, rank: i + 1, basis: i === 0 ? 'forms a phrase (article or pronoun with a word in that language)' : 'no phrase pattern supports it' }));
+  }
 
   // Facts and interpretations.
   if (knownWords.length) {
@@ -495,9 +518,118 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   for (const seg of result.segments.filter(x => x.alternative)) {
     result.interpretations.push(`"${seg.text}" is read as a form of "${seg.lemma}"; it is also listed as a ${seg.alternative.category === 'noun.person' ? 'person' : 'place'} name (${seg.alternative.gloss}).`);
   }
-  if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
+  if (result.chosenByContext) result.interpretations.push(`Read as ${result.chosenByContext.map(t => `"${t}"`).join(' + ')} because it forms a foreign phrase; other near-equal readings are listed as alternatives.`);
+  for (const c of result.context || []) {
+    result.interpretations.push(`"${c.part}" is read as ${c.reading}: ${c.basis}.${c.setAside ? ` Set aside: ${c.setAside}.` : ''}`);
+  }
+  if (result.ambiguity.resolvedBy) result.interpretations.push(`Most likely read as "${uniq[0]}"; ${uniq.slice(1).map(r => `"${r}"`).join(' or ')} ${uniq.length > 2 ? 'are' : 'is'} possible but ranked lower because no phrase pattern supports ${uniq.length > 2 ? 'them' : 'it'}.`);
+  else if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
   result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words without language identification.');
   return result;
+}
+
+const LANG_NAME = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', de: 'German' };
+const isElementSense = sense => sense?.lexname === 'noun.substance' && /\belement\b/.test(sense.gloss || '');
+const CHEM_GLOSS = /\b(chemical|compound|element|atom|molecule|acid|oxide|electrically charged|metallic)/;
+const isChemical = w => w.senses.some(x => x.lexname === 'noun.substance' && (x.topics || []).includes('chemistry'))
+  || CHEM_GLOSS.test(w.senses[0]?.gloss || '');
+const langText = codes => { const l = codes.map(c => LANG_NAME[c] || c); return l.length > 1 ? `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}` : l[0]; };
+// A foreign function word that can open a phrase: listed, not English, not itself a frequent English word.
+const foreignOpener = (fw, info) => fw && !fw.langs.includes('en') && !(info?.frequency >= 5) && !info?.mark;
+const foreignAttested = (info, langs) => !!info && (info.multilingual || info.foreignListed
+  || [...(info.translation || []), ...(info.translationAvailable || [])].some(t => langs.includes(t.lang)));
+// An English article or pronoun before a common English word ("the best") also forms a phrase.
+const englishPhrase = (fw, next) => fw?.langs.includes('en') && next?.common && !lexFunctionLike(next);
+const lexFunctionLike = info => (info?.word || info?.text || '').length < 2;
+
+// Among the readings the segmenter rates as nearly equal, prefer one in which a foreign function
+// word opens a phrase with a word attested in a foreign list ("la vida" over "lav ida").
+export function phraseScore(segments, lex) {
+  let n = 0;
+  segments.forEach((s, i) => {
+    const fw = lex.functionWords?.get(s.text);
+    const next = segments[i + 1];
+    if (next?.info && foreignOpener(fw, s.info) && foreignAttested(next.info, fw.langs)) n++;
+    else if (next?.info && englishPhrase(fw, next.info)) n++;
+  });
+  return n;
+}
+
+// Phrase-level context, applied to the chosen reading of a name with several parts. It decides
+// between the readings a part can have by looking at its neighbours, with general rules only:
+//   * a foreign article or preposition ("la", "el", "der", "de") that opens a phrase with a
+//     following recognised word is read as that function word, unless it is itself a frequent
+//     English word ("do", "die"). Its English senses (for example "la" as lanthanum) are set
+//     aside and reported, not used as the meaning of the name;
+//   * a one- or two-letter part that is both a chemical element and a listed place
+//     abbreviation ("eu") is read as the place unless another part of the name is chemical;
+//     with no competing reading, a chemical symbol keeps its sense;
+//   * an English article or pronoun inside a longer name ("the", "us" after a verb) is read
+//     as that function word;
+//   * a listed geographic abbreviation ("usa", "uk", "nyc") that is a separate part is read
+//     as that place.
+// Every change is recorded in result.context with its basis, and set-aside readings stay
+// visible as alternatives.
+function applyPhraseContext(result, lex) {
+  const segs = result.segments;
+  result.context = [];
+  if (segs.length < 2) return;
+  const words = segs.filter(s => s.kind === 'word');
+  const setAside = (s, reason) => {
+    const lead = s.senses[0];
+    s.setAside = { reading: lead?.gloss ? `"${s.text}": ${lead.gloss}` : `"${s.text}" (${lead?.lexname || 'dictionary sense'})`, reason };
+    s.senses = []; s.posAll = []; s.register = null; s.registerBasis = null;
+  };
+  segs.forEach((s, i) => {
+    if (s.kind !== 'word') return;
+    const next = segs[i + 1];
+    const fw = lex.functionWords?.get(s.text);
+    const english = fw?.langs.includes('en');
+    // A listed abbreviation ("la" for Los Angeles) yields to the article reading only when the
+    // next word is attested in that language, which is stronger evidence of a phrase.
+    const opens = next?.kind === 'word' && foreignOpener(fw, s) && (!s.acronym || foreignAttested(next, fw?.langs || []));
+    // An object pronoun ("us", "me") is read as such only after another word ("trust us");
+    // at the start ("us docks") the existing reading stands.
+    const englishFits = english && !(fw.role === 'pron' && i === 0);
+    if (fw && (englishFits || opens)) {
+      if (s.acronym && !english) { s.setAside = { reading: `"${s.text.toUpperCase()}": ${s.acronym}`, reason: `read instead as the ${langText(fw.langs)} function word before "${next.text}"` }; s.acronym = null; }
+      const lt = langText(fw.langs);
+      if (s.senses.length) setAside(s, english ? `read instead as the English ${fw.role === 'pron' ? 'pronoun' : 'function word'} "${fw.gloss}"` : `read instead as the ${lt} function word before "${next.text}"`);
+      s.functionWord = { gloss: fw.gloss, languages: fw.langs, role: fw.role };
+      s.register = null; s.posAll = [];
+      result.context.push({ part: s.text, reading: english ? `the English ${fw.role === 'pron' ? 'pronoun' : 'word'} "${fw.gloss}"` : `${lt} "${fw.gloss}"`, basis: english ? 'a function word inside a longer name' : `opens a phrase with "${next.text}"`, setAside: s.setAside?.reading || null });
+      // The word after a foreign function word is read in that language when a translation in
+      // that language is listed, or when it is a common foreign word whose only English sense
+      // is a proper name ("der baum": tree, not the writer Baum).
+      if (!english && next?.kind === 'word' && !next.functionWord) {
+        const tr = (next.translation || []).filter(t => fw.langs.includes(t.lang));
+        const properOnly = next.senses.length && next.senses.every(x => ['noun.person', 'noun.location'].includes(x.lexname)) && !(next.frequency > 0);
+        if (tr.length || ((next.multilingual || next.foreignListed) && properOnly) || (next.translationAvailable || []).some(t => fw.langs.includes(t.lang))) {
+          const avail = tr.length ? tr : (next.translationAvailable || []).filter(t => fw.langs.includes(t.lang));
+          if (next.senses.length) setAside(next, `read in ${lt} after "${s.text}"`);
+          if (avail.length) next.translation = avail;
+          next.contextLanguage = fw.langs;
+          result.context.push({ part: next.text, reading: avail.length ? `${langText([...new Set(avail.map(t => t.lang))])} for "${avail[0].english}"` : `a ${lt} word`, basis: `follows "${s.text}"`, setAside: next.setAside?.reading || null });
+        }
+      }
+      return;
+    }
+    // A chemical-element sense competes with a listed place abbreviation ("eu"): the element
+    // reading is kept only when another part of the name is chemical. With no competing
+    // reading, a symbol keeps its dictionary sense ("si" in a semiconductor-style name).
+    const abbrev = lex.geoAbbreviations?.get(s.text);
+    if (abbrev && s.text.length <= 2 && isElementSense(s.senses[0]) && !words.some(w => w !== s && isChemical(w))) {
+      setAside(s, `read instead as the abbreviation for ${abbrev}; no other part of the name is chemical`);
+      s.geo = `abbreviation for ${abbrev}`; s.acronym = null;
+      result.context.push({ part: s.text, reading: `place abbreviation (${abbrev})`, basis: 'a chemical-symbol reading needs a chemical context', setAside: s.setAside.reading });
+      return;
+    }
+    const abbr = lex.geoAbbreviations?.get(s.text);
+    if (abbr && !s.geo) {
+      s.geo = `abbreviation for ${abbr}`;
+      result.context.push({ part: s.text, reading: `place abbreviation (${abbr})`, basis: 'a separate part of the name that is a listed abbreviation', setAside: null });
+    }
+  });
 }
 
 function describeSegment(s, lex) {
@@ -511,7 +643,7 @@ function describeSegment(s, lex) {
   return {
     text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
     common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
-    inflected: !!info.inflected, translation: info.translation || null, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
+    inflected: !!info.inflected, translation: info.translation || null, translationAvailable: info.translationAvailable || null, foreignListed: !!info.foreignListed, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
     frequency: info.frequency,
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
     // Every part of speech the word can take (WordNet), not only that of its leading sense.
