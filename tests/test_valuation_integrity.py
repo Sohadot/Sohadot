@@ -30,6 +30,11 @@ def load_module(name):
 gen = load_module("generate_valuation_data")
 disclosures = load_module("validate_valuation_disclosures")
 
+# The 2.x seed and comps files are private sales evidence, not in the repository. Tests over those
+# records run only where a private copy is configured; logic tests use the synthetic SEED below.
+PE = gen.private_evidence
+private_only = unittest.skipUnless(PE.available(PE.SEED, PE.COMPS), "private sales evidence not configured; runs in the private check")
+
 T1 = datetime(2030, 1, 6, 8, 0, tzinfo=timezone.utc)
 T2 = datetime(2030, 1, 13, 8, 0, tzinfo=timezone.utc)
 T3 = datetime(2030, 1, 20, 8, 0, tzinfo=timezone.utc)
@@ -115,12 +120,13 @@ class GeneratorDeterminism(unittest.TestCase):
             self.assertEqual(first, out_path.read_bytes())
             self.assertIn("not rewritten", result.stdout)
 
+    @private_only
     def test_published_file_is_a_fixed_point_of_the_published_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             out_path = Path(tmp) / "valuation_comps.json"
-            shutil.copy(ROOT / "data" / "valuation_comps.json", out_path)
+            shutil.copy(PE.path(PE.COMPS), out_path)
             before = out_path.read_bytes()
-            run_cli(ROOT / "data" / "valuation_comps_seed.json", out_path, "2099-01-01T00:00:00Z")
+            run_cli(PE.path(PE.SEED), out_path, "2099-01-01T00:00:00Z")
             self.assertEqual(before, out_path.read_bytes())
 
 
@@ -179,8 +185,9 @@ class VerificationCannotBeInferred(unittest.TestCase):
         disclosures.check_comps(clean, payload)
         self.assertEqual(clean, [])
 
+    @private_only
     def test_d_published_dataset_is_unverified(self):
-        published = json.loads((ROOT / "data" / "valuation_comps.json").read_text(encoding="utf-8"))
+        published = json.loads(PE.path(PE.COMPS).read_text(encoding="utf-8"))
         self.assertEqual(published["count"], 45)
         self.assert_unverified(published)
 
@@ -228,12 +235,13 @@ class PublicDisclosures(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is required for engine checks")
 class EngineBehaviourPreserved(unittest.TestCase):
+    @private_only
     def test_engine_output_matches_baseline(self):
         result = subprocess.run(
             ["node", str(ROOT / "tests" / "valuation_engine_snapshot.mjs")],
             check=True, capture_output=True, text=True,
         )
-        baseline = json.loads((ROOT / "tests" / "fixtures" / "valuation_engine_baseline.json").read_text())
+        baseline = json.loads(PE.path("tests/fixtures/valuation_engine_baseline.json").read_text())
         self.assertEqual(json.loads(result.stdout), baseline)
 
 
@@ -244,11 +252,13 @@ class EvidenceGapsStayVisible(unittest.TestCase):
             capture_output=True, text=True,
         )
 
+    @private_only
     def test_structural_audit_passes(self):
         result = self.run_audit()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("FAIL:", result.stdout)
 
+    @private_only
     def test_strict_gate_still_fails_on_missing_provenance(self):
         result = self.run_audit("--strict")
         self.assertEqual(result.returncode, 1)

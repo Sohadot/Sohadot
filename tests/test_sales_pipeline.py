@@ -16,6 +16,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import sales_pipeline as sp  # noqa: E402
 
+# The Sprint 1A registry and the engine-bias baseline are private sales evidence, not in the
+# repository. Tests over those records run only where a private copy is configured.
+PE = sp.reg.private_evidence
+private_only = unittest.skipUnless(PE.available(PE.REGISTRY, PE.BIAS_BASELINE, PE.COMPS),
+                                   "private sales evidence not configured; runs in the private check")
+
 RIGHT_OK = {"status": "PERMITTED_WITH_CONDITIONS", "basis_type": "WRITTEN_PERMISSION",
             "basis": "Fixture: written permission from the venue for storage and modelling.",
             "reference": "fixture-permission-001"}
@@ -152,6 +158,7 @@ class CompletionEvidence(unittest.TestCase):
         r = record(completion_evidence={"basis": "PRICE_STATED", "locator": "Weekly report table", "quote": "sold for $4200"})
         self.assertIn("COMPLETION_NOT_EVIDENCED", assessed(r)["SOH-TX-900001"]["pipeline"]["blockers"])
 
+    @private_only
     def test_registry_prices_never_map_to_completed_sale(self):
         records = sp.pilot_records()
         self.assertFalse(any(r["pipeline"]["price_type"] == "COMPLETED_SALE" for r in records))
@@ -186,6 +193,7 @@ class SaleDateProvenance(unittest.TestCase):
         r["pipeline"]["sale_date_note"] = "Venue record states the sale closed on 2026-10-04."
         self.assertEqual(sp.validate([r], []), [])
 
+    @private_only
     def test_pilot_dates_are_not_treated_as_evidenced(self):
         records = sp.pilot_records()
         self.assertTrue(all(r["pipeline"]["sale_date_basis"] == "NOT_ESTABLISHED" for r in records))
@@ -311,6 +319,7 @@ class Chronology(unittest.TestCase):
         a, b = self.pair("EXPLICIT_IN_SOURCE", "EXPLICIT_IN_SOURCE", 3000, "2019-06-10")
         self.assertEqual(sp.find_relationships([a, b])[0][2], "DUPLICATE_REPORT")
 
+    @private_only
     def test_pilot_relationships_are_all_ambiguous(self):
         self.assertEqual({k for _, _, k in sp.find_relationships(sp.pilot_records())}, {"AMBIGUOUS"})
 
@@ -391,6 +400,7 @@ class Validation(unittest.TestCase):
 
 
 class Pilot(unittest.TestCase):
+    @private_only
     def test_pilot_is_valid_and_has_no_eligible_records(self):
         records = sp.pilot_records()
         self.assertEqual(sp.validate(records, []), [])
@@ -400,11 +410,13 @@ class Pilot(unittest.TestCase):
         self.assertEqual(q["funnel"]["rights_cleared"], 0)
         self.assertEqual(q["funnel"]["calibration_eligible"], 0)
 
+    @private_only
     def test_pilot_does_not_modify_registry_records(self):
         before = copy.deepcopy(sp.reg.load(sp.reg.REGISTRY_PATH))
         sp.pilot_records()
         self.assertEqual(before, sp.reg.load(sp.reg.REGISTRY_PATH))
 
+    @private_only
     def test_committed_quality_report_is_current(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts" / "sales_pipeline.py"), "--check"],
                                 capture_output=True, text=True)
@@ -413,9 +425,9 @@ class Pilot(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class EngineBiasBaseline(unittest.TestCase):
+    @private_only
     def test_committed_baseline_matches_engine(self):
-        committed = json.loads((ROOT / "research" / "valuation-evidence" / "sprint-1b" /
-                                "engine-bias-baseline.v1.json").read_text(encoding="utf-8"))
+        committed = json.loads(PE.path(PE.BIAS_BASELINE).read_text(encoding="utf-8"))
         result = subprocess.run(["node", str(ROOT / "scripts" / "assess_comparable_selection.mjs"), "--json", "-"],
                                 capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)

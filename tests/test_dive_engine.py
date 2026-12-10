@@ -3,6 +3,7 @@ so every CI job that runs `python -m unittest discover -s tests` also runs it.""
 import importlib.util
 import re
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ class DiveEngineNodeTests(unittest.TestCase):
         proc = subprocess.run(["node", "--test", *files], cwd=ROOT, capture_output=True, text=True, timeout=600)
         self.assertEqual(proc.returncode, 0, proc.stdout[-6000:] + proc.stderr[-3000:])
 
+    @unittest.skipUnless(os.environ.get("SOHADOT_PRIVATE_EVIDENCE_DIR"), "the reference package is private sales evidence; runs in the private check")
     def test_reference_package_is_current(self):
         proc = subprocess.run(["python3", "scripts/dive/build_reference_package.py", "--check"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -72,7 +74,9 @@ class DivePublicationGates(unittest.TestCase):
         manifest = json.loads((ROOT / "deploy" / "pages-manifest.json").read_text())
         listed = set(manifest["javascript"]) | set(manifest["runtime_data"])
         files = [p.relative_to(ROOT).as_posix() for p in [*(ROOT / "js" / "dive").glob("*.js"), *(ROOT / "data" / "dive").rglob("*")] if p.is_file()]
-        missing = sorted(f for f in files if f not in listed)
+        # A file deliberately withheld must be named in "exclude" with a note; it may not just be omitted.
+        withheld = set(manifest["exclude"]) & set(manifest.get("exclusion_notes", {}))
+        missing = sorted(f for f in files if f not in listed and f not in withheld)
         self.assertEqual(missing, [], "DIVE runtime files missing from the Pages manifest")
         self.assertIn("workers/**", manifest["exclude"])
 
@@ -105,9 +109,11 @@ class WorkflowPrivilegeTests(unittest.TestCase):
                 if "git push" in line:
                     self.assertNotRegex(line, r"\b(main|master)\b|HEAD:refs/heads/(main|master)|origin\s*$", f"{wf.name}: {line.strip()}")
 
-    def test_valuation_update_is_least_privilege(self):
-        text = (ROOT / ".github" / "workflows" / "update-valuation.yml").read_text(encoding="utf-8")
-        top = text.split("jobs:")[0]
-        self.assertRegex(top, r"permissions:\s*\n\s*contents:\s*read")
-        self.assertIn("persist-credentials: false", text)
-        self.assertNotRegex(text, r"(actions|checks|deployments|pages|id-token|statuses|security-events):\s*write")
+    def test_no_workflow_regenerates_sales_records_into_the_repository(self):
+        # The weekly 2.x comps regeneration was retired with the sales files: no workflow may
+        # rebuild or commit sales records into this public repository.
+        self.assertFalse((ROOT / ".github" / "workflows" / "update-valuation.yml").exists())
+        for wf in self.WORKFLOWS:
+            text = wf.read_text(encoding="utf-8")
+            self.assertNotIn("generate_valuation_data.py", text, wf.name)
+            self.assertNotRegex(text, r"git add[^\n]*(valuation_comps|approved-comps|transactions\.v1)", wf.name)

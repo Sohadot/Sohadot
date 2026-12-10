@@ -155,8 +155,14 @@ H4: pending an independent second reviewer.
 A second reviewer labels the same query–candidate pairs in
 `tests/fixtures/dive/relevance-labels.v0.second-reviewer.json`, without
 seeing the first labels. `scripts/dive/validate.mjs` reports Cohen's kappa
-with its interval and lists every material disagreement (one reviewer would
-show the candidate as A to C and the other would not). Neither file is
+with its interval and counts every material disagreement (one reviewer would
+show the candidate as A to C and the other would not).
+
+Both label files name the domains in the private comparable package, so
+they are kept in the private evidence directory (`SOHADOT_PRIVATE_EVIDENCE_DIR`,
+same relative paths), not in this repository. The published report keeps
+aggregate retrieval metrics and disagreement counts only; the per-pair
+disagreement lists are written to the private directory. Neither file is
 overwritten; disagreements are resolved by recorded decision, not by
 averaging.
 

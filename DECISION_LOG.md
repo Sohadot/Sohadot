@@ -359,8 +359,8 @@ repeated is the precondition for any credible calibration.
 2. **Transactions vs valuations.** Verification describes the documented
    transaction. A bundle or business price is never attributed to one
    domain. Doubts about economic value are recorded as valuation caveats and
-   do not change the evidence status. Example: fund.com's 2007 purchase of
-   24 domain names and one trademark.
+   do not change the evidence status. Example: a purchase of many domain
+   names and a trademark for one total price.
 3. **Four separate rights.** Citation, storage, commercial modelling and
    redistribution are recorded separately, each with its basis. Public
    accessibility grants citation at most. Unknown rights block calibration.
@@ -376,7 +376,7 @@ repeated is the precondition for any credible calibration.
 
 *Snapshot v1.1.0 (`884e3ba`), historical:* the independent review found that search-only summaries, an unenforced
 holdout protocol and a single rights field could each overstate the evidence.
-Direct review also corrected candy.com, which a search summary had misread.
+Direct review also corrected one record that a search summary had misread.
 
 **Addendum (second review, same day; snapshot v1.2.0, `af01a28`).**
 - VERIFIED records now state who vouches for them: `attesting_party`
@@ -465,7 +465,7 @@ publishing only what the site needs.
 | --- | --- | --- | --- | --- | --- | --- |
 | v1.0.0 | `62e4e25` | 5 | 20 | 4 | 20 | Search summaries plus 6 SEC documents |
 | v1.1.0 | `884e3ba` | 7 | 21 | 1 | 20 | Sources read directly, 40 checked passages |
-| v1.2.0 | `af01a28` | 8 | 20 | 1 | 20 | Adds the sex.com bundle and broker-attestation labels; 45 checked passages |
+| v1.2.0 | `af01a28` | 8 | 20 | 1 | 20 | Adds a domain-plus-trademarks bundle and broker-attestation labels; 45 checked passages |
 
 Earlier snapshots are preserved in the Git history at the commits above and
 in the entries that cite them. They are not rewritten.

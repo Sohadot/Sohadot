@@ -1,5 +1,8 @@
 # Source Acquisition and Rights Map for Comparable Sales
 
+> **Note (2026-12-10):** individual sale amounts were removed from this document. Record-level sales data whose source rights are unresolved is kept privately and is no longer published in this repository. The analysis and conclusions are unchanged.
+
+
 - **Status:** Sprint 1B research, first deliverable (2026-10-09).
 - **Not legal advice.** Classifications are conservative readings of each
   source's published terms. Database rights, contract enforceability
@@ -104,7 +107,7 @@ Rules carried over from Sprint 1A:
 | DomainSherpa | Articles | Little | Yes | "…these files may not be used to construct any kind of database." | `PROHIBITED` | — |
 | DomainSalesHistory.uk | 40,532 UK sales, 2003–2026 | Likely | Yes | ✔︎ "You can show a maximum of 10 results per year with all columns displayed." Beyond 10 rows, only domain and price may be stored or displayed. | `CITATION_ONLY` with caps; bulk `NEEDS_PERMISSION` | Compiled |
 | **SEC EDGAR** (full-text search) | 8-K / 10-K / 10-Q passages on domain purchases | Occasional; mostly larger deals | Yes | ✔︎ sec.gov content "may be copied or further distributed by users of the web site without the SEC's permission." Fair access: no unclassified bots, at most 10 requests per second, and a declared user agent with an organisation name and contact address. | `BULK_PERMITTED` for SEC material, within fair-access rules | Tier A primary. One test query ("purchase of the domain name") returned 110 hits. Often bundles or stock consideration. |
-| CourtListener / RECAP (PACER) | Dockets and orders, e.g. §363 bankruptcy domain sales | Rare (e.g. petfinders.com $25,000, Ondova bankruptcy, as summarised by others) | ToS 403; API docs read (rate limits; commercial agreements offered) | — | Court records likely public; platform terms `UNKNOWN` | Tier A primary, low volume. PACER fees need owner approval. |
+| CourtListener / RECAP (PACER) | Dockets and orders, e.g. §363 bankruptcy domain sales | Rare (e.g. petfinders.com, amount removed, Ondova bankruptcy, as summarised by others) | ToS 403; API docs read (rate limits; commercial agreements offered) | — | Court records likely public; platform terms `UNKNOWN` | Tier A primary, low volume. PACER fees need owner approval. |
 | Kaggle `domainnamesales` (PDDL) and `domain-name-sales-dataset-march-2026` (CC BY 4.0) | Bulk sales files | Unknown | Metadata only | Declared open licences | `UNKNOWN`: an uploader's licence cannot clear upstream rights while provenance is undocumented | Unknown origin; possibly scraped |
 | Academic datasets (arXiv 1707.00906, 1806.11222) | NameBio/venue samples and GoDaddy internal data | — | Papers only | — | Not obtainable (no release) | — |
 | Wikipedia, "List of most expensive domain names" | 51 sales of $3M or more | None | Licence line read | CC BY-SA 4.0 | Permitted with attribution and share-alike | Tertiary; leads only under Registry v1 |

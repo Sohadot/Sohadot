@@ -1,5 +1,8 @@
 # Sohadot Valuation — Evidence & Accuracy Audit (Sprint 0)
 
+> **Note (2026-12-10):** individual sale amounts and the names of individual records were removed from this document. Record-level sales data whose source rights are unresolved is kept privately and is no longer published in this repository. The analysis and conclusions are unchanged.
+
+
 - **Status:** Complete. Findings feed Sprint 1 (Comparable Sales vNext)
 - **Audit date:** 2026-10-08
 - **Engine audited:** `js/valuation-engine.js`, framework version 2.5
@@ -52,12 +55,12 @@ means a gap that blocks verification.
 
 Several records describe corporate acquisitions or rebrands where the price may
 never have been officially disclosed and circulates only through secondary
-reports, for example `ai.com`, `gpt.com`, `chat.com`, `data.ai`, `lumen.com`,
-`fb.com` and `360.com`. These go first in the verification queue. This audit
+reports, several of them short or numeric names. These go first in the
+verification queue. This audit
 does not claim any listed price is wrong. It finds that none of them can
 currently be checked.
 
-The recent low-value sales (`aluren.com`, `upfolio.com` and others) look like
+The recent low-value sales look like
 marketplace records. Their source and whether we may republish them must be
 confirmed before they stay in the public data.
 
@@ -78,7 +81,7 @@ weekly", which tells users the evidence is fresher than it is.
 | --- | --- |
 | Records | 45 |
 | Sales of $1M or more | 62% (28) |
-| Median recorded price | $4,800,000 |
+| Median recorded price | [amount removed] |
 | Sales under $10k | 18% (8) |
 | `.com` / `.ai` / other | 42 / 3 / 0 |
 | Older than 10 years | 22 (oldest: 1999) |
@@ -98,13 +101,13 @@ Examples:
 
 | Sale | Recorded | Engine |
 | --- | --- | --- |
-| 360.com ($17M) | brandable | random_low_quality |
-| fb.com ($8.5M) | brandable | random_low_quality |
-| z.com ($6.8M) | brandable | random_low_quality |
-| we.com ($8M) | dictionary_word | random_low_quality |
-| vacationrentals.com | commercial_keyword | random_low_quality |
-| porn.com | commercial_keyword | brandable |
-| toys.com, clothes.com, medicare.com, slots.com | commercial_keyword | dictionary_word |
+| a 3-character numeric .com | brandable | random_low_quality |
+| a 2-letter .com | brandable | random_low_quality |
+| a 1-letter .com | brandable | random_low_quality |
+| a 2-letter dictionary .com | dictionary_word | random_low_quality |
+| a two-word travel .com | commercial_keyword | random_low_quality |
+| a one-word adult .com | commercial_keyword | brandable |
+| four one-word retail, health and gaming .coms | commercial_keyword | dictionary_word |
 
 As a result, numeric, one-letter and two-letter landmark sales are labelled
 "brandable" and become comps for invented four-to-seven-letter brandables (see
@@ -117,9 +120,8 @@ F6).
   `nova`, `business`, `diamond`, `beer`.
 - **18 semantic tags.** These tags do not appear in the name itself. Each one
   makes a landmark sale a comp for every subject that contains the keyword:
-  `vacationrentals.com`, `privatejet.com` and `hotels.com` are tagged `travel`;
-  `toys.com` and `clothes.com` are tagged `shop`; `medicare.com` is tagged
-  `health` and `insurance`; `sex.com` is tagged `dating`.
+  three travel names are tagged `travel`, two retail names `shop`, a health
+  name `health` and `insurance`, and an adult name `dating`.
 
 ### F6 — The comparability rule lets landmark sales into ordinary estimates (Critical)
 
@@ -129,13 +131,13 @@ checks, not valuations of real assets:
 
 | Probe | Comps drawn | Retail estimate |
 | --- | --- | --- |
-| zuno.com (invented, 4 letters) | 360.com $17M, fb.com $8.5M, z.com $6.8M, aluren.com $1.5k | $40,230 – $98,747 |
-| travelnook.com | privatejet.com $30.2M, vacationrentals.com $35M, hotels.com $11M, insurance.com $35.6M | $67,604 – $165,937 |
-| shopvault.com | clothes.com $4.9M, toys.com $5.1M, insurance.com $35.6M, stackscan.com $2.7k | $38,802 – $95,242 |
-| healthpilot.io | medicare.com $4.8M, privatejet.com $30.2M, … | $26,873 – $65,961 |
+| zuno.com (invented, 4 letters) | three short numeric or letter landmark sales and one recent low-value sale | $40,230 – $98,747 |
+| travelnook.com | three travel landmark sales and one insurance landmark sale | $67,604 – $165,937 |
+| shopvault.com | two retail landmark sales, one insurance landmark sale and one low-value compound | $38,802 – $95,242 |
+| healthpilot.io | a health landmark sale, a travel landmark sale and others | $26,873 – $65,961 |
 
-Under leave-one-out, `aluren.com` (recorded $1,524) gets a retail estimate of
-$32,064 – $78,704 because `360.com` and `fb.com` enter as comps. The median and
+Under leave-one-out, one recent low-value sale gets a retail estimate of
+$32,064 – $78,704 because two short landmark sales enter as comps. The median and
 the geometric blend soften the outliers but do not stop them: once two of four
 comps are multi-million landmarks, the median is a landmark price.
 
