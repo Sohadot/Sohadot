@@ -105,7 +105,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
                   "purpose": "reference_context_only", "synthetic": False,
                   "description": "TEST DOUBLE served only by the browser test route: invented values, not market evidence.",
                   "currency_base": "USD", "fx": {"method": "annual average", "source": None, "rates": {}},
-                  "records": [record(i, d) for i, d in enumerate(["voice.com", "hotels.com", "beer.com"])]}
+                  "records": [record(i, d) for i, d in enumerate(["lantern.com", "resorts.com", "cider.com"])]}
         page.route(re.compile(r"/data/dive/config\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(cfg)))
         page.route(re.compile(r"/data/dive/evidence/approved-comps\.v1\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(double)))
 
@@ -149,9 +149,9 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.enable_reference_package(page)
         page.goto(self.origin + "/valuation.html", wait_until="load")
         # A sale of another domain with the same word on the same extension is a direct comparable.
-        self.analyse(page, "voices.com")
+        self.analyse(page, "lanterns.com")
         comp = page.locator("#dv-comparables .dv-comp").first
-        expect(comp).to_contain_text("voice.com")
+        expect(comp).to_contain_text("lantern.com")
         expect(comp).to_contain_text("Class A")
         expect(comp).to_contain_text("Why selected")
         expect(comp).to_contain_text("not cleared for financial calibration")
@@ -161,7 +161,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
         context, page, _external, _errors = self.new_page(1280)
         self.enable_reference_package(page)
         page.goto(self.origin + "/valuation.html", wait_until="load")
-        self.analyse(page, "voice.com")
+        self.analyse(page, "lantern.com")
         section = page.locator("#dv-comparables")
         expect(section).to_contain_text("Documented sales of this domain")
         own = section.locator(".dv-comp").first
