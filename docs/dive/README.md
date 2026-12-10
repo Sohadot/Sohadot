@@ -35,6 +35,40 @@ input ─► identity (PSL, IDNA) ─► lexical (WordNet, word lists) ─► se
 network modules only when the visitor asks, then re-assembles the modules that
 depend on them.
 
+## Machine use
+
+The engine runs without a browser. One command prints a versioned JSON report:
+
+```sh
+node scripts/dive/analyze.mjs voice.com                # offline: nothing is sent
+node scripts/dive/analyze.mjs voice.com --lookups      # adds the opt-in registry, DNS and archive checks
+node scripts/dive/analyze.mjs voice.com --now 2026-12-10T00:00:00Z   # fixed clock, reproducible output
+```
+
+Output envelope (`dive-report/1`):
+
+| Field | Meaning |
+|---|---|
+| `schema` | `dive-report/1` |
+| `engine.version` | DIVE version that produced the report |
+| `query`, `lookups` | the input as given; whether network checks were requested |
+| `report.ok` | `false` for invalid or unsupported input (exit code 2) |
+| `report.dataVersions` | versions of the reference data used (Public Suffix List, lexicon, evidence, calibration) |
+| `report.trace.facts` | observed facts, each with its `source` |
+| `report.trace.calculated` | derived characteristics, each with its `method` |
+| `report.confidence` | confidence per component, separate from value |
+| `report.valuation.dimensions` | six value dimensions with explicit states; `evidence_insufficient` means no figure is given |
+| `report.comparables`, `report.market` | relevance-classed comparables and market context, or an explicit insufficient-evidence state |
+
+Interpretations (industries, buyer categories, development paths) are reported as
+reasoned possibilities, not facts. "No registry record" is never reported as
+availability. The same modules are importable directly: `createEngine(fetchJson)`
+from `js/dive/engine.js`, then `engine.analyze(domain, { now })` and, if wanted,
+`engine.lookups(report)`. `tests/dive/cli.test.mjs` runs the command and checks the
+envelope, sources, abstention and that registry checks are not run without `--lookups`.
+
+There is no hosted API: the command runs wherever the repository is checked out.
+
 ## Principles enforced in code and tests
 
 - Missing evidence yields an explicit evidence-insufficient state, never a

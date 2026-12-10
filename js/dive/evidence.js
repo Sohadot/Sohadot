@@ -370,7 +370,10 @@ export function primaryCategory(r) {
 
 export async function loadEvidence(data, { mode = 'production', context = 'public' } = {}) {
   let pkg;
-  try { pkg = await data.evidence(); } catch { return { state: 'unavailable', records: [], errors: ['evidence package could not be loaded'] }; }
+  try { pkg = await data.evidence(); } catch (e) {
+    if (e?.code === 'NOT_PUBLISHED') return { state: 'not_published', records: [], counts: { records: 0, display: 0, calibration: 0 }, errors: [], note: 'No comparable-sales package is published while its source rights are reviewed, so no individual sales are shown.' };
+    return { state: 'unavailable', records: [], errors: ['evidence package could not be loaded'] };
+  }
   const errors = validatePackage(pkg, { mode });
   if (errors.length) return { state: 'rejected', records: [], errors, meta: pkg?.package_id || null };
   const norm = normalizePackage(pkg, { context });

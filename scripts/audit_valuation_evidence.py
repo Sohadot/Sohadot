@@ -35,11 +35,15 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_evidence  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 
-SEED_PATH = DATA_DIR / "valuation_comps_seed.json"
-GENERATED_PATH = DATA_DIR / "valuation_comps.json"
+SEED_PATH = private_evidence.path(private_evidence.SEED)
+GENERATED_PATH = private_evidence.path(private_evidence.COMPS)
 CONFIG_PATH = DATA_DIR / "valuation_config.json"
 KEYWORDS_PATH = DATA_DIR / "valuation_keywords.json"
 
@@ -206,6 +210,9 @@ def main():
     parser.add_argument("--as-of-year", type=int, help="fix the reference year (reproducible reports)")
     args = parser.parse_args()
 
+    if not private_evidence.available(private_evidence.SEED, private_evidence.COMPS):
+        print(private_evidence.unavailable_message("the sales evidence audit"))
+        return
     fails, warns, stats = audit(args.as_of_year)
 
     for line in fails:

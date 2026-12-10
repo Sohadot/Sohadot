@@ -123,5 +123,93 @@ class RegistrarExportsNeverTracked(unittest.TestCase):
         self.assertEqual([p for p in tracked if REGISTRAR_EXPORT_NAME.search(p)], [])
 
 
+class CrawlerAllowlist(unittest.TestCase):
+    """robots.txt keeps /data/ closed except for an explicit list of public files.
+
+    Each allowed data file must be published by the Pages manifest and listed in
+    llms.txt, and every data file llms.txt links to must be allowed, so the two
+    files cannot drift apart. Sales-record files are never allowed.
+    """
+
+    def setUp(self):
+        self.robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
+        self.llms = (ROOT / "llms.txt").read_text(encoding="utf-8")
+        self.allowed = re.findall(r"^Allow: (/data/\S+)$", self.robots, re.M)
+
+    def test_data_is_closed_by_default(self):
+        self.assertIn("Disallow: /data/", self.robots.splitlines())
+        self.assertNotIn("Allow: /data/", self.robots.splitlines())
+
+    def test_allowed_files_are_published_and_listed(self):
+        published = set(MANIFEST["runtime_data"]) | set(MANIFEST.get("site_files", []))
+        for path in self.allowed:
+            self.assertIn(path.lstrip("/"), published, path)
+            self.assertIn("https://sohadot.com" + path, self.llms, path)
+
+    def test_llms_data_links_are_allowed(self):
+        linked = set(re.findall(r"https://sohadot\.com(/data/[^)\s]+)", self.llms))
+        self.assertEqual(sorted(linked - set(self.allowed)), [])
+
+    def test_no_sales_records_allowed(self):
+        self.assertEqual([p for p in self.allowed if re.search(r"comps|evidence|sales", p)], [])
+
+
+class SalesPackagesNotPublished(unittest.TestCase):
+    """Comparable-sales packages stay out of the public build until their source
+    rights are established, and no published page or script links to them."""
+
+    SALES = ("data/valuation_comps.json", "data/dive/evidence/approved-comps.v1.json")
+
+    def test_not_in_published_lists(self):
+        for key in ("pages", "site_files", "assets", "javascript", "runtime_data", "required"):
+            for path in self.SALES:
+                self.assertNotIn(path, MANIFEST.get(key, []), f"{path} listed in {key}")
+        for path in self.SALES:
+            self.assertIn(path, MANIFEST["exclude"])
+
+    # Sales records whose source rights are unresolved are not tracked in this public
+    # repository at all (kept privately; see scripts/private_evidence.py).
+    PRIVATE_SALES_FILES = (
+        "data/valuation_comps.json",
+        "data/valuation_comps_seed.json",
+        "data/dive/evidence/approved-comps.v1.json",
+        "research/valuation-evidence/registry/transactions.v1.json",
+        "research/valuation-evidence/investigations/seed-45.v1.json",
+        "docs/valuation-evidence/SEED_45_INVESTIGATION.md",
+        "research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json",
+        "tests/fixtures/valuation_engine_baseline.json",
+        "docs/valuation-evidence/sprint-1b/ENGINE_BIAS_BASELINE.md",
+        # Relevance labels name the domains in the private comparable package.
+        "tests/fixtures/dive/relevance-labels.v0.json",
+        "tests/fixtures/dive/relevance-labels.v0.second-reviewer.json",
+        "research/dive/retrieval-detail.private.json",
+    )
+
+    def test_sales_records_are_not_tracked(self):
+        tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split())
+        for path in self.PRIVATE_SALES_FILES:
+            self.assertNotIn(path, tracked, f"{path} must stay out of the public repository")
+
+    def test_validation_report_has_no_per_pair_detail(self):
+        report = json.loads((ROOT / "research" / "dive" / "validation-report.v1.json").read_text(encoding="utf-8"))
+        retrieval = report.get("retrieval") or {}
+        # Per-pair lists would name which domains the private package contains.
+        self.assertNotIsInstance(retrieval.get("disagreements"), list)
+        self.assertNotIsInstance((retrieval.get("second_review") or {}).get("material_disagreements"), list)
+
+    def test_engine_does_not_request_the_package(self):
+        cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
+        self.assertIs(cfg.get("evidence_package_published"), False)
+
+    def test_no_published_file_links_to_it(self):
+        for key in ("pages", "site_files"):
+            for rel in MANIFEST.get(key, []):
+                path = ROOT / rel
+                if path.is_file() and path.suffix in (".html", ".txt", ".xml"):
+                    text = path.read_text(encoding="utf-8", errors="ignore")
+                    for sales in self.SALES:
+                        self.assertNotIn(sales, text, f"{rel} links to {sales}")
+
+
 if __name__ == "__main__":
     unittest.main()

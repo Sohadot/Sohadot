@@ -23,7 +23,7 @@ const PATHS = {
   wordnetIndex: 'data/dive/wordnet/index.json',
 };
 
-export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
+export function createDataSource(fetchJson, { evidenceOverride = null, includeUnpublished = false } = {}) {
   const cache = new Map();
   const once = (key, loader) => {
     if (!cache.has(key)) cache.set(key, loader());
@@ -39,7 +39,14 @@ export function createDataSource(fetchJson, { evidenceOverride = null } = {}) {
     rdap: () => load('rdap'),
     calibration: () => load('calibration'),
     config: () => load('config'),
-    evidence: () => evidenceOverride ? Promise.resolve(evidenceOverride) : load('evidence'),
+    // The comparable-sales package is requested only when the configuration says it is published.
+    // Private maintenance scripts read a private copy with includeUnpublished (scripts/private_evidence.mjs);
+    // the package is not tracked in the repository.
+    evidence: () => evidenceOverride ? Promise.resolve(evidenceOverride) : once('evidence:gated', async () => {
+      const cfg = await load('config').catch(() => ({}));
+      if (!cfg.evidence_package_published && !includeUnpublished) { const e = new Error('evidence package not published'); e.code = 'NOT_PUBLISHED'; throw e; }
+      return load('evidence');
+    }),
     // Optional aggregate statistics: requested only when the configuration says a file is published.
     aggregates: () => once('aggregates', async () => {
       const cfg = await load('config').catch(() => ({}));
