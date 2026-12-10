@@ -1,0 +1,704 @@
+{
+ "version": "dive-tld-profiles/1.0",
+ "note": "Extension facts used by the identity, semantic, cross-TLD and risk modules. 'class' and 'restricted' describe registry policy; 'semantic' lists the industries an extension's own name or registry purpose points to. No financial weight is attached to any extension.",
+ "classes": {
+  "legacy_gtld": "Original generic top-level domain",
+  "cctld": "Country-code top-level domain used mainly for its country",
+  "cctld_generic": "Country-code extension widely used as a generic extension",
+  "new_gtld": "Generic extension introduced from 2013 onward",
+  "sponsored_or_restricted": "Extension limited to eligible registrants"
+ },
+ "profiles": {
+  "com": {
+   "class": "legacy_gtld",
+   "semantic": []
+  },
+  "net": {
+   "class": "legacy_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "org": {
+   "class": "legacy_gtld",
+   "semantic": [
+    "education",
+    "government"
+   ]
+  },
+  "info": {
+   "class": "legacy_gtld",
+   "semantic": [
+    "education"
+   ]
+  },
+  "biz": {
+   "class": "legacy_gtld",
+   "semantic": [
+    "commerce"
+   ]
+  },
+  "edu": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "education"
+   ],
+   "restricted": "accredited U.S. post-secondary institutions"
+  },
+  "gov": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "government"
+   ],
+   "restricted": "U.S. government entities"
+  },
+  "mil": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "government"
+   ],
+   "restricted": "U.S. military"
+  },
+  "int": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "government"
+   ],
+   "restricted": "treaty-based international organisations"
+  },
+  "bank": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "finance"
+   ],
+   "restricted": "verified banks"
+  },
+  "insurance": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "finance"
+   ],
+   "restricted": "verified insurers"
+  },
+  "pharmacy": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "health"
+   ],
+   "restricted": "verified pharmacies"
+  },
+  "law": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "legal"
+   ],
+   "restricted": "verified legal professionals"
+  },
+  "cpa": {
+   "class": "sponsored_or_restricted",
+   "semantic": [
+    "finance"
+   ],
+   "restricted": "licensed accountants"
+  },
+  "ai": {
+   "class": "cctld_generic",
+   "semantic": [
+    "ai"
+   ],
+   "country": "Anguilla"
+  },
+  "io": {
+   "class": "cctld_generic",
+   "semantic": [
+    "software"
+   ],
+   "country": "British Indian Ocean Territory"
+  },
+  "co": {
+   "class": "cctld_generic",
+   "semantic": [
+    "commerce"
+   ],
+   "country": "Colombia"
+  },
+  "me": {
+   "class": "cctld_generic",
+   "semantic": [],
+   "country": "Montenegro"
+  },
+  "tv": {
+   "class": "cctld_generic",
+   "semantic": [
+    "media"
+   ],
+   "country": "Tuvalu"
+  },
+  "fm": {
+   "class": "cctld_generic",
+   "semantic": [
+    "media"
+   ],
+   "country": "Micronesia"
+  },
+  "gg": {
+   "class": "cctld_generic",
+   "semantic": [
+    "gaming"
+   ],
+   "country": "Guernsey"
+  },
+  "ly": {
+   "class": "cctld_generic",
+   "semantic": [],
+   "country": "Libya"
+  },
+  "to": {
+   "class": "cctld_generic",
+   "semantic": [],
+   "country": "Tonga"
+  },
+  "cc": {
+   "class": "cctld_generic",
+   "semantic": [],
+   "country": "Cocos (Keeling) Islands"
+  },
+  "ws": {
+   "class": "cctld_generic",
+   "semantic": [],
+   "country": "Samoa"
+  },
+  "us": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "United States",
+   "restricted": "U.S. nexus requirement"
+  },
+  "uk": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "United Kingdom"
+  },
+  "co.uk": {
+   "class": "cctld",
+   "semantic": [
+    "commerce"
+   ],
+   "country": "United Kingdom"
+  },
+  "de": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Germany"
+  },
+  "fr": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "France"
+  },
+  "es": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Spain"
+  },
+  "it": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Italy"
+  },
+  "nl": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Netherlands"
+  },
+  "ca": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Canada",
+   "restricted": "Canadian presence requirement"
+  },
+  "au": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Australia"
+  },
+  "com.au": {
+   "class": "cctld",
+   "semantic": [
+    "commerce"
+   ],
+   "country": "Australia",
+   "restricted": "Australian presence requirement"
+  },
+  "in": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "India"
+  },
+  "ch": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Switzerland"
+  },
+  "eu": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "European Union",
+   "restricted": "EU/EEA residence requirement"
+  },
+  "ma": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Morocco"
+  },
+  "ae": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "United Arab Emirates"
+  },
+  "app": {
+   "class": "new_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "dev": {
+   "class": "new_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "tech": {
+   "class": "new_gtld",
+   "semantic": [
+    "software",
+    "industrial"
+   ]
+  },
+  "cloud": {
+   "class": "new_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "xyz": {
+   "class": "new_gtld",
+   "semantic": []
+  },
+  "online": {
+   "class": "new_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "site": {
+   "class": "new_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "store": {
+   "class": "new_gtld",
+   "semantic": [
+    "commerce"
+   ]
+  },
+  "shop": {
+   "class": "new_gtld",
+   "semantic": [
+    "commerce"
+   ]
+  },
+  "health": {
+   "class": "new_gtld",
+   "semantic": [
+    "health"
+   ]
+  },
+  "care": {
+   "class": "new_gtld",
+   "semantic": [
+    "health"
+   ]
+  },
+  "clinic": {
+   "class": "new_gtld",
+   "semantic": [
+    "health"
+   ]
+  },
+  "finance": {
+   "class": "new_gtld",
+   "semantic": [
+    "finance"
+   ]
+  },
+  "money": {
+   "class": "new_gtld",
+   "semantic": [
+    "finance"
+   ]
+  },
+  "capital": {
+   "class": "new_gtld",
+   "semantic": [
+    "finance"
+   ]
+  },
+  "legal": {
+   "class": "new_gtld",
+   "semantic": [
+    "legal"
+   ]
+  },
+  "energy": {
+   "class": "new_gtld",
+   "semantic": [
+    "energy"
+   ]
+  },
+  "solar": {
+   "class": "new_gtld",
+   "semantic": [
+    "energy"
+   ]
+  },
+  "travel": {
+   "class": "new_gtld",
+   "semantic": [
+    "travel"
+   ],
+   "restricted": "travel-industry eligibility"
+  },
+  "hotel": {
+   "class": "new_gtld",
+   "semantic": [
+    "travel"
+   ]
+  },
+  "food": {
+   "class": "new_gtld",
+   "semantic": [
+    "food"
+   ]
+  },
+  "games": {
+   "class": "new_gtld",
+   "semantic": [
+    "gaming"
+   ]
+  },
+  "media": {
+   "class": "new_gtld",
+   "semantic": [
+    "media"
+   ]
+  },
+  "news": {
+   "class": "new_gtld",
+   "semantic": [
+    "media"
+   ]
+  },
+  "studio": {
+   "class": "new_gtld",
+   "semantic": [
+    "media"
+   ]
+  },
+  "art": {
+   "class": "new_gtld",
+   "semantic": [
+    "media"
+   ]
+  },
+  "academy": {
+   "class": "new_gtld",
+   "semantic": [
+    "education"
+   ]
+  },
+  "education": {
+   "class": "new_gtld",
+   "semantic": [
+    "education"
+   ]
+  },
+  "school": {
+   "class": "new_gtld",
+   "semantic": [
+    "education"
+   ]
+  },
+  "agency": {
+   "class": "new_gtld",
+   "semantic": [
+    "marketing"
+   ]
+  },
+  "marketing": {
+   "class": "new_gtld",
+   "semantic": [
+    "marketing"
+   ]
+  },
+  "estate": {
+   "class": "new_gtld",
+   "semantic": [
+    "realestate"
+   ]
+  },
+  "realty": {
+   "class": "new_gtld",
+   "semantic": [
+    "realestate"
+   ]
+  },
+  "homes": {
+   "class": "new_gtld",
+   "semantic": [
+    "realestate"
+   ]
+  },
+  "auto": {
+   "class": "new_gtld",
+   "semantic": [
+    "auto"
+   ]
+  },
+  "cars": {
+   "class": "new_gtld",
+   "semantic": [
+    "auto"
+   ]
+  },
+  "bet": {
+   "class": "new_gtld",
+   "semantic": [
+    "gaming"
+   ]
+  },
+  "casino": {
+   "class": "new_gtld",
+   "semantic": [
+    "gaming"
+   ]
+  },
+  "dating": {
+   "class": "new_gtld",
+   "semantic": [
+    "dating"
+   ]
+  },
+  "fit": {
+   "class": "new_gtld",
+   "semantic": [
+    "sports"
+   ]
+  },
+  "bio": {
+   "class": "new_gtld",
+   "semantic": [
+    "science",
+    "health"
+   ]
+  },
+  "science": {
+   "class": "new_gtld",
+   "semantic": [
+    "science"
+   ]
+  },
+  "eco": {
+   "class": "new_gtld",
+   "semantic": [
+    "energy"
+   ]
+  },
+  "crypto": {
+   "class": "new_gtld",
+   "semantic": [
+    "crypto"
+   ]
+  },
+  "network": {
+   "class": "new_gtld",
+   "semantic": [
+    "software"
+   ]
+  },
+  "systems": {
+   "class": "new_gtld",
+   "semantic": [
+    "software",
+    "industrial"
+   ]
+  },
+  "industries": {
+   "class": "new_gtld",
+   "semantic": [
+    "industrial"
+   ]
+  },
+  "global": {
+   "class": "new_gtld",
+   "semantic": []
+  },
+  "company": {
+   "class": "new_gtld",
+   "semantic": [
+    "commerce"
+   ]
+  },
+  "at": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Austria"
+  },
+  "be": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Belgium"
+  },
+  "pt": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Portugal"
+  },
+  "br": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Brazil"
+  },
+  "mx": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Mexico"
+  },
+  "ar": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Argentina"
+  },
+  "xn--p1ai": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Russia",
+   "script": "Cyrillic",
+   "unicode": "рф"
+  },
+  "xn--mgbaam7a8h": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "United Arab Emirates",
+   "script": "Arabic",
+   "unicode": "امارات"
+  },
+  "xn--mgberp4a5d4ar": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Saudi Arabia",
+   "script": "Arabic",
+   "unicode": "السعودية"
+  },
+  "xn--wgbh1c": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "Egypt",
+   "script": "Arabic",
+   "unicode": "مصر"
+  },
+  "xn--fiqs8s": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "China",
+   "script": "Han",
+   "unicode": "中国"
+  },
+  "xn--3e0b707e": {
+   "class": "cctld",
+   "semantic": [],
+   "country": "South Korea",
+   "script": "Hangul",
+   "unicode": "한국"
+  }
+ },
+ "reserved": {
+  "note": "Names reserved by Internet standards (RFC 2606, RFC 6761). They are never registrable.",
+  "tlds": [
+   "test",
+   "example",
+   "invalid",
+   "localhost",
+   "local",
+   "onion",
+   "arpa",
+   "home",
+   "corp",
+   "internal"
+  ],
+  "second_level_labels": [
+   "example"
+  ]
+ },
+ "cross_tld": {
+  "note": "Default extensions checked by the cross-TLD module. Users can change the selection. Extensions are added, each with its reason, when the semantic module links the name to an industry (industry and restricted extensions), when a word is attributed to a language (language_extensions), when a word names a country (that country's extension) and when the label is written in a script that has internationalised country extensions. Default extensions are dropped from the end first when the list exceeds max_extensions.",
+  "default": [
+   "com",
+   "net",
+   "org",
+   "io",
+   "co",
+   "ai",
+   "app",
+   "dev",
+   "xyz",
+   "info",
+   "me",
+   "us",
+   "uk",
+   "de",
+   "fr",
+   "ca"
+  ],
+  "max_extensions": 24,
+  "language_extensions": {
+   "note": "Country-code extensions added when the name contains a word the glossary attributes to that language. They are candidates to check, not markets the name is known to serve.",
+   "de": [
+    "de",
+    "at",
+    "ch"
+   ],
+   "fr": [
+    "fr",
+    "be",
+    "ch",
+    "ca"
+   ],
+   "es": [
+    "es",
+    "mx",
+    "ar"
+   ],
+   "it": [
+    "it",
+    "ch"
+   ],
+   "pt": [
+    "pt",
+    "br"
+   ]
+  }
+ },
+ "rdap_supplement": {
+  "note": "RDAP base URLs for extensions missing from the IANA bootstrap registry but observed to answer standard RDAP queries. Checked against example names only. An extension absent from both lists is reported as an unsupported lookup.",
+  "servers": {
+   "io": "https://rdap.identitydigital.services/rdap/",
+   "ac": "https://rdap.identitydigital.services/rdap/",
+   "sh": "https://rdap.identitydigital.services/rdap/",
+   "us": "https://rdap.nic.us/",
+   "me": "https://rdap.identitydigital.services/rdap/"
+  },
+  "checked": "2026-12-09"
+ }
+}

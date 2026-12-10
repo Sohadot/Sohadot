@@ -1,0 +1,24 @@
+{
+ "schema": "dive-calibration/1",
+ "method_version": "comparable-median/1",
+ "status": "INACTIVE",
+ "status_reason": "No approved evidence package contains calibration-eligible transactions, the independent holdout is not frozen, and no validation report has been accepted by General Management.",
+ "method": {
+  "estimator": "Median of log10 USD prices of calibration-eligible Class A comparables; Class B is added only when Class A alone is below the minimum count. Wholesale and retail are estimated separately from comparables with that market side.",
+  "interval": "The estimate is widened by the residual quantiles that an accepted validation report measured for the same segment (or for all segments when the segment sample is below its own minimum). Without an accepted report there is no interval and no estimate.",
+  "rounding": "Two significant figures.",
+  "no_adjustments": "No time, extension, length or keyword coefficients are applied: none has been validated."
+ },
+ "activation": {
+  "requires_calibration_eligible_records": true,
+  "requires_holdout_status": "FROZEN",
+  "requires_validation_report_status": "ACCEPTED",
+  "min_comparables_per_estimate": null,
+  "min_segment_validation_sample": null,
+  "max_interval_ratio": null,
+  "note": "Numeric thresholds are set by General Management from a validation study on independent eligible evidence. While any threshold is null the financial estimate stays inactive."
+ },
+ "validation_report": null,
+ "holdout_status": "NOT_READY",
+ "holdout_status_source": "research/valuation-evidence/holdout/status.v1.json (mirrored; a test keeps them equal)"
+}

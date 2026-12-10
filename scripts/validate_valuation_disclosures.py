@@ -9,7 +9,12 @@ validated against an independent holdout set, the public surfaces must:
   2. Label the lexical confidence indicator as classification confidence and
      explain that it says nothing about price accuracy.
   3. Show an experimental-estimate disclosure where the price is shown.
-  4. Publish a comparable-sales file whose content timestamp, content hash and
+  4. (DIVE V3) Show the experimental notice ahead of the value dimensions,
+     disclose what the opt-in registry lookups send and where, keep the
+     provenance limitation with the comparable sales, load the V3 engine on
+     the page, and keep financial calibration INACTIVE unless an accepted
+     validation report and every activation threshold are present.
+  5. Publish a comparable-sales file whose content timestamp, content hash and
      source-verification status are consistent with its data. No record-level
      verification standard exists yet, so any status other than
      "not_verified" (or any last_verified date) is rejected, whatever a
@@ -28,6 +33,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 UI_PATH = REPO_ROOT / "js" / "valuation-ui.js"
+DIVE_UI_PATH = REPO_ROOT / "js" / "dive" / "ui.js"
+CALIBRATION_PATH = REPO_ROOT / "data" / "dive" / "calibration.json"
 VALUATION_PAGE = REPO_ROOT / "valuation.html"
 COMPS_PATH = REPO_ROOT / "data" / "valuation_comps.json"
 
@@ -66,7 +73,7 @@ def public_surfaces():
     files = sorted(REPO_ROOT.glob("*.html"))
     files += sorted(REPO_ROOT.glob("*/*.html"))
     files += sorted(REPO_ROOT.glob("*/*/*.html"))
-    files += [REPO_ROOT / "llms.txt", UI_PATH]
+    files += [REPO_ROOT / "llms.txt", UI_PATH, DIVE_UI_PATH]
     return [f for f in files if f.exists()]
 
 
@@ -103,12 +110,56 @@ def check_result_card(errors):
         errors.append("valuation-ui.js: estimate disclosure must render immediately before the price grid")
 
 
+DIVE_EXPERIMENTAL = (
+    "Experimental intelligence engine. Price accuracy has not yet been independently validated. "
+    "No market price is shown unless validated comparable evidence supports it."
+)
+DIVE_LOOKUP_PHRASES = [
+    "Registry checks send this domain name from your browser directly to the public RDAP service",
+    "Cloudflare DNS over HTTPS",
+    "Nothing is sent until you press the button.",
+]
+
+
+def check_dive_ui(errors):
+    ui = re.sub(r"\s+", " ", DIVE_UI_PATH.read_text(encoding="utf-8"))
+    if DIVE_EXPERIMENTAL not in ui:
+        errors.append("js/dive/ui.js: experimental-engine disclosure missing")
+    for phrase in DIVE_LOOKUP_PHRASES:
+        if phrase not in ui:
+            errors.append(f"js/dive/ui.js: lookup disclosure missing {phrase!r}")
+    if PROVENANCE_DISCLOSURE not in ui:
+        errors.append("js/dive/ui.js: provenance disclosure missing from comparable sales")
+    body = ui[ui.find("function renderValuation("):]
+    notice, grid = body.find("DISCLOSURE.experimental"), body.find('class="value-grid')
+    if notice == -1 or grid == -1 or notice > grid:
+        errors.append("js/dive/ui.js: experimental disclosure must render before the value dimensions")
+    if "history.replaceState" in ui or "history.pushState" in ui:
+        errors.append("js/dive/ui.js: analysed names must not be written into the page address")
+
+
+def check_calibration(errors, calibration=None):
+    cal = calibration if calibration is not None else json.loads(CALIBRATION_PATH.read_text(encoding="utf-8"))
+    if cal.get("status") == "INACTIVE":
+        return
+    report = cal.get("validation_report") or {}
+    if report.get("status") != "ACCEPTED":
+        errors.append("calibration.json: financial calibration is active without an ACCEPTED validation report")
+    nulls = [k for k, v in (cal.get("activation") or {}).items() if k.startswith(("min_", "max_")) and v is None]
+    if nulls:
+        errors.append(f"calibration.json: financial calibration is active with unset thresholds {nulls}")
+    if cal.get("holdout_status") != "FROZEN":
+        errors.append("calibration.json: financial calibration is active without a FROZEN holdout")
+
+
 def check_page(errors):
     page = re.sub(r"\s+", " ", VALUATION_PAGE.read_text(encoding="utf-8"))
     if PROVENANCE_DISCLOSURE not in page:
         errors.append("valuation.html: provenance disclosure missing")
     if "Price accuracy has not yet been independently validated" not in page:
         errors.append("valuation.html: price-accuracy limitation missing from Scope and limitations")
+    if '<script type="module" src="/js/dive/ui.js' not in page:
+        errors.append("valuation.html: the page must load the V3 engine (js/dive/ui.js)")
 
 
 def check_comps(errors, comps=None):
@@ -145,6 +196,8 @@ def main():
     check_claims(errors)
     check_result_card(errors)
     check_page(errors)
+    check_dive_ui(errors)
+    check_calibration(errors)
     check_comps(errors)
 
     if errors:
@@ -152,7 +205,7 @@ def main():
             print(f"FAIL: {e}")
         sys.exit(1)
     print("PASS: valuation disclosures intact — reported-sales language, classification-confidence label, "
-          "experimental-estimate notice, and content-based comps timestamp")
+          "experimental-estimate notice, content-based comps timestamp, V3 lookup disclosure and inactive calibration gate")
 
 
 if __name__ == "__main__":

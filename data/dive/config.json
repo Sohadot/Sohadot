@@ -1,0 +1,9 @@
+{
+ "schema": "dive-config/1",
+ "usage_probe_endpoint": null,
+ "usage_probe_status": "prepared, not activated (requires General Management authorisation)",
+ "aggregates_published": false,
+ "dns_over_https": "https://cloudflare-dns.com/dns-query",
+ "lookups_require_user_action": true,
+ "portfolio_max_names": 500
+}

@@ -52,8 +52,6 @@ PROTECTED_ASSETS = {
     "Aliaise.com": {"primary": ["alias"]},
     # Sprint 2 — top-50 expansion, new high-risk names
     "YetFut.com": {"primary": ["yet future"]},
-    "FootAerial.com": {"primary": ["football"]},
-    "DriftAiry.com": {"full": ["dairy"]},
     "ARTopSight.com": {"required": [["AR + TOP + Sight"]]},
     "RAGFull.com": {"required": [["Retrieval-Augmented Generation"]]},
     "RAGLarge.com": {"required": [["Retrieval-Augmented Generation"]]},

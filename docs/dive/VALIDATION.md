@@ -1,0 +1,193 @@
+# Validation framework
+
+Relevance and price accuracy are validated separately (`js/dive/validation.js`,
+runner `scripts/dive/validate.mjs`, report `research/dive/validation-report.v1.json`).
+
+## Design
+
+| Area | Method |
+|---|---|
+| Temporal holdout | train on sales before a cutoff, test on later sales (`temporalSplit`) |
+| Leakage | test sales of a name, or of the same label on another extension, seen in training are removed (`leakageControl`); duplicates and corrections are blocked by the evidence contract |
+| Retrieval | labelled query–candidate pairs (A–E): precision of shown comparables, irrelevant-comparable rejection, recall of relevant ones, calibration-pool precision, exact-class agreement, nDCG@5 |
+| Price accuracy | log10 error of the geometric centre, median absolute error, signed bias, over/undervaluation beyond 2×, share within 2×, interval coverage, abstention rate, all with sample sizes and a minimum (`priceMetrics`) |
+| Segments | by extension, language, category, confidence and sale year (`breakdown`); one group per sale year, with no fixed dividing year |
+| Intervals | residual quantiles measured on independent evidence (`residualQuantiles`) |
+| Neutrality | SOHADOT-held names paired with structurally matched independent names must receive identical treatment; no module may read portfolio data; no curated term may match an owned non-dictionary label |
+
+The independent holdout must contain names outside the SOHADOT portfolio and
+real, eligible transactions; synthetic data is never evidence of accuracy, and
+no expected valuation is set for any SOHADOT-held name.
+
+### Time in validation
+
+The holdout cutoff is a validation device that keeps later prices out of
+earlier estimates; it is not a market dividing line. Results are reported for
+every sale year with its own sample size, and once eligible evidence allows,
+the same evaluation is repeated at several cutoff years so that no single
+period decides the result (`multiple_cutoffs` in the report; on synthetic
+data only, until an eligible holdout exists). Recorded prices are never adjusted:
+validation compares nominal prices, and any inflation or period effect must be
+measured on eligible evidence before it is modelled, not assumed.
+
+### Own-domain sales history (private experiment)
+
+A domain's own earlier sales are kept apart from comparables of other domains.
+`assessOwnHistory` lists each one with its limits (calibration clearance,
+scope, mechanism, closing date, time since the sale) and is inactive. The
+private experiment `ownHistoryPairs` measures how far later sales sit from
+earlier ones, only on explicit, accepted resale links between records cleared
+for the purpose, in the same currency, mechanism and amount basis; only the
+earlier sale is used for the later target. An earlier sale never sets a
+floor, a ceiling or an appreciation multiplier. Current status: not run (no
+eligible linked pairs).
+
+### Relevance labels versus eligibility
+
+Reviewers label relevance by meaning, industry, structure and extension. The
+engine therefore reports its relevance class before eligibility
+(`semanticClass`) separately from what it shows after scope, rights and
+evidence rules: a related bundle sale keeps its semantic class but is
+excluded from comparison. Label agreement is reported on the full A–E scale
+and on the display gate (A–C shown as context or better, D–E not shown),
+because the full scale is sensitive to how unlabelled pairs default (E or D).
+
+## Gates in CI
+
+`node scripts/dive/validate.mjs` fails when ownership neutrality fails or when
+any irrelevant comparable is shown or not rejected on the labelled set.
+
+## Current results (engine 3.0.0, 9 December 2026)
+
+| Check | Result | Note |
+|---|---|---|
+| Retrieval, labels v0 (single reviewer), 19 queries, 323 pairs | precision of shown 1.0; irrelevant rejection 1.0; recall 0.733; nDCG@5 0.803; exact-class agreement 0.353 | most disagreements are E-labelled pairs predicted D; neither is shown or used |
+| Price accuracy on real data | **not run** | no calibration-eligible transactions; holdout `NOT_READY` |
+| Synthetic code-path run | 29/32 answered; interval coverage 0.448; median abs log10 error 0.221 | exercises the code only; says nothing about real accuracy |
+| Ownership neutrality | PASS | |
+
+## Activation of financial estimates
+
+`data/dive/calibration.json` stays `INACTIVE` until all of the following exist:
+calibration-eligible records in an approved package; a FROZEN independent
+holdout; a validation report on that holdout with status ACCEPTED; and numeric
+thresholds (`min_comparables_per_estimate`, `min_segment_validation_sample`,
+`max_interval_ratio`) set by General Management. The disclosure validator fails
+the build if the status changes without them.
+
+## Independent validation process (proposed for approval)
+
+1. **Approved export.** A package of calibration-eligible records is exported
+   from the private registry under the evidence contract (revision 1.1
+   observation metadata included) and reviewed by two people before release.
+2. **Holdout selection.** Someone other than the person tuning the method
+   picks a temporal cutoff. Every eligible sale after the cutoff, plus every
+   earlier sale of the same names or labels, goes to the holdout. The holdout
+   contains names outside the SOHADOT portfolio and is never used to tune.
+3. **Freeze.** The method version (`method_version` in `calibration.json`)
+   and the holdout's record identifiers and checksum are recorded, and the
+   holdout status becomes `FROZEN`. Any later method change needs a new
+   holdout or a new cutoff.
+4. **Relevance labels.** Two reviewers label the holdout query–candidate
+   pairs independently; agreement is reported (Cohen's kappa) and
+   disagreements are resolved before scoring.
+5. **One evaluation.** `scripts/dive/validate.mjs` runs once on the frozen
+   holdout. All results are reported, including failed criteria, abstentions
+   and segments below the minimum sample.
+6. **Decision.** General Management accepts or rejects the report and, if it
+   accepts, sets the thresholds. Only then may `calibration.json` change
+   status; the disclosure validator enforces this.
+7. **Re-validation.** Required for every new package version that adds
+   eligible records, every method change, and at least once a year.
+
+## Experimental threshold hypotheses (not activation criteria)
+
+The figures below are **experimental hypotheses**, recorded in
+`research/dive/threshold-hypotheses.v1.json`. They are not production
+activation criteria: they never change `calibration.json`, where every
+threshold remains `null`, and they activate nothing. They will be tested on
+eligible independent evidence before any final threshold is proposed.
+
+| Hypothesis | Metric | Region | Minimum sample |
+|---|---|---|---|
+| H1 | median absolute log10 error | ≤ 0.30 (within about 2×) | 30 answered sales |
+| H2 | median signed log10 error | −0.10 to +0.10 (no bias beyond about 26%) | 30 answered sales |
+| H3 | coverage of the nominal 80% interval | 0.70 to 0.90 | 30 answered sales |
+| H4 | two-reviewer agreement on relevance classes (Cohen's kappa) | ≥ 0.60 | 50 labelled pairs |
+
+Structural proposals tested alongside them: at least 5 comparables per
+estimate (at least 3 Class A, from at least 2 independent lineages and 2
+calendar years); at least 30 holdout sales before a segment gets its own
+interval; an upper bound at most 4× the lower bound; a holdout of at least
+100 eligible sales. The code enforces only the comparable count today.
+
+### Statistical interpretation
+
+- Every tested metric carries a 95% interval: the Wilson score interval
+  for proportions (coverage, abstention) and a seeded percentile bootstrap
+  with 2,000 resamples for medians and 1,000 for kappa, so a run is
+  reproducible.
+- **SUPPORTED** means the whole interval lies inside the hypothesised
+  region; **CONTRADICTED** means the whole interval lies outside it;
+  **INCONCLUSIVE** means the interval straddles a bound; **NOT_TESTED**
+  means the sample is below its minimum. A point value inside the region
+  with an interval that crosses a bound is not support.
+- Precision limits are explicit: with 100 holdout sales, an observed
+  coverage of 0.80 has a 95% interval of about 0.71 to 0.87, so H3 can only
+  be supported with at least that many sales, and narrower regions would
+  need far more.
+- Results from the synthetic fixture are reported as "code path only" and
+  never count for or against a hypothesis.
+- Segments are judged separately. Many segments are tested at once, so a
+  single SUPPORTED segment among many is treated as exploratory, not as
+  evidence for that segment.
+- Final thresholds are proposed only from SUPPORTED results on a frozen,
+  independent holdout, and then set by General Management.
+
+### Current status (engine 3.0.0)
+
+H1 to H3: NOT_TESTED on production evidence (no calibration-eligible sales)
+and NOT_TESTED on the synthetic code path (29 answered sales, below 30).
+H4: pending an independent second reviewer.
+
+## Second relevance review
+
+A second reviewer labels the same query–candidate pairs in
+`tests/fixtures/dive/relevance-labels.v0.second-reviewer.json`, without
+seeing the first labels. `scripts/dive/validate.mjs` reports Cohen's kappa
+with its interval and lists every material disagreement (one reviewer would
+show the candidate as A to C and the other would not). Neither file is
+overwritten; disagreements are resolved by recorded decision, not by
+averaging.
+
+## Open items
+
+- The second relevance review (H4).
+- An independent holdout drawn from approved exports of the private registry.
+
+## Private integration-path verification
+
+`node scripts/dive/validate.mjs --private-integration <pkg.json> --private-out <report.json>`
+checks that an approved private package travels through the contract, the
+permission checks and normalisation as expected: the contract is valid, the
+record count matches, every record carries `private_validation`, nothing is
+usable in the public context, and no link points outside the package. The
+report holds counts of outcomes and of the reasons records are not usable. It
+evaluates no price, produces no estimate and measures no performance, so it is
+never evidence of valuation accuracy. Synthetic packages may be used here,
+labelled as such. Both paths must be outside the repository.
+
+## Private holdout run
+
+A financial holdout is a separate run, and only for a real (non-synthetic)
+package exported with `--purpose holdout`; an integration-only package is
+refused.
+
+`node scripts/dive/validate.mjs --private-package <pkg.json> --private-out <report.json>`
+scores the records of a private package that are cleared for
+`private_validation` against the public engine and its approved evidence.
+Both paths must be outside the repository. Records whose name (or label) is
+already in the public evidence are removed first (leakage control). The report
+holds aggregate metrics only (counts, abstention, error and interval coverage)
+and never record-level data. It is evidence for review; it does not activate
+calibration, and the public validation report is not changed by this run.

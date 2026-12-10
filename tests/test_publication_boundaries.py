@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Publication-boundary gates for the public Pages artifact.
+
+Sohadot.com lists its commercial inventory openly, but it does not state the
+size of the portfolio as an explicit public figure (stat tiles, hero copy,
+meta/Open Graph descriptions, published JSON fields). These tests fail if
+such a claim is reintroduced into any published file, and if a
+registrar-export-shaped file is ever tracked by the repository.
+
+Functional counts (search results, filter buttons, "Showing") are allowed:
+they describe what is on screen, not the size of the holding.
+
+The assertions are pattern-based and contain no real inventory figures.
+
+Run: python3 -m unittest tests.test_publication_boundaries -v
+"""
+import importlib.util
+import json
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("build_pages_artifact", ROOT / "scripts" / "build_pages_artifact.py")
+pages = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pages)
+
+MANIFEST = json.loads(pages.MANIFEST_PATH.read_text(encoding="utf-8"))
+
+# A number (optionally "N+") presented as the size of the portfolio.
+SIZE_CLAIM_PATTERNS = [
+    # Stat tiles: <div class="stat-num">N</div> <div class="stat-lbl">Total Domains</div>
+    re.compile(
+        r'class="(?:stat-)?num[^"]*">\s*\d[\d,]*\+?\s*</div>\s*<div class="(?:stat-)?lbl">\s*'
+        r'(?:Total (?:Portfolio )?Domains|Domains in Portfolio|Portfolio (?:Domains|Names)[^<]*)\s*<',
+        re.IGNORECASE,
+    ),
+    # Prose: "N+ premium domains", "N portfolio domains", "across N portfolio domains"
+    re.compile(
+        r"\b\d[\d,]*\+?\s+(?:premium |hand-selected |curated |owned |portfolio )+domains\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bportfolio of \d[\d,]*\+?\s+(?:premium |curated )?domains\b", re.IGNORECASE),
+]
+
+# Published JSON must not carry an explicit portfolio-size field.
+FORBIDDEN_JSON_KEYS = {"total_domains", "total_portfolio_domains", "portfolio_size", "portfolio_count"}
+
+# Filenames registrar exports are delivered under. None may ever be tracked.
+REGISTRAR_EXPORT_NAME = re.compile(
+    r"(?:^|/)(?:my-domains[^/]*\.csv|domainexport_[^/]*\.csv|accountDomainPrint[^/]*\.csv|[^/]*\.domains\.csv)$",
+    re.IGNORECASE,
+)
+
+TEXT_SUFFIXES = {".html", ".txt", ".xml", ".json", ".md", ".js"}
+
+
+def published_text_files():
+    for rel in sorted(pages.publish_inventory(MANIFEST)):
+        path = ROOT / rel
+        if path.suffix.lower() in TEXT_SUFFIXES and path.is_file():
+            yield rel, path
+
+
+def find_keys(node, keys, trail=""):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in keys:
+                yield f"{trail}/{key}"
+            yield from find_keys(value, keys, f"{trail}/{key}")
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from find_keys(value, keys, f"{trail}[{i}]")
+
+
+class PortfolioSizeClaims(unittest.TestCase):
+    def test_no_explicit_portfolio_size_claims_in_published_files(self):
+        hits = []
+        for rel, path in published_text_files():
+            # Published docs under docs/ are dated historical records; they are
+            # reviewed separately and not rewritten by this gate.
+            if rel.startswith("docs/") or rel.startswith("scripts/"):
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for pattern in SIZE_CLAIM_PATTERNS:
+                for match in pattern.finditer(text):
+                    hits.append(f"{rel}: {match.group(0)[:80]!r}")
+        self.assertEqual(hits, [], "explicit portfolio-size claims found:\n" + "\n".join(hits))
+
+    def test_published_json_has_no_portfolio_size_fields(self):
+        hits = []
+        for rel, path in published_text_files():
+            if path.suffix.lower() != ".json":
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            hits.extend(f"{rel}{k}" for k in find_keys(data, FORBIDDEN_JSON_KEYS))
+        self.assertEqual(hits, [])
+
+    def test_patterns_catch_synthetic_claims(self):
+        samples = [
+            '<div class="stat-num">123</div><div class="stat-lbl">Total Domains</div>',
+            '<div class="num">99+</div>\n  <div class="lbl">Domains in Portfolio</div>',
+            "Explore 250+ premium domains for acquisition.",
+            "51 protected definitions across 300 portfolio domains",
+        ]
+        for sample in samples:
+            self.assertTrue(any(p.search(sample) for p in SIZE_CLAIM_PATTERNS), sample)
+        allowed = [
+            '<div class="stat-num">8</div><div class="stat-lbl">Strategic Acquisition Clusters</div>',
+            '<span id="inventoryResultCount">12</span> of 12 domains shown',
+            "a purchase of 24 domain names and one trademark",
+        ]
+        for sample in allowed:
+            self.assertFalse(any(p.search(sample) for p in SIZE_CLAIM_PATTERNS), sample)
+
+
+class RegistrarExportsNeverTracked(unittest.TestCase):
+    def test_no_registrar_export_files_are_tracked(self):
+        tracked = subprocess.run(
+            ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.splitlines()
+        self.assertEqual([p for p in tracked if REGISTRAR_EXPORT_NAME.search(p)], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

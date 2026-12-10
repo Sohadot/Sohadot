@@ -95,7 +95,6 @@ def main():
                 bundle_only[member.strip().lower()] = bundle
 
     for field in (
-        "total_domains",
         "defined_assets_count",
         "pending_meaning_lock_count",
         "cluster_count",
@@ -111,9 +110,15 @@ def main():
 
     records = inventory["records"]
 
-    if inventory["total_domains"] != len(portfolio_domains):
+    if "total_domains" in inventory:
         errors.append(
-            f"conceptual-inventory.json: total_domains={inventory['total_domains']} does not match "
+            "conceptual-inventory.json: 'total_domains' must not be published; "
+            "portfolio size is not stated as an explicit public figure"
+        )
+
+    if len(records) != len(portfolio_domains):
+        errors.append(
+            f"conceptual-inventory.json: record count={len(records)} does not match "
             f"extracted portfolio.html domain count={len(portfolio_domains)}"
         )
 
@@ -123,11 +128,11 @@ def main():
             f"match data/asset-meanings.json asset count={len(asset_domains)}"
         )
 
-    expected_pending = inventory["total_domains"] - inventory["defined_assets_count"]
+    expected_pending = len(records) - inventory["defined_assets_count"]
     if inventory["pending_meaning_lock_count"] != expected_pending:
         errors.append(
             f"conceptual-inventory.json: pending_meaning_lock_count="
-            f"{inventory['pending_meaning_lock_count']} != total_domains - defined_assets_count "
+            f"{inventory['pending_meaning_lock_count']} != record count - defined_assets_count "
             f"({expected_pending})"
         )
 
@@ -220,7 +225,7 @@ def main():
         return
 
     print(
-        f"PASS: conceptual inventory ledger valid — total={inventory['total_domains']}, "
+        f"PASS: conceptual inventory ledger valid — records={len(records)}, "
         f"defined={inventory['defined_assets_count']}, pending={inventory['pending_meaning_lock_count']}"
     )
 

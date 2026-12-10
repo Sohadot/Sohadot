@@ -1,0 +1,20 @@
+{
+ "schema": "dive-threshold-hypotheses/1",
+ "status": "EXPERIMENTAL",
+ "note": "Experimental hypotheses, not activation criteria. They never change data/dive/calibration.json, whose thresholds stay null until General Management sets final values from validation on independent eligible evidence.",
+ "interpretation": "Each metric is reported with a 95% interval (Wilson for proportions; seeded percentile bootstrap, 2,000 resamples, for medians). SUPPORTED: the whole interval lies inside the hypothesised region. CONTRADICTED: the whole interval lies outside it. INCONCLUSIVE: the interval straddles a bound. NOT_TESTED: below the minimum sample. Only SUPPORTED on independent eligible evidence can inform a final threshold proposal; a point value alone never does.",
+ "hypotheses": [
+  { "id": "H1", "metric": "medianAbsLog10Error", "max": 0.30, "min_sample": 30, "meaning": "typical estimate within about 2x of the sale price" },
+  { "id": "H2", "metric": "medianSignedLog10Error", "min": -0.10, "max": 0.10, "min_sample": 30, "meaning": "no systematic over- or undervaluation beyond about 26%" },
+  { "id": "H3", "metric": "intervalCoverage", "min": 0.70, "max": 0.90, "min_sample": 30, "meaning": "the nominal 80% interval covers between 70% and 90% of sales" }
+ ],
+ "relevance_hypotheses": [
+  { "id": "H4", "metric": "kappa", "min": 0.60, "min_sample": 50, "meaning": "two independent reviewers agree on relevance classes beyond chance" }
+ ],
+ "structural_proposals": {
+  "min_comparables_per_estimate": "5, at least 3 Class A, at least 2 independent lineages and 2 calendar years",
+  "min_segment_validation_sample": 30,
+  "max_interval_ratio": 4,
+  "holdout_minimum": 100
+ }
+}

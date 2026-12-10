@@ -1,0 +1,56 @@
+// DIVE module 11 — Development & Strategic Asset Intelligence.
+//
+// Output: the observed development stage (from evidence only) and reasoned
+//         development possibilities, each tied to the name's meaning.
+// Rules:  a suggested concept is a possibility, never realised value. The
+//         stage is "not assessed" unless lookups produced usage evidence.
+
+export const STAGES = {
+  not_assessed: 'Not assessed: no usage evidence was collected',
+  undeveloped: 'Undeveloped: no website or only registry/parking infrastructure observed',
+  parked: 'Parked or listed for sale',
+  conceptual: 'Conceptual asset: a defined concept without a functional product',
+  functional: 'Functional utility: a working tool or site',
+  developed: 'Developed platform',
+  revenue: 'Revenue-generating asset (requires financial evidence)',
+};
+
+const ARCHETYPES = [
+  { id: 'knowledge', label: 'Knowledge infrastructure', when: (l, s) => ['science', 'health', 'education', 'legal'].some(i => s.industries.some(x => x.id === i)) || ['scientific', 'medical', 'professional'].includes(l.register?.register), why: 'specialist or knowledge-field meaning suits a reference resource' },
+  { id: 'utility', label: 'Public utility or tool', when: (l, s) => s.functions.some(f => /action|process|measure/.test(f.function)) || s.industries.some(i => i.id === 'software'), why: 'the name describes an action, process or software function' },
+  { id: 'information', label: 'Specialised information platform', when: (l, s) => s.industries.length >= 1 && s.specificity?.level === 'specific', why: 'a specific meaning defines an audience for focused information' },
+  { id: 'intelligence', label: 'Industry intelligence', when: (l, s) => s.industries.some(i => i.strength === 'direct') && ['compound', 'dictionary_word', 'acronym'].includes(l.status), why: 'an exact industry term can host data, news or analysis for that industry' },
+  { id: 'service', label: 'Commercial service', when: (l, s) => s.industries.length >= 1 || s.functions.some(f => /service|activity|profession/.test(f.function)), why: 'the meaning names a service or trade' },
+  { id: 'research', label: 'Research framework', when: (l) => ['scientific', 'medical'].includes(l.register?.register), why: 'scientific or medical vocabulary' },
+  { id: 'brand', label: 'Brand architecture', when: (l) => ['invented_pronounceable', 'dictionary_word', 'rare_word', 'partial_compound'].includes(l.status), why: 'a distinctive single name can anchor a brand family' },
+  { id: 'product', label: 'Digital product', when: (l, s, id) => id.length <= 12 && l.pronounceability?.level === 'pronounceable', why: 'short and pronounceable enough to name an app or product' },
+  { id: 'institutional', label: 'Strategic institutional positioning', when: (l, s, id) => ['org', 'info'].includes(id.tld) || s.industries.some(i => ['government', 'education'].includes(i.id)), why: 'meaning or extension suits an institution or public body' },
+  { id: 'local', label: 'Local or regional platform', when: (l) => ['geographic', 'geographic_compound'].includes(l.status), why: 'contains a place name' },
+  { id: 'personal', label: 'Personal or professional identity', when: (l) => l.status === 'personal_name', why: 'recognised personal name' },
+];
+
+export function analyzeDevelopment(ctx) {
+  const { identity, lexical, semantic, registration, usage } = ctx;
+  const possibilities = ARCHETYPES
+    .filter(a => { try { return a.when(lexical, semantic, identity); } catch { return false; } })
+    .map(a => ({ id: a.id, label: a.label, rationale: a.why }));
+  let stage = 'not_assessed';
+  const evidence = [];
+  if (usage?.state) {
+    evidence.push({ fact: `Usage observation: ${usage.state.replace(/_/g, ' ')}`, source: usage.source });
+    if (['parked', 'for_sale'].includes(usage.state)) stage = 'parked';
+    else if (['inactive', 'no_address'].includes(usage.state)) stage = 'undeveloped';
+    else if (usage.state === 'active') stage = 'functional';
+    else if (usage.state === 'resolves') stage = 'not_assessed';
+  } else if (registration?.state === 'registered' && registration.parkingIndicator) {
+    stage = 'parked';
+    evidence.push({ fact: `Nameservers indicate a parking or sale service (${registration.parkingIndicator})`, source: 'RDAP nameservers' });
+  }
+  return {
+    stage, stageLabel: STAGES[stage], evidence, possibilities,
+    limitations: [
+      'Development possibilities are reasoned from meaning. They are concepts, not realised value.',
+      'A "functional" stage only means a website responded; traffic, users and revenue are not measured.',
+    ],
+  };
+}
