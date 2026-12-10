@@ -201,6 +201,8 @@ class EngineeringEvaluationBrowserTest(unittest.TestCase):
                             content_type="application/javascript", body=mock_turnstile))
         # Opened from a synthetic invitation link; the code is removed from the address bar at once.
         self.page.goto(self.url + "#invite=synthetic-invite-code-0001", wait_until="networkidle")
+        # Same-page navigation changes only the fragment; the page removes it on hashchange.
+        self.page.wait_for_function("() => !location.hash")
         self.assertNotIn("invite", self.page.url)
 
         self.choose("role", "electrical_engineering")
@@ -238,6 +240,11 @@ class EngineeringEvaluationBrowserTest(unittest.TestCase):
 
     def test_without_an_invitation_nothing_is_sent(self):
         contacted = []
+        # Collection enabled in the page config, so the invitation check is what stops the request.
+        self.page.route("**/validation/aec-engineering/submission-config.json",
+            lambda route: route.fulfill(status=200, content_type="application/json",
+                body=json.dumps({"version": 2, "enabled": True,
+                                 "apiBase": "https://aec-evaluation.sohadot.com"})))
         self.page.route("https://aec-evaluation.sohadot.com/**", lambda route: (contacted.append(route.request.url), route.abort()))
         self.choose("role", "electrical_engineering")
         self.choose("prior_exposure", "no")
@@ -255,7 +262,7 @@ class EngineeringEvaluationBrowserTest(unittest.TestCase):
         self.next(4)
         self.page.locator("#submission-consent").check()
         self.page.locator("#submit-review").click()
-        self.assertIn("by invitation only", self.page.locator("#submission-status").inner_text())
+        self.page.wait_for_function("() => document.getElementById('submission-status').textContent.includes('by invitation only')")
         self.assertEqual(contacted, [])
         self.assertEqual(self.errors, [])
 

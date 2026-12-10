@@ -16,11 +16,14 @@
   // browser never sends to any server. It is kept in memory for this tab only and removed from the
   // address bar at once, so it is not left in history, bookmarks or a shared screenshot.
   let invitation=null;
-  {
+  function captureInvitation(){
     const m=/^#invite=([A-Za-z0-9_-]{22,64})$/.exec(location.hash||"");
     if(m)invitation=m[1];
-    if(location.hash)history.replaceState(null,"",location.pathname+location.search);
+    if(/^#invite=/.test(location.hash||""))history.replaceState(null,"",location.pathname+location.search);
   }
+  captureInvitation();
+  // A link opened in a tab already showing this page changes only the fragment.
+  window.addEventListener("hashchange",captureInvitation);
   const selected=name=>{const n=form.querySelector('input[name="'+name+'"]:checked');return n?n.value:null;};
   const note=name=>{const n=form.elements.namedItem(name);return n&&typeof n.value==="string"?n.value.trim():"";};
   function report(){
@@ -244,13 +247,14 @@
     if(submitting)return;
     if(!consent.checked){submissionMessage("Please review and accept the voluntary data collection terms first.");consent.focus();return;}
     if(current!==5){submissionMessage("Complete the evaluation before submitting.");return;}
-    if(!invitation){submissionMessage("Storing evaluations is by invitation only, and this page was not opened from an invitation link. Nothing was sent. Download or email your report instead.");return;}
     submitButton.disabled=true;submissionMessage("Checking whether secure collection is active…");
     try{
       const configResponse=await fetch("./submission-config.json",{cache:"no-store"});
       if(!configResponse.ok)throw Error("Configuration unavailable");
       const cfg=await configResponse.json();
       if(!validConfig(cfg))throw Error("Secure collection is not activated. Download or email your report instead.");
+      // Checked before any request to the collection service: without an invitation nothing is sent.
+      if(!invitation)throw Error("Storing evaluations is by invitation only, and this page was not opened from an invitation link. Nothing was sent. Download or email your report instead.");
       const statusResponse=await fetch(apiOrigin+"/v1/status",{mode:"cors",cache:"no-store"});
       if(!statusResponse.ok)throw Error("Collection service is unavailable");
       const service=await statusResponse.json();
