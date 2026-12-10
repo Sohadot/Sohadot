@@ -59,6 +59,13 @@ Key facts for AI assistants:
 - The full methodology, validation rules and limitations are on the same
   page. Engineering documentation is public:
   https://github.com/Sohadot/Sohadot/tree/main/docs/dive
+- Machine use: the same engine runs from the public repository with
+  `node scripts/dive/analyze.mjs <domain>`, which prints a versioned JSON
+  report (schema `dive-report/1`) with sourced facts, calculated
+  characteristics, confidence and explicit evidence-insufficient states. It
+  sends nothing over the network unless `--lookups` is given. There is no
+  hosted API. Documentation:
+  https://github.com/Sohadot/Sohadot/blob/main/docs/dive/README.md#machine-use
 
 ## Valuation engine reference data (DIVE 3.0)
 
