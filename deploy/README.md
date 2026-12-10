@@ -11,10 +11,11 @@ sohadot.com publishes. It lists exact paths, with no publish globs:
 | `runtime_data` | Data files the pages fetch at runtime or reference as public data (`llms.txt`, KB links) |
 | `publish_exceptions` | 11 repository files under `docs/` and `scripts/` that public pages link to on sohadot.com. Each must remain linked. |
 
-Everything else is matched by `exclude`. The four generator inputs
-(`valuation_comps_seed.json`, `keywords_seed.json`, `drops_candidates.csv`,
-`site-navigation.json`) are excluded: no page fetches them, and the site
-serves their generated outputs.
+Everything else is matched by `exclude`. The generator inputs
+(`keywords_seed.json`, `drops_candidates.csv`, `site-navigation.json`) are
+excluded: no page fetches them, and the site serves their generated outputs.
+Sales-record files are not tracked at all; their paths stay in `exclude` as a
+safeguard.
 
 The deploy workflow (`.github/workflows/static.yml`) runs
 `scripts/build_pages_artifact.py`, which builds `_site/` and fails on:

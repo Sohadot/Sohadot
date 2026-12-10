@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { nodeFetchJson } from '../../js/dive/data.js';
+import { privateAwareFetchJson, privateAvailable, privateBase, resolveData } from '../private_evidence.mjs';
 import { createEngine } from '../../js/dive/engine.js';
 import { profileDomain, relevance, findComparables } from '../../js/dive/comparables.js';
 import { ownHistoryPairs, temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles, evaluateHypotheses, cohenKappa, judgeHypothesis, wilson } from '../../js/dive/validation.js';
@@ -27,7 +27,11 @@ import { insideRepo, realPath, writeOwnerOnly } from './export_package.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NOW = new Date('2026-12-09T00:00:00Z');
-const fetchJson = nodeFetchJson(ROOT, fs, path);
+// The comparable package is not published in the repository: it is read from the private
+// evidence directory when one is configured (scripts/private_evidence.mjs).
+const fetchJson = privateAwareFetchJson(fs);
+const PACKAGE = 'data/dive/evidence/approved-comps.v1.json';
+const havePrivate = privateAvailable(PACKAGE, 'tests/fixtures/dive/relevance-labels.v0.json');
 const flag = name => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : null; };
 const isLink = p => { try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; } };
 function privatePaths(pkgPath, outPath) {
@@ -92,7 +96,7 @@ async function privateHoldout(pkgPath, outPath) {
   if (pkg.purpose !== 'private_validation') throw new Error(`a financial holdout needs a package exported with --purpose holdout (this one is ${pkg.purpose})`);
   const norm = normalizePackage(pkg, { context: 'private' });
   const holdout = norm.records.filter(r => r.usable_for_validation && r.price_usd);
-  const eng = await createEngine(fetchJson);
+  const eng = await createEngine(fetchJson, { includeUnpublished: havePrivate });
   const lk = leakageControl(eng.evidence.records, holdout);
   const rows = [];
   let classA = 0, classB = 0;
@@ -131,9 +135,17 @@ if (process.argv.includes('--private-package')) {
 const report = { engine: null, generated_for: NOW.toISOString().slice(0, 10), retrieval: null, financial_production: null, financial_synthetic: null, neutrality: null };
 
 // 1. Retrieval
-const engine = await createEngine(fetchJson);
+const engine = await createEngine(fetchJson, { includeUnpublished: havePrivate });
 report.engine = engine.version;
-const labels = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/dive/relevance-labels.v0.json'), 'utf8'));
+const hyp = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/dive/threshold-hypotheses.v1.json'), 'utf8'));
+let secondReview = { status: 'PENDING: no independent second-reviewer label file yet' };
+// Per-pair labels and disagreements name the domains in the private package: they are
+// written to the private directory only; the published report keeps aggregate metrics.
+const retrievalDetail = {};
+if (!havePrivate) {
+  report.retrieval = { status: 'NOT RUN: the comparable package is private sales evidence (SOHADOT_PRIVATE_EVIDENCE_DIR not set); run privately' };
+} else {
+const labels = JSON.parse(fs.readFileSync(resolveData('tests/fixtures/dive/relevance-labels.v0.json'), 'utf8'));
 const judgements = [];
 for (const [query, labelled] of Object.entries(labels.queries)) {
   const q = await profileDomain(query, engine.data, engine.lexicon);
@@ -149,13 +161,11 @@ for (const [query, labelled] of Object.entries(labels.queries)) {
     judgements.push({ query, candidate: rec.domain, label: labelled[rec.domain] || 'E', predicted: rel.cls, semantic: rel.semanticClass, rank: idx >= 0 ? idx : null, excludedFor: rel.exclusions });
   }
 }
-const hyp = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/dive/threshold-hypotheses.v1.json'), 'utf8'));
 // Second, independent reviewer: an optional file with labels for the same pairs, written
 // without access to the first reviewer's labels. Agreement is reported with Cohen's kappa
 // and every material disagreement (a pair one reviewer would show and the other would not)
 // is listed for resolution; neither reviewer's labels are overwritten.
-const secondPath = path.join(ROOT, 'tests/fixtures/dive/relevance-labels.v0.second-reviewer.json');
-let secondReview = { status: 'PENDING: no independent second-reviewer label file yet' };
+const secondPath = resolveData('tests/fixtures/dive/relevance-labels.v0.second-reviewer.json');
 if (fs.existsSync(secondPath)) {
   const second = JSON.parse(fs.readFileSync(secondPath, 'utf8'));
   const pairs = [], gatePairs = [], material = [];
@@ -170,13 +180,19 @@ if (fs.existsSync(secondPath)) {
   const h = hyp.relevance_hypotheses[0];
   // Full A–E agreement is sensitive to how unlabelled pairs default (E versus D); the display gate
   // (A–C versus D–E) is the decision that matters for what users see. Both are reported.
-  secondReview = { status: 'COMPARED', reviewer_b: second.reviewer || 'unnamed', ...k, display_gate: cohenKappa(gatePairs), material_disagreements: material,
+  retrievalDetail.material_disagreements = material;
+  secondReview = { status: 'COMPARED', reviewer_b: second.reviewer || 'unnamed', ...k, display_gate: cohenKappa(gatePairs), material_disagreements: material.length,
     [h.id]: judgeHypothesis({ interval: k?.kappaCI ?? null, n: k?.n || 0, minSample: h.min_sample, min: h.min }) };
 }
 const semanticAgreement = judgements.filter(j => j.semantic === j.label).length / judgements.length;
 const gateOf = l => ['A', 'B', 'C'].includes(l);
 const semanticGateAgreement = judgements.filter(j => gateOf(j.semantic) === gateOf(j.label)).length / judgements.length;
-report.retrieval = { labels: 'v0, single reviewer', second_review: secondReview, semantic_label_agreement: { exact_class: semanticAgreement, display_gate: semanticGateAgreement, note: 'Engine relevance before eligibility (scope, rights, evidence status) compared with reviewer labels.' }, ...retrievalMetrics(judgements), disagreements: judgements.filter(j => j.label !== j.predicted).map(j => ({ query: j.query, candidate: j.candidate, label: j.label, predicted: j.predicted, note: j.excludedFor.join('; ') || null })) };
+report.retrieval = { labels: 'v0, single reviewer', second_review: secondReview, semantic_label_agreement: { exact_class: semanticAgreement, display_gate: semanticGateAgreement, note: 'Engine relevance before eligibility (scope, rights, evidence status) compared with reviewer labels.' }, ...retrievalMetrics(judgements), disagreements: judgements.filter(j => j.label !== j.predicted).length, disagreement_detail: 'private (names the domains in the private package)' };
+retrievalDetail.disagreements = judgements.filter(j => j.label !== j.predicted).map(j => ({ query: j.query, candidate: j.candidate, label: j.label, predicted: j.predicted, note: j.excludedFor.join('; ') || null }));
+const detailPath = path.join(privateBase(), 'research/dive/retrieval-detail.private.json');
+fs.mkdirSync(path.dirname(detailPath), { recursive: true });
+writeOwnerOnly(detailPath, JSON.stringify(retrievalDetail, null, 1) + '\n');
+}
 
 // 2. Financial estimation on production evidence
 const prodCal = engine.evidence.records.filter(r => r.usable_for_calibration);
@@ -286,7 +302,7 @@ const i = process.argv.indexOf('--json');
 if (i > 0) fs.writeFileSync(process.argv[i + 1], out + '\n');
 const r = report.retrieval;
 console.log(`DIVE ${report.engine} validation`);
-console.log(`  retrieval (labels v0, ${r.queries} queries, ${r.n} pairs): precision of shown ${fmt(r.precisionShown)}, irrelevant rejection ${fmt(r.irrelevantRejection)}, recall ${fmt(r.recallRelevant)}, exact class ${fmt(r.exactClassAgreement)}, nDCG@5 ${fmt(r.meanNdcgAt5)}`);
+if (r.status) console.log(`  retrieval: ${r.status}`); else console.log(`  retrieval (labels v0, ${r.queries} queries, ${r.n} pairs): precision of shown ${fmt(r.precisionShown)}, irrelevant rejection ${fmt(r.irrelevantRejection)}, recall ${fmt(r.recallRelevant)}, exact class ${fmt(r.exactClassAgreement)}, nDCG@5 ${fmt(r.meanNdcgAt5)}`);
 console.log(`  financial (production): ${report.financial_production.result}`);
 const s = report.financial_synthetic.metrics_second_half;
 console.log(`  financial (SYNTHETIC code path): answered ${s.answered}/${s.n}, coverage ${fmt(s.intervalCoverage)}, median |log10 err| ${fmt(s.medianAbsLog10Error)}`);
@@ -297,5 +313,5 @@ console.log(`  ownership neutrality: ${report.neutrality.passed ? 'PASS' : 'FAIL
 function fmt(x) { return x == null ? 'n/a' : (Math.round(x * 1000) / 1000).toString(); }
 // Gates: ownership neutrality, and no irrelevant comparable may be shown.
 if (!report.neutrality.passed) process.exitCode = 1;
-if (r.precisionShown !== null && r.precisionShown < 1) { console.log('  FAIL: an irrelevant comparable was shown'); process.exitCode = 1; }
-if (r.irrelevantRejection !== null && r.irrelevantRejection < 1) { console.log('  FAIL: an irrelevant comparable was not rejected'); process.exitCode = 1; }
+if (!r.status && r.precisionShown !== null && r.precisionShown < 1) { console.log('  FAIL: an irrelevant comparable was shown'); process.exitCode = 1; }
+if (!r.status && r.irrelevantRejection !== null && r.irrelevantRejection < 1) { console.log('  FAIL: an irrelevant comparable was not rejected'); process.exitCode = 1; }

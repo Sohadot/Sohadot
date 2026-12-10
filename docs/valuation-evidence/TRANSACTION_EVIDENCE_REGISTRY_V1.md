@@ -1,5 +1,8 @@
 # Transaction Evidence Registry v1
 
+> **Note (2026-12-10):** individual sale amounts were removed from this document. Record-level sales data whose source rights are unresolved is kept privately and is no longer published in this repository. The analysis and conclusions are unchanged.
+
+
 - **Status:** Research standard (Sprint 1A, revised after independent review). Not used by the production valuation engine.
 - **Schema version:** `transaction-evidence/v1` (registry data version 1.2.0)
 - **Files:**
@@ -13,9 +16,8 @@
 A record is one sale of a domain, not a domain name. Each sale gets its own
 `SOH-TX-NNNNNN` identifier, which is never renumbered or reused.
 
-- **Repeat sales** of one domain are separate records. Examples: `chat.com`
-  in 2023 and 2024, `fund.com` in 2007 and 2019, `sex.com` in 2005/2006 and
-  2010.
+- **Repeat sales** of one domain are separate records, for example two sales
+  of the same name in consecutive years.
 - **Duplicates:** two records with the same domain, date and price are
   rejected.
 - **Unknown facts are null.** An unsourced figure appears only in
@@ -33,9 +35,9 @@ never one domain's price.
 | `WEBSITE_BUSINESS`, `BUSINESS_ASSETS` | `BUSINESS_TOTAL` |
 | `UNKNOWN` | any |
 
-Example: `fund.com`'s documented 2007 transaction bought 24 domain names and
-one trademark for $9,999,950 in total. It is recorded as a verified bundle,
-with no amount attributed to fund.com.
+Example: a documented transaction that bought many domain names and one
+trademark for a single total is recorded as a verified bundle, with no amount
+attributed to any one of its domains.
 
 ## 3. Provenance: what counts as a source
 
@@ -89,15 +91,15 @@ says nothing about whether the price is a good comparable.
 - A party's own announcement is an **attestation, not independently confirmed
   settlement**. Its `verification_basis` must say so.
 - Non-`VERIFIED` records carry `NONE` / `NOT_ESTABLISHED`.
-- Examples: ai.com (2025) and sex.com (2010) are `VERIFIED` on broker
-  attestation only.
+- Example: a record supported only by the broker of record's release is
+  `VERIFIED` on broker attestation only.
 
 **Conflicts vs valuation caveats.**
 - `conflicts` are contradictions about the transaction itself.
 - `valuation_caveats` are limits on what the price says about value: bundles,
   non-cash consideration, commissions, disputed arm's-length pricing.
 - Caveats never change the evidence status. A transaction can be `VERIFIED`
-  while its economic valuation is disputed, as with fund.com.
+  while its economic valuation is disputed.
 
 **Limitations.**
 - Primary documents exist mostly for public-company deals, which biases
