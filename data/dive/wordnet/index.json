@@ -578,7 +578,7 @@
  ],
  "fields": {
   "f": "sense-tagged corpus frequency (cntlist)",
-  "s": "senses ranked by tagged frequency: [pos, lexname, topic domains, gloss(first sense only)]",
+  "s": "senses ranked by tagged frequency: [pos, lexname, topic domains, gloss(first sense; also second when the first is a person)]",
   "p": "parts of speech the lemma has",
   "c": "spaced collocation form",
   "b": "base forms of an irregular inflection"

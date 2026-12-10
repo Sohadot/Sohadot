@@ -27,6 +27,18 @@ const TYPE_BUYERS = {
   multilingual_word: ['businesses serving speakers of the source language'],
 };
 
+// The kind of object a gloss describes: its opening noun phrase ("measuring instrument" from
+// "measuring instrument consisting of …"), when it is specific enough to name a buyer group.
+const GENERIC_HEADS = new Set(['material', 'device', 'thing', 'object', 'structure', 'product', 'artifact', 'part', 'article', 'item', 'equipment', 'covering', 'implement', 'instrumentality', 'container', 'system', 'building']);
+export function objectHead(gloss) {
+  const m = String(gloss).toLowerCase().replace(/^(an?|the)\s+/, '').match(/^([a-z-]+(?:\s+[a-z-]+){0,2}?)(?=\s+(?:consisting|that|which|used|for|with|of|in|on|to|by|from|made|having|designed|where|when)\b|[,;(]|$)/);
+  if (!m) return null;
+  const head = m[1].trim();
+  const words = head.split(/\s+/);
+  if (GENERIC_HEADS.has(words[words.length - 1]) && words.length === 1) return null;
+  return head;
+}
+
 export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossTld = null) {
   // Structural reading for every assessment; the known-name match only adds the organisation as a
   // listed buyer category and a rights note.
@@ -39,6 +51,20 @@ export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossT
     for (const b of def?.buyers || []) {
       out.buyers.push({ category: b, basis: `${ind.label}: ${ind.evidence.map(e => e.via).join('; ')}`, strength: ind.strength });
     }
+  }
+  // A word that names a specific object (an artifact sense such as the Pitot tube, a measuring
+  // instrument) gives a more specific buyer group than its whole industry: the makers, suppliers
+  // and users of that kind of object. Industry-wide buyers then become related.
+  // Only uncommon words that are themselves the source of the name's industry qualify; common
+  // words ("store", "hub") name everyday objects and add no specific buyer group.
+  const industryWords = new Set(semantic.industries.flatMap(i => i.evidence.map(e => e.word)));
+  const segInfo = w => lexical.segments.find(x => x.kind === 'word' && x.text === w);
+  const objects = (semantic.meanings || []).filter(m => m.category === 'noun.artifact' && m.gloss && industryWords.has(m.word)
+      && !segInfo(m.word)?.common && ['uncommon', 'rare'].includes(segInfo(m.word)?.rarity))
+    .map(m => ({ word: m.word, head: objectHead(m.gloss) })).filter(o => o.head);
+  if (objects.length && semantic.clarity?.level !== 'partial') {
+    for (const b of out.buyers) if (b.strength === 'direct') { b.strength = 'related'; b.basis += ' (industry-wide; the name names a specific kind of object)'; }
+    for (const o of objects.slice(0, 2)) out.buyers.unshift({ category: `makers, suppliers and users of the ${o.head} "${o.word}" names`, basis: `"${o.word}" names a kind of ${o.head} (WordNet 3.0)`, strength: 'direct' });
   }
   // A place joined to a trade ("texas roofing") names a local service, so local businesses come
   // first and industry-wide buyers are only related.
@@ -64,8 +90,12 @@ export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossT
   const words = lexical.segments.filter(s => s.kind === 'word');
   const phrase = words.map(w => w.text).join(' ');
   if (place && trade) out.useCases.push({ useCase: `Local "${trade}" service, lead-generation site or directory for the ${place.geo} named`, basis: `place + trade phrase: "${place.text}" and "${trade}"` });
+  const partial = semantic.clarity.level === 'partial';
   for (const ind of semantic.industries.slice(0, 4)) {
-    out.useCases.push({ useCase: `${ind.label} business or product named "${phrase || identity.labelUnicode}"`, basis: ind.evidence.map(e => e.via).join('; ') });
+    const basis = ind.evidence.map(e => e.via).join('; ');
+    // A partial meaning gives at most a tentative reading, never a named business in that industry.
+    if (partial) out.useCases.push({ useCase: `Possibly a ${ind.label} name, if the recognised part is the intended reading`, basis: `${basis}; only part of the name has a recognised meaning, so this reading is not established`, tentative: true });
+    else out.useCases.push({ useCase: `${ind.label} business or product named "${phrase || identity.labelUnicode}"`, basis });
   }
   if (!semantic.industries.length && semantic.functions.length) {
     out.useCases.push({ useCase: `Brand for ${/^[aeiou]/i.test(semantic.functions[0].function) ? 'an' : 'a'} ${semantic.functions[0].function}`, basis: semantic.functions[0].basis });
