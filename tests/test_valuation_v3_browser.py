@@ -8,6 +8,7 @@ test sends nothing to any external service.
 import functools
 import http.server
 import json
+import re
 import os
 import threading
 import unittest
@@ -82,10 +83,28 @@ class ValuationV3BrowserTest(unittest.TestCase):
         page.route("**/*", route)
         return context, page, external, errors
 
+    def enable_reference_package(self, page):
+        """Test-only: the public build withholds the comparable package (evidence_package_published
+        is false). These rendering tests read the tracked file from the repository server instead,
+        so the comparable views can still be exercised; nothing here is published."""
+        cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
+        cfg["evidence_package_published"] = True
+        page.route(re.compile(r"/data/dive/config\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(cfg)))
+
     def analyse(self, page, name):
         page.locator("#domainInput").fill(name)
         page.locator("#valBtn").click()
         page.wait_for_function("!document.getElementById('valBtn').disabled", timeout=60000)
+
+    def test_public_build_requests_no_comparable_package(self):
+        context, page, _external, _errors = self.new_page(1280)
+        requested = []
+        page.on("request", lambda r: requested.append(r.url))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "voice.com")
+        self.assertFalse([u for u in requested if "approved-comps" in u or "valuation_comps" in u])
+        expect(page.locator("#dv-comparables")).to_contain_text("No approved transaction evidence is available")
+        context.close()
 
     def test_analysis_renders_without_price_and_without_lookups(self):
         for width in (390, 1280):
@@ -109,6 +128,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
 
     def test_direct_comparable_is_explained(self):
         context, page, _external, _errors = self.new_page(1280)
+        self.enable_reference_package(page)
         page.goto(self.origin + "/valuation.html", wait_until="load")
         # A sale of another domain with the same word on the same extension is a direct comparable.
         self.analyse(page, "voices.com")
@@ -121,6 +141,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
 
     def test_own_sales_history_is_separate_from_comparables(self):
         context, page, _external, _errors = self.new_page(1280)
+        self.enable_reference_package(page)
         page.goto(self.origin + "/valuation.html", wait_until="load")
         self.analyse(page, "voice.com")
         section = page.locator("#dv-comparables")
