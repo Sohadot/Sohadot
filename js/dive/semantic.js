@@ -161,12 +161,15 @@ export async function analyzeSemantic(identity, lexical, data) {
 
   // Naming coherence for multi-word names.
   if (words.length >= 2) {
+    // A phrase pattern is judged on what each word can be (any of its parts of speech), so a
+    // noun used as a modifier ("trust path") is not misread because its commonest sense is a verb.
+    const can = words.map(w => new Set(w.posAll?.length ? w.posAll : [w.senses[0]?.pos || (w.acronym || w.geo ? 'n' : '?')]));
     const poss = words.map(w => w.senses[0]?.pos || (w.acronym ? 'n' : w.geo ? 'n' : '?'));
-    const headPos = poss[poss.length - 1];
+    const isMod = c => c.has('a') || c.has('s') || c.has('n');
     let level, reason;
     if (words.length > 3) { level = 'weak'; reason = 'more than three words'; }
-    else if (headPos === 'n' && poss.slice(0, -1).every(p => ['a', 's', 'n'].includes(p))) { level = 'coherent'; reason = 'modifier + noun phrase'; }
-    else if (poss[0] === 'v' && headPos === 'n') { level = 'coherent'; reason = 'verb + object phrase'; }
+    else if (can[can.length - 1].has('n') && can.slice(0, -1).every(isMod)) { level = 'coherent'; reason = 'modifier + noun phrase'; }
+    else if (can[0].has('v') && can[can.length - 1].has('n')) { level = 'coherent'; reason = 'verb + object phrase'; }
     else { level = 'loose'; reason = 'the words do not form a standard phrase pattern'; }
     out.coherence = { level, reason, pattern: poss.join('+') };
   }

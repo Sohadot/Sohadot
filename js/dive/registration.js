@@ -16,7 +16,10 @@ const DEFAULT_TIMEOUT_MS = 8000;
 export class RequestLimiter {
   // Caps concurrent requests, spaces requests to one host and backs off a
   // host that answered 429. Session-scoped; nothing is persisted.
-  constructor({ maxConcurrent = 3, minGapMs = 350, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  // Several extensions often share one registry server (for example .io, .ai, .info and .me),
+  // and some of those servers refuse bursts without CORS headers, which the browser reports
+  // as a network error. Requests to one host are therefore spaced by minGapMs.
+  constructor({ maxConcurrent = 3, minGapMs = 700, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
     this.maxConcurrent = maxConcurrent; this.minGapMs = minGapMs; this.now = now; this.sleep = sleep;
     this.active = 0; this.queue = []; this.lastByHost = new Map(); this.blockedUntil = new Map();
   }
@@ -26,9 +29,13 @@ export class RequestLimiter {
     if (this.active >= this.maxConcurrent) await new Promise(r => this.queue.push(r));
     this.active++;
     try {
-      const wait = (this.lastByHost.get(host) || 0) + this.minGapMs - this.now();
+      // The slot is reserved before waiting, so concurrent requests to one host queue behind
+      // each other instead of all reading the same last-request time and leaving together.
+      const last = this.lastByHost.get(host);
+      const at = last === undefined ? this.now() : Math.max(this.now(), last + this.minGapMs);
+      this.lastByHost.set(host, at);
+      const wait = at - this.now();
       if (wait > 0) await this.sleep(wait);
-      this.lastByHost.set(host, this.now());
       return await task();
     } finally {
       this.active--;
@@ -111,7 +118,47 @@ export function parseRdapDomain(json, { now = new Date(), parkingSuffixes = [] }
   };
 }
 
-export async function lookupRegistration(asciiDomain, data, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = DEFAULT_TIMEOUT_MS, now = new Date() } = {}) {
+// Whether the name is delegated in DNS (NS records at the registry), through Cloudflare's
+// DNS-over-HTTPS JSON API. A delegation shows the name is registered; its absence does not
+// show that it is available, because registered names can exist without DNS.
+export async function dnsDelegation(asciiDomain, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = 6000 } = {}) {
+  const doFetch = async () => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetchImpl(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(asciiDomain)}&type=NS`, { headers: { accept: 'application/dns-json' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl?.signal });
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try {
+    const res = limiter ? await limiter.run('cloudflare-dns.com', doFetch) : await doFetch();
+    if (!res.ok) return 'unknown';
+    const j = await res.json();
+    const name = asciiDomain.toLowerCase().replace(/\.$/, '');
+    if (j.Status === 0 && (j.Answer || []).some(a => a.type === 2 && String(a.name).toLowerCase().replace(/\.$/, '') === name)) return 'delegated';
+    if (j.Status === 3) return 'not_delegated';
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+// When the registry cannot be asked (no public RDAP service, or the request fails), the DNS
+// delegation still answers part of the question. The registry's own reason is kept.
+async function withDnsFallback(result, asciiDomain, opts) {
+  if (!['unsupported', 'error'].includes(result.state) || opts.dnsFallback === false) return result;
+  const dns = await dnsDelegation(asciiDomain, opts);
+  const registryNote = result.message;
+  const source = { ...(result.source || {}), dns: 'DNS delegation via Cloudflare DNS over HTTPS' };
+  if (dns === 'delegated') return { ...result, state: 'registered_dns', source, registryNote, message: 'The name is delegated in DNS, so it is registered. Its registration dates and registrar could not be read from the registry.' };
+  if (dns === 'not_delegated') return { ...result, state: 'not_in_dns', source, registryNote, message: 'No DNS delegation was found. Registered names can exist without DNS, so this does not show that the name is available.' };
+  return result;
+}
+
+export async function lookupRegistration(asciiDomain, data, opts = {}) {
+  return withDnsFallback(await lookupRegistry(asciiDomain, data, opts), asciiDomain, opts);
+}
+
+async function lookupRegistry(asciiDomain, data, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = DEFAULT_TIMEOUT_MS, retryDelayMs = 1500, now = new Date(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   const base = { domain: asciiDomain, retrievedAt: now.toISOString(), source: null };
   const tld = await data.tld();
   const label = asciiDomain.split('.')[0];
@@ -134,7 +181,14 @@ export async function lookupRegistration(asciiDomain, data, { fetchImpl = global
   };
   let res;
   try {
-    res = limiter ? await limiter.run(host, doFetch) : await doFetch();
+    try {
+      res = limiter ? await limiter.run(host, doFetch) : await doFetch();
+    } catch (err) {
+      // A network error may be a rate-limit answer the browser could not read: one retry, later.
+      if (err?.name === 'AbortError' || !retryDelayMs) throw err;
+      await sleep(retryDelayMs);
+      res = limiter ? await limiter.run(host, doFetch) : await doFetch();
+    }
   } catch (err) {
     // Browsers hide 429 responses that lack CORS headers behind a network
     // error, so a failure here may also be a rate limit.
@@ -186,7 +240,35 @@ export function boundsText({ lo, hi }) {
 // A sale counts as verified only when its record says so; otherwise it is a reported sale.
 const saleKind = s => (s.evidence_status === 'VERIFIED' ? 'verified sale' : 'reported sale');
 
-export function registrationHistory(registration, ownHistory = []) {
+// Earliest web capture of the name in the Internet Archive (Wayback Machine availability API,
+// free, answered from the visitor's browser). A capture shows the name was in use on that date;
+// it is not evidence of the first registration, and its absence shows nothing.
+export async function archiveEarliest(asciiDomain, { fetchImpl = globalThis.fetch, limiter = null, timeoutMs = 9000 } = {}) {
+  const source = 'Internet Archive Wayback Machine';
+  const doFetch = async () => {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetchImpl(`https://archive.org/wayback/available?url=${encodeURIComponent(asciiDomain)}&timestamp=19900101`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctrl?.signal });
+    } finally { if (timer) clearTimeout(timer); }
+  };
+  try {
+    const res = limiter ? await limiter.run('archive.org', doFetch) : await doFetch();
+    if (!res.ok) return { state: 'unknown', source, message: `The archive answered HTTP ${res.status}.` };
+    const j = await res.json();
+    const snap = j?.archived_snapshots?.closest;
+    const ts = String(snap?.timestamp || '');
+    if (snap?.available && /^\d{8}/.test(ts)) {
+      return { state: 'found', source, date: `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`, url: /^https?:\/\/web\.archive\.org\//.test(snap.url || '') ? String(snap.url).replace(/^http:/, 'https:') : null };
+    }
+    if (j?.error) return { state: 'unknown', source, message: 'The archive did not answer in time.' };
+    return { state: 'none', source };
+  } catch {
+    return { state: 'unknown', source, message: 'The archive could not be reached.' };
+  }
+}
+
+export function registrationHistory(registration, ownHistory = [], archive = null) {
   const created = registration?.state === 'registered' ? registration.created || null : null;
   const sales = (ownHistory || []).map(s => ({ s, b: saleBounds(s) }));
   const dated = sales.filter(x => x.b.lo || x.b.hi);
@@ -197,6 +279,9 @@ export function registrationHistory(registration, ownHistory = []) {
     currentCreated: created,
     earliestDocumented: first ? { kind: saleKind(first.s), from: first.b.lo, to: first.b.hi, when: boundsText(first.b), domain: first.s.domain, tx_id: first.s.tx_id, source: first.s.source_reference?.title || first.s.marketplace || 'sale record' } : null,
     relation: 'unknown',
+    // No source available here establishes the first-ever registration date.
+    firstRegistration: { established: false },
+    archive: archive && archive.state === 'found' ? { date: archive.date, url: archive.url, source: archive.source } : null,
     facts: [],
     interpretations: [],
     gaps: [],
@@ -225,11 +310,23 @@ export function registrationHistory(registration, ownHistory = []) {
       out.interpretations.push(`The earliest dated sale is known only as ${boundsText(first.b)}, so its order relative to the current registration (${c}) cannot be determined.`);
     }
   }
+  if (archive?.state === 'found') {
+    out.facts.push({ fact: `Earliest web capture of the name: ${archive.date}`, source: archive.source });
+    const a = archive.date.slice(0, 7);
+    if (created && a < created.slice(0, 7)) {
+      if (out.relation === 'unknown' || out.relation === 'evidence_within_current_registration') out.relation = 'evidence_predates_current_registration';
+      out.interpretations.push(`A web capture from ${archive.date} predates the current registration (${created.slice(0, 7)}): the name was in use before the current record began. Whether it stayed registered in between is not established.`);
+    }
+  }
   if (!created) {
     if (registration?.state === 'registered') out.gaps.push('The registry record does not publish a creation date.');
     else out.gaps.push(`The current registry record was not retrieved${registration?.state && registration.state !== 'not_requested' ? ` (${String(registration.state).replace(/_/g, ' ')})` : ''}.`);
   }
-  out.gaps.push('No independent historical source (web archive or historical registration records) is integrated, so the first-ever registration date is not established.');
+  out.gaps.push(archive?.state === 'found'
+    ? 'A web capture shows when the name was in use, not when it was first registered: the first-ever registration date is not established.'
+    : archive?.state === 'none'
+      ? 'The web archive holds no capture of this name, which says nothing about its registration history; the first-ever registration date is not established.'
+      : `The web archive ${archive ? 'did not answer' : 'was not consulted'} and no historical registration records are available, so the first-ever registration date is not established.`);
   if (!sales.length) out.gaps.push('No sale of this domain is available here.');
   else if (dated.length < sales.length) out.gaps.push('Some sales of this domain have no usable date and are not placed in time.');
   if (dated.some(x => !x.b.lo || !x.b.hi)) out.gaps.push('Some sale dates are known only as a lower or upper bound.');

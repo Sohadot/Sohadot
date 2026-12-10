@@ -1331,6 +1331,22 @@
     /* DIVE V3 result sections */
     .valuation-layout > div,.result-card{min-width:0}
     .dv-summary{margin:12px 0 18px;font-size:1rem;line-height:1.75;color:var(--text)}
+    /* Concise default overview; the full analysis sits in .dv-advanced */
+    .dv-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:0 0 16px}
+    .dv-ov-block{min-width:0;padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-size:.92rem;line-height:1.65;overflow-wrap:anywhere}
+    .dv-ov-h{margin:0 0 8px;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .dv-ov-value{margin:0 0 4px;font-size:1.05rem;font-weight:700;color:var(--text)}
+    .dv-ov-dl{margin-top:8px}
+    .dv-ov-list{margin:6px 0}
+    .dv-ov-exts{margin:6px 0;padding-left:0;list-style:none}
+    .dv-ov-exts li{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;padding:3px 0;border-bottom:1px solid var(--border)}
+    .dv-ov-exts li:last-child{border-bottom:0}
+    .dv-ov-ext{font-weight:600}
+    .dv-ov-warn{margin:8px 0 0}
+    .dv-advanced{margin-top:8px;border-top:1px solid var(--border);padding-top:12px}
+    .dv-advanced > summary{cursor:pointer;font-weight:700;color:var(--text);padding:8px 0;min-height:44px;display:flex;align-items:center}
+    .dv-advanced > summary:focus-visible{outline:3px solid rgba(36,84,211,0.45);outline-offset:2px}
+    .dv-experimental{margin-top:12px}
     .dv-section{border-top:1px solid var(--border);padding:14px 0}
     .dv-section > summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}
     .dv-section > summary::-webkit-details-marker{display:none}
@@ -1393,6 +1409,8 @@
       .dv-grid3{grid-template-columns:1fr 1fr}
       .dv-dl{grid-template-columns:1fr;gap:2px}
       .dv-dl dd{margin-bottom:8px}
+      .dv-ov-dl{grid-template-columns:auto 1fr;gap:4px 12px}
+      .dv-ov-dl dd{margin-bottom:0}
     }
   </style>
 </head>

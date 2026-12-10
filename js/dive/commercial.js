@@ -47,7 +47,7 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
     out.useCases.push({ useCase: `${ind.label} business or product named "${phrase || identity.labelUnicode}"`, basis: ind.evidence.map(e => e.via).join('; ') });
   }
   if (!semantic.industries.length && semantic.functions.length) {
-    out.useCases.push({ useCase: `Brand for a ${semantic.functions[0].function}`, basis: semantic.functions[0].basis });
+    out.useCases.push({ useCase: `Brand for ${/^[aeiou]/i.test(semantic.functions[0].function) ? 'an' : 'a'} ${semantic.functions[0].function}`, basis: semantic.functions[0].basis });
   }
   if (lexical.status === 'invented_pronounceable') out.useCases.push({ useCase: 'Coined brand for a new company or product', basis: 'pronounceable invented name with no fixed meaning' });
   if (lexical.status === 'personal_name') out.useCases.push({ useCase: 'Personal site, professional practice or family brand', basis: 'recognised personal name' });
@@ -82,7 +82,10 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
     : nInd >= 1 ? { level: semantic.breadth?.level === 'multi-industry' ? 'moderate' : 'focused', reason: `${nInd} linked industr${nInd === 1 ? 'y' : 'ies'}` }
       : ['invented_pronounceable', 'dictionary_word'].includes(lexical.status) && semantic.specificity?.level !== 'specific'
         ? { level: 'open', reason: 'no fixed industry: any business could adopt it' }
-        : { level: 'narrow', reason: 'no linked industry and a specific meaning' };
+        : semantic.specificity?.level === 'specific'
+          ? { level: 'narrow', reason: 'a specific meaning that no listed industry covers' }
+          // No match in the curated industry list says nothing about how many buyers exist.
+          : { level: 'undetermined', reason: 'no industry is linked in the curated term list, so breadth cannot be judged from meaning alone' };
 
   // Strategic acquisition indicators (no probabilities).
   if (crossTld?.summary) {
