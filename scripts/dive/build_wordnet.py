@@ -17,7 +17,7 @@ the spaced form kept, so a domain label can match them. Per lemma we keep:
        sense leads ("do" the verb, not "do" the party); ties keep part-of-
        speech order (noun, verb, adjective, adverb) and WordNet sense order.
        topics = topic domains (";c" pointers) of the synset or of its first
-       two hypernym levels, as readable lemma names; gloss only on sense 1.
+       two hypernym levels, as readable lemma names; gloss on sense 1, and on sense 2 when sense 1 is a person.
   p  - every part of speech the lemma has in WordNet (letters from "nvar"),
        so phrase analysis can tell what a word can be, not only its leading sense.
   c  - the spaced collocation, when the key was formed by concatenation
@@ -164,7 +164,9 @@ def main(dict_dir):
             seen.add((pos, off))
             s = synsets[(pos, off)]
             sense = [pos, lexnames[s["lex"]], topic_names(synsets, (pos, off))]
-            if not e["s"] and not is_coll:
+            # Gloss on sense 1; also on sense 2 when sense 1 is a person (an eponym such as
+            # "Pitot"), so the object or concept named after them can be described.
+            if not is_coll and (not e["s"] or (len(e["s"]) == 1 and e["s"][0][1] == "noun.person")):
                 sense.append(clean_gloss(s["gloss"]))
             e["s"].append(sense)
     for pos, fname in POS_FILES.items():
@@ -195,7 +197,7 @@ def main(dict_dir):
         "lemma_count": len(entries),
         "shards": sorted(shards),
         "lexnames": [lexnames[k] for k in sorted(lexnames)],
-        "fields": {"f": "sense-tagged corpus frequency (cntlist)", "s": "senses ranked by tagged frequency: [pos, lexname, topic domains, gloss(first sense only)]", "p": "parts of speech the lemma has", "c": "spaced collocation form", "b": "base forms of an irregular inflection"},
+        "fields": {"f": "sense-tagged corpus frequency (cntlist)", "s": "senses ranked by tagged frequency: [pos, lexname, topic domains, gloss(first sense; also second when the first is a person)]", "p": "parts of speech the lemma has", "c": "spaced collocation form", "b": "base forms of an irregular inflection"},
     }
     (OUT / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT / "LICENSE-WORDNET.txt").write_text(license_text + "\n", encoding="utf-8")

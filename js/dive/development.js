@@ -17,10 +17,11 @@ export const STAGES = {
 
 const SUPPORT_ORDER = { meaning: 0, structural: 1, weak: 2 };
 
-// Paths whose basis is the name's meaning (industry, register or function). With only a partial
-// meaning they are kept as weak indications. Brand, product, local and personal paths rest on the
+// Paths whose basis is the name's meaning (industry, register or function). When only part of the
+// name has a recognised meaning ("pay" in payotis), that part does not say what the whole name is
+// about, so these paths are kept as tentative (weak) indications with the reason, not removed. Brand, product, local and personal paths rest on the
 // name's form or type and are unaffected; an institutional path from the extension alone is kept.
-const PARTIAL_WEAK = new Set(['knowledge', 'utility', 'service', 'research', 'institutional']);
+const PARTIAL_WEAK = new Set(['knowledge', 'utility', 'information', 'intelligence', 'service', 'research', 'institutional']);
 
 const ARCHETYPES = [
   { id: 'knowledge', label: 'Knowledge infrastructure', when: (l, s) => ['science', 'health', 'education', 'legal'].some(i => s.industries.some(x => x.id === i)) || ['scientific', 'medical', 'professional'].includes(l.register?.register), why: 'specialist or knowledge-field meaning suits a reference resource' },
@@ -29,11 +30,8 @@ const ARCHETYPES = [
   { id: 'utility', label: 'Public utility or tool', when: (l, s) => s.functions.some(f => /action|process|measure/.test(f.function)) || s.industries.some(i => i.id === 'software'),
     support: (l, s) => s.industries.some(i => i.id === 'software') ? 'meaning' : 'weak',
     why: (l, s) => s.industries.some(i => i.id === 'software') ? 'the name describes a software function' : `only the ${s.functions.find(f => /action|process|measure/.test(f.function))?.basis || 'head word'} suggests an action; the name does not say what a tool would do` },
-  // When only part of the name has a recognised meaning ("pay" in payotis), that part does not
-  // say what the whole name is about: no information or intelligence path is built on it, and
-  // other meaning-based paths drawn from it are weak indications only (see PARTIAL_WEAK).
-  { id: 'information', label: 'Specialised information platform', when: (l, s) => s.industries.length >= 1 && s.specificity?.level === 'specific' && s.clarity?.level !== 'partial', why: 'a specific meaning defines an audience for focused information' },
-  { id: 'intelligence', label: 'Industry intelligence', when: (l, s) => s.industries.some(i => i.strength === 'direct') && ['compound', 'dictionary_word', 'acronym'].includes(l.status) && s.clarity?.level !== 'partial', why: 'an exact industry term can host data, news or analysis for that industry' },
+  { id: 'information', label: 'Specialised information platform', when: (l, s) => s.industries.length >= 1 && s.specificity?.level === 'specific', why: 'a specific meaning defines an audience for focused information' },
+  { id: 'intelligence', label: 'Industry intelligence', when: (l, s) => s.industries.some(i => i.strength === 'direct') && ['compound', 'dictionary_word', 'acronym'].includes(l.status), why: 'an exact industry term can host data, news or analysis for that industry' },
   { id: 'service', label: 'Commercial service', when: (l, s) => s.industries.length >= 1 || s.functions.some(f => /service|activity|profession/.test(f.function)), why: 'the meaning names a service or trade' },
   { id: 'research', label: 'Research framework', when: (l) => ['scientific', 'medical'].includes(l.register?.register), why: 'scientific or medical vocabulary' },
   { id: 'brand', label: 'Brand architecture', when: (l) => ['invented_pronounceable', 'dictionary_word', 'rare_word', 'partial_compound'].includes(l.status), why: 'a distinctive single name can anchor a brand family' },
@@ -42,6 +40,11 @@ const ARCHETYPES = [
   { id: 'local', label: 'Local or regional platform', when: (l) => ['geographic', 'geographic_compound'].includes(l.status), why: 'contains a place name' },
   { id: 'personal', label: 'Personal or professional identity', when: (l) => l.status === 'personal_name', why: 'recognised personal name' },
 ];
+
+const localTrade = (l, s) => {
+  const place = l.segments?.find(x => x.kind === 'word' && x.geo);
+  return !!place && !!s.industries.find(i => i.strength === 'direct')?.evidence.some(x => x.word !== place.text);
+};
 
 export function analyzeDevelopment(ctx) {
   const { identity, lexical, semantic, registration, usage } = ctx;
@@ -53,8 +56,9 @@ export function analyzeDevelopment(ctx) {
       if (semantic.clarity?.level !== 'partial' || p.support !== 'meaning' || !PARTIAL_WEAK.has(p.id) || extensionOnly) return p;
       return { ...p, support: 'weak', rationale: `${p.rationale}; but only part of the name has a recognised meaning (${semantic.clarity.reason}), so this is not established for the whole name` };
     })
-    // Paths supported by meaning first, then structural ones, then weak indications.
-    .sort((x, y) => SUPPORT_ORDER[x.support] - SUPPORT_ORDER[y.support]);
+    // Paths supported by meaning first, then structural ones, then weak indications. A place
+    // joined to a trade ("texas roofing") names a local service, so its local path leads.
+    .sort((x, y) => SUPPORT_ORDER[x.support] - SUPPORT_ORDER[y.support] || (localTrade(lexical, semantic) ? (y.id === 'local') - (x.id === 'local') : 0));
   let stage = 'not_assessed';
   const evidence = [];
   if (usage?.state) {

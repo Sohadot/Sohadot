@@ -278,12 +278,13 @@ test('short initialisms, numbers and letter–digit codes are rated by form, not
   assert.equal((await dims('xq7k2.net')).structural, 'low');
 });
 
-test('a partly recognised name gets no industry path, firm use case or comparable from that part alone', async () => {
+test('a partly recognised name gets only tentative industry paths and use cases, and no comparable from that part alone', async () => {
   const e = await engine();
   const r = await e.analyze('payotis.com');
   assert.equal(r.semantic.clarity.level, 'partial');
   const paths = Object.fromEntries(r.development.possibilities.map(p => [p.id, p.support]));
-  assert.ok(!('intelligence' in paths) && !('information' in paths), 'no industry intelligence or information path from "pay" alone');
+  assert.equal(paths.intelligence, 'weak', 'industry paths from "pay" alone are tentative, not removed');
+  assert.ok(r.development.possibilities.filter(p => p.support === 'weak' && ['intelligence', 'information', 'service'].includes(p.id)).every(p => /only part of the name/.test(p.rationale)));
   for (const [id, support] of Object.entries(paths)) if (!['brand', 'product', 'local', 'personal'].includes(id)) assert.equal(support, 'weak', id);
   assert.ok(r.commercial.useCases.length && r.commercial.useCases.every(u => u.tentative && !/business or product named/.test(u.useCase)));
   assert.ok(!r.commercial.buyers.some(b => b.strength === 'direct'));
@@ -296,5 +297,29 @@ test('a partly recognised name gets no industry path, firm use case or comparabl
     assert.notEqual(c.semantic.clarity.level, 'partial', d);
     assert.equal(c.development.possibilities.find(p => p.id === path)?.support, 'meaning', `${d} keeps ${path}`);
     assert.ok(c.commercial.useCases.some(u => !u.tentative), d);
+  }
+});
+
+test('summaries match the detailed analysis: every part shown, local trade first, specific object buyers', async () => {
+  const e = await engine();
+  const ab7 = await e.analyze('ab7.com');
+  assert.match(ab7.summary, /reads as “ab” \+ “7”/, 'the digit is not dropped');
+
+  const tx = await e.analyze('texasroofing.com');
+  assert.match(tx.summary, /local "roofing" trade in the U\.S\. state named/);
+  assert.equal(tx.development.possibilities[0].id, 'local', 'the local path leads for a place + trade name');
+  assert.match(tx.summary, /Most defensible development path: local or regional platform/);
+  const roofing = await e.analyze('roofing.com');
+  assert.notEqual(roofing.development.possibilities[0].id, 'local', 'control: no place, no local lead');
+
+  const sp = await e.analyze('smartpitot.com');
+  assert.match(sp.semantic.meanings.find(m => m.word === 'pitot').gloss, /measuring instrument/, 'the eponym is read as the instrument named after the person');
+  assert.equal(sp.commercial.buyers[0].category, 'makers, suppliers and users of the measuring instrument "pitot" names');
+  assert.equal(sp.commercial.buyers[0].strength, 'direct');
+  assert.ok(sp.commercial.buyers.filter(b => b.category === 'biotech companies').every(b => b.strength !== 'direct'));
+  // Controls: common words do not produce object buyers.
+  for (const d of ['roofing.com', 'cellsstore.com', 'arganhub.com']) {
+    const c = await e.analyze(d);
+    assert.ok(!c.commercial.buyers.some(b => /^makers, suppliers and users of the /.test(b.category)), d);
   }
 });
