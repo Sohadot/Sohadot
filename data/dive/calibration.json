@@ -20,5 +20,13 @@
  },
  "validation_report": null,
  "holdout_status": "NOT_READY",
- "holdout_status_source": "research/valuation-evidence/holdout/status.v1.json (mirrored; a test keeps them equal)"
+ "holdout_status_source": "research/valuation-evidence/holdout/status.v1.json (mirrored; a test keeps them equal)",
+ "indicative": {
+  "method_version": "segment-quantile-position/1",
+  "release_authorized": false,
+  "validation_status": "NOT_STARTED",
+  "release_gate": "A figure is shown publicly only when release_authorized is true, validation_status is ACCEPTED and the anchor used is rights-cleared and not synthetic. Until then the engine reports only whether an anchor exists and what is needed.",
+  "method": "The name's intrinsic profile level chooses a band of percentiles inside a cleared price distribution for its segment (extension and name type, falling back to broader segments with a wider band). Central value and range are rounded to two significant figures. No multipliers or coefficients are applied; registration age, registrations on other extensions and ownership do not change the figure.",
+  "anchors": []
+ }
 }

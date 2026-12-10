@@ -140,6 +140,12 @@ def check_dive_ui(errors):
 
 def check_calibration(errors, calibration=None):
     cal = calibration if calibration is not None else json.loads(CALIBRATION_PATH.read_text(encoding="utf-8"))
+    ind = cal.get("indicative") or {}
+    for a in ind.get("anchors") or []:
+        if a.get("synthetic") or a.get("rights_status") != "CLEARED":
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} is synthetic or not rights-cleared")
+    if ind.get("release_authorized") and ind.get("validation_status") != "ACCEPTED":
+        errors.append("calibration.json: indicative price released without an ACCEPTED validation")
     if cal.get("status") == "INACTIVE":
         return
     report = cal.get("validation_report") or {}

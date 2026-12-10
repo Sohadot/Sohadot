@@ -259,6 +259,7 @@ function renderValuation(r) {
   return `<div class="estimate-notice disclaimer"><p><strong>${esc(DISCLOSURE.experimental)}</strong></p></div>
     <p class="dv-note">${esc(v.note)}</p>
     <div class="value-grid dv-dims">${cards}</div>
+    ${renderIndicative(v.indicative)}
     ${v.crossTldNote ? `<p class="dv-src">${esc(v.crossTldNote)}</p>` : ''}`;
 }
 
@@ -339,6 +340,30 @@ function renderConfidence(r) {
 const yearOf = c => c.year || (c.sale_date ? String(c.sale_date).slice(0, 4) : null);
 const ov = (title, body, k = null) => `<div class="dv-ov-block"><h3 class="dv-ov-h">${esc(title)}${k ? ` ${kind(k)}` : ''}</h3>${body}</div>`;
 
+// The indicative price stays a reported state until its release gate opens; no figure is
+// rendered while it is withheld.
+function indicativeLine(ind) {
+  const r = ind?.retail;
+  if (!r) return 'Not applicable';
+  if (r.state === 'no_anchor') return 'Not available yet: no cleared price distribution exists for names like this one.';
+  if (r.state === 'withheld') return 'Not released: the method has not yet passed independent validation.';
+  if (r.released) return `About $${r.central.toLocaleString('en-US')} (range $${r.low.toLocaleString('en-US')} – $${r.high.toLocaleString('en-US')}), an indication, not an appraisal`;
+  return 'Not available';
+}
+
+function renderIndicative(ind) {
+  if (!ind) return '';
+  const r = ind.retail;
+  return `<div class="value-box dv-dim dv-dim-indicative">
+      <div class="vb-label">Indicative price (prototype)</div><div>${kind(r.released ? 'interpretation' : 'insufficient')}</div>
+      <div class="dv-dim-sum">${esc(indicativeLine(ind))}</div>
+      <div class="vb-sub">${esc(ind.gate)}</div>
+      ${r.reason ? `<p class="dv-src">${esc(r.reason)}</p>` : ''}
+      ${r.remediation?.length ? `<p class="dv-src"><strong>What is needed:</strong></p>${list(r.remediation, esc)}` : ''}
+      ${r.released ? `${list(r.assumptions, esc)}${list(r.limitations, esc)}` : ''}
+    </div>`;
+}
+
 function overviewValue(r) {
   const dims = Object.fromEntries(r.valuation.dimensions.map(d => [d.id, d]));
   const retail = dims.retail, wholesale = dims.wholesale;
@@ -348,6 +373,7 @@ function overviewValue(r) {
     : `<p class="dv-ov-value">${kind('insufficient')} No market price is stated</p><p class="dv-src">Validated sales evidence for this kind of name is not yet sufficient, so no figure is shown rather than an unsupported one.</p>`;
   return ov('Value', `${price}
     <dl class="dv-dl dv-ov-dl">
+      <dt>Indicative price</dt><dd>${esc(indicativeLine(r.valuation.indicative))}</dd>
       <dt>Intrinsic profile</dt><dd>${esc(dims.intrinsic?.summary || '—')}</dd>
       <dt>Development potential</dt><dd>${esc(dims.development?.summary || '—')}</dd>
       <dt>Liquidity</dt><dd>${words(r.liquidity.level)}</dd>

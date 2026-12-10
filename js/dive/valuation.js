@@ -12,6 +12,7 @@
 
 import { scoringView } from './lexical.js';
 import { estimate } from './calibration.js';
+import { indicativeEstimate } from './indicative.js';
 
 export function intrinsicProfile(ctx) {
   const { identity, semantic } = ctx;
@@ -99,6 +100,16 @@ export function profileDimensions(identity, lexical, semantic) {
   ];
 }
 
+// Public view of the indicative estimate: figures are removed unless the release gate is open.
+export function indicativeView(est, cfg) {
+  const gateOpen = !!cfg?.release_authorized && cfg?.validation_status === 'ACCEPTED';
+  if (est.state !== 'indicative') return { ...est, released: false };
+  if (gateOpen && est.releasable) return { ...est, released: true };
+  const { central, low, high, sensitivity, ...rest } = est;
+  return { ...rest, state: 'withheld', released: false,
+    reason: est.releasable ? 'An anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'The available anchor is not cleared for release (rights pending or synthetic test data).' };
+}
+
 export function multidimensionalValuation(ctx, calibrationConfig, activation) {
   const { identity, comparables, commercial, development, crossTld } = ctx;
   const intrinsic = intrinsicProfile(ctx);
@@ -125,6 +136,14 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
       { id: 'developed', title: 'Developed digital asset value', kind: 'evidence-gated', state: ['functional', 'developed', 'revenue'].includes(devStage) ? 'evidence_insufficient' : 'not_applicable', summary: ['functional', 'developed', 'revenue'].includes(devStage) ? 'A website responds, but traffic, users and revenue were not measured' : 'Not applicable: no evidence of development', definition: 'The value of a working site or business on the name. It requires evidence of actual development, usage or revenue.' },
     ],
     financial: fin,
+    indicative: (() => {
+      const cfg = calibrationConfig?.indicative;
+      if (identity.status === 'reserved' || !cfg) return null;
+      const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions };
+      return { method: cfg.method_version, gate: cfg.release_gate,
+        retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail' }), cfg),
+        wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale' }), cfg) };
+    })(),
     crossTldNote: crossTld ? 'Cross-TLD observations inform strategic indicators only; they do not change any monetary dimension.' : null,
   };
 }
