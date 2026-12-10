@@ -120,9 +120,10 @@ test('brand indicators separate ordinary meaning, known identities, distinctive 
 test('brand indicators degrade gracefully when the identity list is missing or not built', async () => {
   const missing = rel => rel === 'data/dive/brands.json' ? Promise.reject(new Error('404')) : fetchJson(rel);
   const placeholder = await readJson('data/dive/brands.json');
-  for (const fj of [missing, fetchJson]) {
+  // A missing file is always reported as unavailable; the shipped file is available only once built.
+  for (const [fj, expected] of [[missing, 'unavailable'], [fetchJson, placeholder.status === 'built' && placeholder.entries.length ? 'available' : 'unavailable']]) {
     const r = await (await createEngine(fj)).analyze('quillmeadow.com', { now: NOW });
-    assert.equal(r.risk.brand.identityList.status, placeholder.status === 'built' ? 'available' : 'unavailable');
+    assert.equal(r.risk.brand.identityList.status, expected);
     assert.equal(r.risk.brand.documented.status, 'not_checked');
     assert.match(r.risk.brand.disclaimer, /not trademark clearance/);
   }
@@ -142,4 +143,8 @@ test('the production identity list contains no synthetic fixtures and states the
     assert.ok(e.sitelinks >= b.criteria.min_sitelinks);
   }
   if (b.status === 'built') assert.match(b.criteria.note, /not evidence of trademark rights, commercial importance or legal risk/);
+  // Website host labels that name a page rather than the identity are never keys.
+  const keys = new Set(b.entries.flatMap(e => e.keys));
+  for (const generic of ['about', 'global', 'open', 'shop', 'web', 'corporate', 'group', 'holdings', 'media', 'play', 'corp', 'world'])
+    assert.ok(!keys.has(generic), `generic host key "${generic}" in production data`);
 });

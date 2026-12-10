@@ -111,8 +111,9 @@ test('a regular foreign plural is recognised only as a whole label, including um
 });
 
 test('an interior "n" between two words is a possible "and", labelled as uncertain and carrying no meaning', async () => {
-  const r = await analyze('biontech.com');
-  assert.deepEqual(r.lexical.segments.map(s => s.text), ['bio', 'n', 'tech']);
+  // A coined example that is not a known commercial identity, so the result does not depend on the identity list.
+  const r = await analyze('rockntech.com');
+  assert.deepEqual(r.lexical.segments.map(s => s.text), ['rock', 'n', 'tech']);
   const n = r.lexical.segments[1];
   assert.equal(n.kind, 'connector');
   assert.ok(r.lexical.interpretations.some(t => /may be a contraction of "and".*uncertain/.test(t)));

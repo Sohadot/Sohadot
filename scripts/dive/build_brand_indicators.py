@@ -18,8 +18,11 @@ and the engine falls back to the curated marks list.
 
 Each entry records the Wikidata item, its English label, its sitelink count
 and the host of its official website, so every indicator can be traced to
-its source. Two keys are derived for matching: the English label without
-corporate suffixes, and the first label of the official website's host.
+its source. Keys are derived for matching: the English label without
+corporate suffixes and, only when it shares a prefix with that label key and
+has at least four characters, the first label of the official website's host.
+Host labels such as "about", "global", "open" or "shop" name a page, not the
+identity, so they are never used as keys on their own.
 
 The list is an automated indicator only. Presence is not a legal
 determination that a trademark exists or is infringed, and absence is not
@@ -87,10 +90,40 @@ def host_key(url):
     return ascii_key(host.split(".")[0]) if host else "", host
 
 
+def keys_for(label, website_host):
+    """Matching keys for one identity, derived only from its label and website host."""
+    keys = []
+    lk = label_key(label)
+    if len(lk) >= 3:
+        keys.append(lk)
+    if website_host:
+        hk = ascii_key(website_host.split(".")[0])
+        related = lk and (hk.startswith(lk) or lk.startswith(hk))
+        if len(hk) >= 4 and related and hk not in keys:
+            keys.append(hk)
+    return keys
+
+
+def rekey(path):
+    """Recompute the keys of an already built file offline, without querying Wikidata."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries = []
+    for e in data["entries"]:
+        keys = keys_for(e["label"], e.get("website_host"))
+        if keys:
+            entries.append({**e, "keys": keys})
+    data["entries"] = entries
+    Path(path).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"re-keyed {len(entries)} entries in {path}", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-sitelinks", type=int, default=30)
+    ap.add_argument("--rekey", metavar="FILE", help="recompute keys of an already built file, offline")
     args = ap.parse_args()
+    if args.rekey:
+        return rekey(args.rekey)
     items = {}
     # One class per request, a minute apart: the public endpoint limits heavy clients.
     for n, (qid, cls) in enumerate(CLASSES.items()):
@@ -116,15 +149,8 @@ SELECT ?x ?label ?s ?web WHERE {{
                 it["website"] = r["web"]["value"]
     entries = []
     for it in sorted(items.values(), key=lambda i: (-i["sitelinks"], i["qid"])):
-        keys = []
-        lk = label_key(it["label"])
-        if len(lk) >= 3:
-            keys.append(lk)
-        host = None
-        if it["website"]:
-            hk, host = host_key(it["website"])
-            if len(hk) >= 3 and hk not in keys:
-                keys.append(hk)
+        host = host_key(it["website"])[1] if it["website"] else None
+        keys = keys_for(it["label"], host)
         if keys:
             entries.append({"keys": keys, "label": it["label"], "qid": it["qid"], "sitelinks": it["sitelinks"],
                             "website_host": host, "classes": sorted(it["classes"])})
