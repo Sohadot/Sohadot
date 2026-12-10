@@ -68,7 +68,13 @@ test('confidence is reported per component with a basis', async () => {
 
 test('risk indicators: famous marks (whole words only), regulated terms, homographs', async () => {
   const e = await engine();
+  // A distinctive known name (no independent ordinary dictionary sense) is a high indicator. A
+  // dictionary sense that describes the brand itself ("google": a search engine, and the verb
+  // derived from it) is not independent ordinary meaning. An ordinary word that is also a company
+  // name ("shell") is a caution that depends on use.
+  assert.equal((await e.analyze('facebook.com')).risk.items[0].level, 'high');
   assert.equal((await e.analyze('google.com')).risk.items[0].level, 'high');
+  assert.equal((await e.analyze('shell.com')).risk.items[0].level, 'caution');
   assert.ok((await e.analyze('googlemaps.com')).risk.items.some(i => i.category === 'trademark'));
   assert.ok(!(await e.analyze('appleton.com')).risk.items.some(i => i.category === 'trademark'), 'no substring trademark hits');
   assert.ok((await e.analyze('bank.dev')).risk.items.some(i => i.category === 'misleading_terminology'));
@@ -112,9 +118,50 @@ test('brand indicators separate ordinary meaning, known identities, distinctive 
     assert.match(b.disclaimer, /not trademark clearance/);
   }
   assert.equal((await e.analyze('quillmeadow.com', { now: NOW })).risk.brand.conflict.level, 'none_found');
-  // No price or score effect: the intrinsic profile treats a recognised mark as neutral.
-  const v = (await e.analyze('zentrovax.com', { now: NOW })).valuation;
-  assert.equal(v.dimensions[0].detail.factors.find(f => f.name === 'Lexical status').effect, 'neutral');
+});
+
+// Everything that is scored, for comparing the same name with and without a brand match.
+const scored = r => JSON.stringify({
+  intrinsic: [r.valuation.dimensions[0].detail.level, r.valuation.dimensions[0].detail.factors.map(f => [f.name, f.value, f.effect])],
+  liquidity: [r.liquidity.level, r.liquidity.factors.map(f => [f.name, f.effect])],
+  breadth: r.commercial.breadth.level,
+  suitability: Object.fromEntries(Object.entries(r.commercial.suitability).map(([k, v]) => [k, v.level])),
+  wholesale: r.valuation.dimensions.find(d => d.id === 'wholesale').state,
+  retail: r.valuation.dimensions.find(d => d.id === 'retail').state,
+});
+
+test('a brand match never changes a score: identical structural inputs score identically with and without the match', async () => {
+  const fixture = {
+    status: 'built', source: 'Wikidata', license: 'CC0 1.0 (Wikidata data)', retrieved: '2026-12-09', criteria: { min_sitelinks: 30 },
+    entries: ['zentrovax', 'facebook', 'google', 'shell', 'ford', 'sprite'].map((k, i) =>
+      ({ keys: [k], label: `Synthetic ${k}`, qid: `Q900001${i}`, sitelinks: 45, website_host: `${k}.example`, classes: ['public company'] })),
+  };
+  const lexicon = await readJson('data/dive/lexicon.json');
+  const noMarks = { ...lexicon, famous_marks: { ...lexicon.famous_marks, marks: [] } };
+  const withMatch = await createEngine(rel => rel === 'data/dive/brands.json' ? Promise.resolve(fixture) : fetchJson(rel));
+  const without = await createEngine(rel => rel === 'data/dive/brands.json' ? Promise.resolve({ ...fixture, entries: [] })
+    : rel === 'data/dive/lexicon.json' ? Promise.resolve(noMarks) : fetchJson(rel));
+  // Coined, ordinary, brand-derived and person-name cases, each with a known-name match in one engine only.
+  for (const name of ['zentrovax.com', 'facebook.com', 'google.com', 'shell.com', 'ford.com', 'sprite.com']) {
+    const a = await withMatch.analyze(name, { now: NOW });
+    const b = await without.analyze(name, { now: NOW });
+    assert.ok(a.lexical.recognised.some(x => x.type === 'famous_mark'), `${name}: matched in the brand engine`);
+    assert.ok(!b.lexical.recognised.some(x => x.type === 'famous_mark'), `${name}: not matched in the plain engine`);
+    assert.equal(scored(a), scored(b), `${name}: scores must not depend on the brand match`);
+  }
+});
+
+test('ordinary senses are separated from proper names and brand-derived senses', async () => {
+  const e = await engine();
+  // Ordinary person and place nouns count as ordinary meaning; named individuals do not.
+  for (const [name, status] of [['sprite.com', 'dictionary_word'], ['oracle.com', 'dictionary_word'], ['shell.com', 'dictionary_word'],
+    ['ford.com', 'recognised_mark'], ['google.com', 'recognised_mark']]) {
+    assert.equal((await e.analyze(name, { now: NOW })).lexical.status, status, name);
+  }
+  // A name that is not presented as a mark is called an ordinary word only when it has one.
+  const g = await e.analyze('google.com', { now: NOW });
+  assert.ok(!g.lexical.interpretations.some(t => /is an ordinary word/.test(t)));
+  assert.equal(g.lexical.structuralStatus, 'dictionary_word');
 });
 
 test('brand indicators degrade gracefully when the identity list is missing or not built', async () => {
@@ -128,7 +175,7 @@ test('brand indicators degrade gracefully when the identity list is missing or n
     assert.match(r.risk.brand.disclaimer, /not trademark clearance/);
   }
   // The curated list still works without the identity list.
-  const g = (await (await createEngine(missing)).analyze('google.com', { now: NOW })).risk.brand;
+  const g = (await (await createEngine(missing)).analyze('facebook.com', { now: NOW })).risk.brand;
   assert.equal(g.identityList.status, 'unavailable');
   assert.equal(g.conflict.level, 'high');
 });

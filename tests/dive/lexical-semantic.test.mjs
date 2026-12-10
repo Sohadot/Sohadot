@@ -223,3 +223,37 @@ test('controls: frequent English words, genuine chemical symbols and chemical co
     assert.equal(r.lexical.segments.length, 1, n);
   }
 });
+
+test('dictionary absence alone does not make a name distinctive: current ordinary words are read as words', async () => {
+  for (const [name, gloss] of [['meta.com', /self-referential/], ['spam.com', /unsolicited messages/], ['app.com', /software application/]]) {
+    const r = await analyze(name);
+    assert.equal(r.lexical.status, 'dictionary_word', name);
+    assert.ok(r.semantic.meanings.some(m => gloss.test(m.gloss)), `${name} carries its ordinary meaning`);
+    assert.notEqual(r.semantic.clarity.level, 'obscure', name);
+  }
+  // A brand name with no ordinary dictionary sense still reads as a known name.
+  assert.equal((await analyze('facebook.com')).lexical.status, 'recognised_mark');
+  // The common-English frequency list alone is not used, because it contains brand names.
+  assert.equal((await analyze('samsung.com')).lexical.status, 'recognised_mark');
+  // An older unranked WordNet sense ("spam" as canned meat) stays listed after the current one.
+  const spam = (await analyze('spam.com')).lexical.segments[0];
+  assert.ok(spam.senses.some(s => /canned meat/.test(s.gloss || '')) || spam.senses.length > 1);
+});
+
+test('a known commercial identity is an independent indicator: it never lowers liquidity, buyer reach or suitability', async () => {
+  for (const name of ['biontech.com', 'facebook.com', 'meta.com', 'google.com']) {
+    const r = await analyze(name);
+    assert.ok(r.risk.brand.identities.length || r.risk.brand.curatedMark, `${name}: the match is still reported`);
+    assert.ok(!r.liquidity.factors.some(f => f.level === 'limits' && /mark|known/i.test(f.basis)), `${name}: no liquidity penalty for the match`);
+    assert.notEqual(r.commercial.suitability.business.level, 'not suitable', name);
+    assert.ok(!r.commercial.suitability.product.reasons.some(x => /recognised mark/.test(x)), name);
+    assert.match(r.commercial.suitability.business.rightsNote, /indicator only/);
+    assert.ok(r.commercial.buyers.length >= 2, `${name}: buyer categories are not reduced to the known owner`);
+    assert.match(r.risk.brand.disclaimer, /do not change any price or score/);
+  }
+  // Same structure, no known match: identical liquidity reading.
+  const coined = await analyze('zentrovax.com');
+  const known = await analyze('biontech.com');
+  assert.equal(known.liquidity.factors.find(f => f.name === 'Naming flexibility').level === 'limits', false);
+  assert.ok(['supports', 'neutral'].includes(coined.liquidity.factors.find(f => f.name === 'Naming flexibility').level));
+});

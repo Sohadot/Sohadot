@@ -27,7 +27,7 @@
 // financial calibration module. Unrelated sales are never substituted.
 
 import { analyzeIdentity } from './identity.js';
-import { analyzeLexical } from './lexical.js';
+import { analyzeLexical, scoringView } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
 import { assessOwnHistory } from './calibration.js';
 
@@ -44,7 +44,7 @@ const STRUCTURE_GROUP = {
 export async function profileDomain(domain, data, lexicon) {
   const identity = await analyzeIdentity(domain, data);
   if (!identity.label) return { identity, lexical: null, semantic: null };
-  const lexical = await analyzeLexical(identity, data, lexicon);
+  const lexical = scoringView(await analyzeLexical(identity, data, lexicon));
   const semantic = await analyzeSemantic(identity, lexical, data);
   return { identity, lexical, semantic };
 }

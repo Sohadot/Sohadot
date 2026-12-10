@@ -2692,5 +2692,115 @@
     "det"
    ]
   }
+ },
+ "modern_terms": {
+  "note": "Ordinary and technical English words in current use that WordNet 3.0 (2006) does not define or defines only in an older sense: word -> [part of speech, WordNet-style category, short gloss authored for this engine]. They are read as ordinary words; a commercial identity with the same name is reported separately as an indicator. The common-English frequency list alone does not establish an ordinary word, because it also contains brand names.",
+  "terms": {
+   "meta": [
+    "a",
+    "adj.all",
+    "self-referential; about or beyond its own kind (from the prefix meta-)"
+   ],
+   "crypto": [
+    "n",
+    "noun.possession",
+    "cryptocurrency; cryptography (informal short form)"
+   ],
+   "blockchain": [
+    "n",
+    "noun.cognition",
+    "a shared, append-only digital ledger of transactions"
+   ],
+   "app": [
+    "n",
+    "noun.artifact",
+    "a software application, especially for a phone or the web"
+   ],
+   "apps": [
+    "n",
+    "noun.artifact",
+    "software applications, especially for phones or the web"
+   ],
+   "emoji": [
+    "n",
+    "noun.communication",
+    "a small digital picture used to express an idea or emotion"
+   ],
+   "selfie": [
+    "n",
+    "noun.artifact",
+    "a photograph a person takes of themselves"
+   ],
+   "smartphone": [
+    "n",
+    "noun.artifact",
+    "a mobile phone with computing and internet functions"
+   ],
+   "fintech": [
+    "n",
+    "noun.act",
+    "technology for financial services"
+   ],
+   "vlog": [
+    "n",
+    "noun.communication",
+    "a video blog"
+   ],
+   "hashtag": [
+    "n",
+    "noun.communication",
+    "a word or phrase preceded by # that labels online content"
+   ],
+   "cyber": [
+    "a",
+    "adj.all",
+    "relating to computers, networks and the internet"
+   ],
+   "metaverse": [
+    "n",
+    "noun.location",
+    "shared virtual three-dimensional online spaces"
+   ],
+   "influencer": [
+    "n",
+    "noun.person",
+    "a person who shapes opinion or buying decisions online"
+   ],
+   "robo": [
+    "a",
+    "adj.all",
+    "automated; robotic (combining form)"
+   ],
+   "proptech": [
+    "n",
+    "noun.act",
+    "technology for property and real estate"
+   ],
+   "edtech": [
+    "n",
+    "noun.act",
+    "technology for education"
+   ],
+   "healthtech": [
+    "n",
+    "noun.act",
+    "technology for health care"
+   ],
+   "insurtech": [
+    "n",
+    "noun.act",
+    "technology for insurance"
+   ],
+   "crowdfunding": [
+    "n",
+    "noun.act",
+    "raising money from many people, usually online"
+   ],
+   "spam": [
+    "n",
+    "noun.communication",
+    "unsolicited messages sent in bulk"
+   ]
+  }
  }
 }

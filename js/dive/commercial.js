@@ -9,6 +9,8 @@
 //         meaning; the engine never names real buyers, never states buying
 //         intent and never estimates purchase probability.
 
+import { scoringView } from './lexical.js';
+
 const TYPE_BUYERS = {
   dictionary_word: ['companies whose product or service is described by the word', 'brand builders seeking a recognisable word'],
   compound: ['businesses whose offer matches the phrase', 'start-ups naming a product or service in that field'],
@@ -21,12 +23,14 @@ const TYPE_BUYERS = {
   letter_string: ['organisations whose name has these initials'],
   numeric: ['businesses using the number as a brand or code'],
   alphanumeric: ['businesses using the letter–number combination as a brand or code'],
-  recognised_mark: ['the owner of the recognised mark (see trademark indicators)'],
   rare_word: ['brands seeking an unusual but real word'],
   multilingual_word: ['businesses serving speakers of the source language'],
 };
 
-export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld = null) {
+export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossTld = null) {
+  // Structural reading for every assessment; the known-name match only adds the organisation as a
+  // listed buyer category and a rights note.
+  const lexical = scoringView(lexicalIn);
   const out = { buyers: [], useCases: [], suitability: {}, breadth: null, strategic: [], brandArchitecture: [], facts: [], interpretations: [], limitations: [] };
 
   // Buyer categories: from linked industries, then from the name's type.
@@ -37,6 +41,7 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
     }
   }
   for (const b of TYPE_BUYERS[lexical.status] || []) out.buyers.push({ category: b, basis: `name type: ${lexical.status.replace(/_/g, ' ')}`, strength: 'structural' });
+  if (lexicalIn.recognised?.some(r => r.type === 'famous_mark')) out.buyers.push({ category: 'the organisation already known by this name (see the brand indicator)', basis: 'known commercial identity (indicator only)', strength: 'structural' });
   const seen = new Set();
   out.buyers = out.buyers.filter(b => !seen.has(b.category) && seen.add(b.category));
 
@@ -58,14 +63,13 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
   const clarity = semantic.clarity?.level;
   const reasons = (...r) => r.filter(Boolean);
   const business = (() => {
-    if (lexical.status === 'recognised_mark') return { level: 'not suitable', reasons: ['matches a recognised mark'] };
     const neg = reasons(pr && pr !== 'pronounceable' && pr !== 'not_applicable' && `pronunciation ${pr.replace('_', ' ')}`, identity.length > 15 && `long (${identity.length} characters)`, lexical.characters.hyphens && 'hyphenated', clarity === 'ambiguous' && 'ambiguous reading', hasRegulated && 'contains a regulated term');
     const pos = reasons(['clear', 'opaque'].includes(clarity) && (clarity === 'clear' ? 'clear meaning' : 'free of fixed meaning'), semantic.memorability?.level === 'high' && 'memorable structure', semantic.coherence?.level === 'coherent' && 'coherent phrase');
     return { level: neg.length >= 2 ? 'limited' : neg.length === 1 ? 'conditional' : pos.length ? 'suitable' : 'conditional', reasons: [...pos, ...neg] };
   })();
   const product = (() => {
     const pos = reasons(identity.length <= 10 && 'short enough for a product name', pr === 'pronounceable' && 'pronounceable', ['invented_pronounceable', 'dictionary_word', 'rare_word', 'partial_compound'].includes(lexical.status) && 'distinctive single name');
-    const neg = reasons(identity.length > 14 && 'long for a product name', lexical.characters.hyphens && 'hyphenated', words.length > 2 && 'descriptive phrase rather than a name', lexical.status === 'recognised_mark' && 'matches a recognised mark');
+    const neg = reasons(identity.length > 14 && 'long for a product name', lexical.characters.hyphens && 'hyphenated', words.length > 2 && 'descriptive phrase rather than a name');
     return { level: neg.length ? (pos.length ? 'conditional' : 'limited') : pos.length >= 2 ? 'suitable' : 'conditional', reasons: [...pos, ...neg] };
   })();
   const institutional = (() => {
@@ -74,6 +78,10 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
     const neg = reasons(semantic.industries.some(i => ['gaming', 'dating'].includes(i.id)) && 'consumer-entertainment meaning', lexical.status === 'invented_pronounceable' && 'coined name without institutional meaning');
     return { level: pos.length && !neg.length ? 'suitable' : pos.length ? 'conditional' : 'limited', reasons: [...pos, ...neg] };
   })();
+  // A known commercial identity is reported beside the suitability reading and never lowers it:
+  // whether a use conflicts depends on the field and manner of use, which the engine cannot judge.
+  const knownName = lexicalIn.recognised?.some(r => r.type === 'famous_mark');
+  if (knownName) for (const x of [business, product]) x.rightsNote = 'The name matches a known commercial identity: check trademark rights for the intended use (indicator only; it does not change this reading).';
   out.suitability = { business, product, institutional };
 
   // Market breadth = how many distinct buyer groups the meaning admits.

@@ -4,15 +4,21 @@
 // is categorical with its evidence. No sale probability or time-to-sale is
 // produced.
 
+import { scoringView } from './lexical.js';
+
 export function analyzeLiquidity(ctx) {
-  const { identity, lexical, semantic, commercial, comparables, market, crossTld, valuation } = ctx;
+  const { identity, semantic, commercial, comparables, market, crossTld, valuation } = ctx;
+  const lexical = scoringView(ctx.lexical);
+  const knownName = ctx.lexical.status === 'recognised_mark';
   const factors = [];
   const add = (name, level, basis) => factors.push({ name, level, basis });
   add('Buyer breadth', commercial.breadth.level === 'broad' || commercial.breadth.level === 'open' ? 'supports' : commercial.breadth.level === 'narrow' ? 'limits' : commercial.breadth.level === 'undetermined' ? 'unknown' : 'neutral', commercial.breadth.reason);
   const cls = identity.extension?.class;
   add('Extension adoption', cls === 'legacy_gtld' && identity.tld === 'com' ? 'supports' : ['sponsored_or_restricted', 'unknown'].includes(cls) ? 'limits' : 'neutral', `.${identity.suffixUnicode}: ${semantic.extensionFit.className}${identity.extension?.restricted ? ' (restricted)' : ''}`);
   add('Commercial specificity', semantic.specificity.level === 'specific' && semantic.industries.length === 1 ? 'limits' : 'neutral', semantic.specificity.reason);
-  add('Naming flexibility', ['invented_pronounceable', 'dictionary_word'].includes(lexical.status) && semantic.specificity.level !== 'specific' ? 'supports' : lexical.status === 'recognised_mark' ? 'limits' : 'neutral', `name type: ${lexical.status.replace(/_/g, ' ')}`);
+  // A match with a known commercial identity is reported as a separate indicator; it does not
+  // count against liquidity, because whether it matters depends on the buyer and the use.
+  add('Naming flexibility', ['invented_pronounceable', 'dictionary_word'].includes(lexical.status) && semantic.specificity.level !== 'specific' ? 'supports' : 'neutral', `name type: ${lexical.status.replace(/_/g, ' ')}${knownName ? '; also a known commercial name (indicator only, not scored)' : ''}`);
   const ab = comparables.direct.length + comparables.strong.length;
   add('Comparable transaction frequency', ab >= 5 ? 'supports' : ab ? 'neutral' : 'unknown', ab ? `${ab} direct or strong comparable transaction(s) in the approved evidence` : 'no direct or strong comparable transactions: market activity for this kind of name is not documented');
   add('Historical market coverage', market.transactions >= 100 ? 'neutral' : 'unknown', `${market.transactions} approved domain-only transaction(s) in total`);
