@@ -55,13 +55,17 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_evidence  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RESEARCH_DIR = REPO_ROOT / "research" / "valuation-evidence"
-REGISTRY_PATH = RESEARCH_DIR / "registry" / "transactions.v1.json"
-INVESTIGATION_PATH = RESEARCH_DIR / "investigations" / "seed-45.v1.json"
+# Sales records are not published in this repository (see private_evidence.py).
+REGISTRY_PATH = private_evidence.path(private_evidence.REGISTRY)
+INVESTIGATION_PATH = private_evidence.path(private_evidence.INVESTIGATION)
 HOLDOUT_STATUS_PATH = RESEARCH_DIR / "holdout" / "status.v1.json"
-SEED_PATH = REPO_ROOT / "data" / "valuation_comps_seed.json"
-COMPS_PATH = REPO_ROOT / "data" / "valuation_comps.json"
+SEED_PATH = private_evidence.path(private_evidence.SEED)
+COMPS_PATH = private_evidence.path(private_evidence.COMPS)
 
 SCHEMA_VERSION = "transaction-evidence/v1"
 DATASET_STATUS = "RESEARCH_ONLY_NOT_FOR_PRODUCTION"
@@ -802,6 +806,24 @@ def main():
     args = parser.parse_args()
     as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
 
+    if not private_evidence.available(private_evidence.REGISTRY, private_evidence.INVESTIGATION,
+                                      private_evidence.SEED, private_evidence.COMPS):
+        # Public checks only: the holdout status file and the publication boundary.
+        holdout = load(HOLDOUT_STATUS_PATH)
+        manifest = load(args.holdout_manifest) if args.holdout_manifest else None
+        errors = []
+        check_holdout(holdout, {"transactions": []}, errors, manifest, args.holdout_manifest, None, None, as_of)
+        check_public_boundary(errors)
+        if HOLDOUT_STATUS_PATH.read_text(encoding="utf-8") != canonical(holdout):
+            errors.append(f"{HOLDOUT_STATUS_PATH.relative_to(REPO_ROOT)}: not in canonical form (run with --write)")
+        if errors:
+            for e in errors:
+                print(f"FAIL: {e}")
+            sys.exit(1)
+        print(f"PASS: holdout status and publication boundary valid; holdout {holdout['status']}.")
+        print(private_evidence.unavailable_message("the registry and seed-investigation checks"))
+        return
+
     registry = load(REGISTRY_PATH)
     investigation = load(INVESTIGATION_PATH)
     holdout = load(HOLDOUT_STATUS_PATH)
@@ -823,7 +845,7 @@ def main():
     check_public_boundary(errors)
     for path, payload in ((REGISTRY_PATH, registry), (INVESTIGATION_PATH, investigation), (HOLDOUT_STATUS_PATH, holdout)):
         if path.read_text(encoding="utf-8") != canonical(payload):
-            errors.append(f"{path.relative_to(REPO_ROOT)}: not in canonical form (run with --write)")
+            errors.append(f"{path.name}: not in canonical form (run with --write)")
 
     if errors:
         for e in errors:

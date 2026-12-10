@@ -33,6 +33,13 @@ reg = load_module("validate_evidence_registry")
 render = load_module("render_seed_investigation")
 
 AS_OF = date(2026, 10, 9)
+
+# The Sprint 1A registry, the 2.x seed and comps and the seed investigation are private sales
+# evidence and are not in the repository. Tests that assert facts about those records run only
+# where a private copy is configured (SOHADOT_PRIVATE_EVIDENCE_DIR); logic tests use synthetic data.
+PE = reg.private_evidence
+PRIVATE = PE.available(PE.REGISTRY, PE.INVESTIGATION, PE.SEED, PE.COMPS)
+private_only = unittest.skipUnless(PRIVATE, "private sales evidence not configured; runs in the private check")
 SHA = "a" * 64
 
 
@@ -188,6 +195,9 @@ class VerifiedProvenance(unittest.TestCase):
 
     def test_quotations_stay_short(self):
         self.assert_rejected("keep quotations short", checked_quote="example-alpha.com sold for $25,000. " + "x" * 300)
+
+    @private_only
+    def test_registry_quotations_stay_short(self):
         r = json.loads(reg.REGISTRY_PATH.read_text())
         for t in r["transactions"]:
             for s in ([t] if t["checked_quote"] else []) + t["additional_sources"]:
@@ -387,11 +397,18 @@ def frozen_status(manifest, **changes):
     return s
 
 
+def synthetic_calibration_side():
+    """SYNTHETIC registry, seed and comps (invented names) for holdout overlap checks."""
+    registry = registry_of(verified_fixture(tid="SOH-TX-900001", domain="voicefix.com"),
+                           verified_fixture(tid="SOH-TX-900002", domain="insurefix.com"))
+    sales = [{"domain": d, "price": 1000, "year": 2020, "tld": ".com", "classification": "dictionary_word"}
+             for d in ("voicefix.com", "alurenfix.com", "stackscanfix.com")]
+    return registry, {"sales": sales}, {"sales": sales}
+
+
 class HoldoutFailClosed(unittest.TestCase):
     def setUp(self):
-        self.registry = json.loads(reg.REGISTRY_PATH.read_text())
-        self.seed = json.loads(reg.SEED_PATH.read_text())
-        self.comps = json.loads(reg.COMPS_PATH.read_text())
+        self.registry, self.seed, self.comps = synthetic_calibration_side()
         self.manifest = manifest_of([holdout_record(i) for i in range(160)])
 
     def run_check(self, status, manifest=None, path="/tmp/outside-repo/manifest.json"):
@@ -464,18 +481,18 @@ class HoldoutFailClosed(unittest.TestCase):
 
     def test_overlap_with_seed_registry_repeat_sales_and_variants(self):
         records = [holdout_record(i) for i in range(160)]
-        records[0]["domain"] = "voice.com"         # registry + seed (repeat sale)
-        records[1]["domain"] = "aluren.net"        # second-level name of a seed sale
-        records[2]["domain"] = "Www.Voice.COM."    # normalised variant
-        records[3]["domain"] = "stack-scan.io"     # hyphenation variant of stackscan.com
-        records[4]["domain"] = "insurance.co"      # second-level name in registry
+        records[0]["domain"] = "voicefix.com"        # registry + seed (repeat sale)
+        records[1]["domain"] = "alurenfix.net"       # second-level name of a seed sale
+        records[2]["domain"] = "Www.VoiceFix.COM."   # normalised variant
+        records[3]["domain"] = "stack-scanfix.io"    # hyphenation variant of stackscanfix.com
+        records[4]["domain"] = "insurefix.co"        # second-level name in registry
         m = manifest_of(records)
         text = self.run_check(frozen_status(m), m)
-        self.assertIn("voice.com overlaps", text)
-        self.assertIn("aluren.net shares second-level name", text)
-        self.assertIn("Www.Voice.COM. overlaps", text)
+        self.assertIn("voicefix.com overlaps", text)
+        self.assertIn("alurenfix.net shares second-level name", text)
+        self.assertIn("Www.VoiceFix.COM. overlaps", text)
         self.assertIn("hyphenation variant", text)
-        self.assertIn("insurance.co shares second-level name", text)
+        self.assertIn("insurefix.co shares second-level name", text)
 
     def test_controls_map_cannot_overclaim(self):
         status = json.loads(reg.HOLDOUT_STATUS_PATH.read_text())
@@ -640,9 +657,7 @@ class PagesArtifactHoldoutControl(unittest.TestCase):
 
     def test_holdout_check_runs_pages_control_when_enabled(self):
         status = json.loads(reg.HOLDOUT_STATUS_PATH.read_text(encoding="utf-8"))
-        registry = json.loads(reg.REGISTRY_PATH.read_text(encoding="utf-8"))
-        seed = json.loads(reg.SEED_PATH.read_text(encoding="utf-8"))
-        comps = json.loads(reg.COMPS_PATH.read_text(encoding="utf-8"))
+        registry, seed, comps = synthetic_calibration_side()
         errors = []
         reg.check_holdout(status, registry, errors, seed=seed, comps=comps, as_of=AS_OF)
         self.assertEqual(errors, [])
@@ -654,6 +669,7 @@ class PublishedResearchFiles(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @private_only
     def test_every_seed_sale_is_investigated(self):
         seed = json.loads(reg.SEED_PATH.read_text())
         inv = json.loads(reg.INVESTIGATION_PATH.read_text())
@@ -664,6 +680,7 @@ class PublishedResearchFiles(unittest.TestCase):
         reg.check_investigation(broken, json.loads(reg.REGISTRY_PATH.read_text()), seed, errors)
         self.assertIn("exactly one record per seed sale", joined(errors))
 
+    @private_only
     def test_every_evidence_source_was_reviewed(self):
         r = json.loads(reg.REGISTRY_PATH.read_text())
         for t in r["transactions"]:
@@ -673,36 +690,7 @@ class PublishedResearchFiles(unittest.TestCase):
             if t["evidence_status"] == "VERIFIED":
                 self.assertIn(t["source_type"], reg.PRIMARY_SOURCE_TYPES)
 
-    def test_fund_com_is_a_bundle_and_excluded(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        fund = [t for t in r["transactions"] if t["domain"] == "fund.com" and t["sale_price"] == 9999950]
-        self.assertEqual(len(fund), 1)
-        t = fund[0]
-        self.assertEqual((t["transaction_type"], t["price_scope"], t["bundle"]["domain_count"]), ("MULTIPLE_DOMAINS", "BUNDLE_TOTAL", 24))
-        self.assertEqual(t["calibration_role"], "EXCLUDED")
-        self.assertIn("f10q0309a1_fund.htm", t["source_url"])
-
-    def test_sex_com_2010_is_a_broker_attested_bundle(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        t = next(t for t in r["transactions"] if t["domain"] == "sex.com" and t["sale_price"] == 13000000)
-        self.assertEqual((t["transaction_type"], t["price_scope"], t["sale_date"]), ("DOMAIN_PLUS_ASSETS", "BUNDLE_TOTAL", "2010-11-17"))
-        self.assertEqual((t["attesting_party"], t["settlement_evidence"]), ("BROKER", "PARTY_ATTESTATION_ONLY"))
-        self.assertIn("trademarks", " ".join(t["bundle"]["other_assets"]))
-        self.assertNotEqual(t["calibration_role"], "CALIBRATION_CANDIDATE")
-
-    def test_ai_com_is_broker_attested_and_excluded(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        t = next(t for t in r["transactions"] if t["domain"] == "ai.com" and t["evidence_status"] == "VERIFIED")
-        self.assertEqual((t["attesting_party"], t["settlement_evidence"], t["calibration_role"]), ("BROKER", "PARTY_ATTESTATION_ONLY", "EXCLUDED"))
-        self.assertEqual((t["sale_date"], t["sale_date_precision"], t["consideration_type"]), ("2025", "YEAR", "CRYPTOCURRENCY"))
-        self.assertTrue(t["verification_basis"].startswith("Broker attestation, not independently confirmed settlement"))
-        self.assertTrue(any("closing date is unknown" in c for c in t["valuation_caveats"]))
-
-    def test_insurance_com_stays_a_business_acquisition(self):
-        r = json.loads(reg.REGISTRY_PATH.read_text())
-        t = next(t for t in r["transactions"] if t["domain"] == "insurance.com")
-        self.assertEqual((t["transaction_type"], t["price_scope"], t["consideration_type"]), ("WEBSITE_BUSINESS", "BUSINESS_TOTAL", "CASH_AND_NOTE"))
-
+    @private_only
     def test_no_calibration_rights_established(self):
         r = json.loads(reg.REGISTRY_PATH.read_text())
         self.assertEqual(r["role_counts"]["CALIBRATION_CANDIDATE"], 0)
@@ -714,6 +702,10 @@ class PublishedResearchFiles(unittest.TestCase):
         reg.check_public_boundary(errors)
         self.assertEqual(errors, [])
 
+    def test_public_holdout_status_is_canonical(self):
+        self.assertEqual(reg.canonical(json.loads(reg.HOLDOUT_STATUS_PATH.read_text())), reg.HOLDOUT_STATUS_PATH.read_text())
+
+    @private_only
     def test_processing_is_deterministic(self):
         for path in (reg.REGISTRY_PATH, reg.INVESTIGATION_PATH, reg.HOLDOUT_STATUS_PATH):
             self.assertEqual(reg.canonical(json.loads(path.read_text())), path.read_text())
@@ -722,6 +714,7 @@ class PublishedResearchFiles(unittest.TestCase):
         inv = json.loads(reg.INVESTIGATION_PATH.read_text())
         self.assertEqual(render.render(r, inv), render.OUTPUT_PATH.read_text())
 
+    @private_only
     def test_sprint0_dataset_rule_still_enforced(self):
         comps = json.loads(reg.COMPS_PATH.read_text())
         self.assertEqual(comps["source_verification"]["status"], "not_verified")

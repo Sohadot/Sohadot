@@ -8,6 +8,7 @@ test sends nothing to any external service.
 import functools
 import http.server
 import json
+import re
 import os
 import threading
 import unittest
@@ -82,10 +83,46 @@ class ValuationV3BrowserTest(unittest.TestCase):
         page.route("**/*", route)
         return context, page, external, errors
 
+    def enable_reference_package(self, page):
+        """Test double of the server response for the comparable package.
+
+        The public build withholds the package (evidence_package_published is false) and the
+        repository holds no sales records. These rendering tests turn the flag on and answer the
+        package request with an in-memory TEST DOUBLE: invented prices and sources, never written
+        to disk or published. It has to pass the production loader, which rejects packages
+        flagged synthetic, so the flag is left unset here and the package id says what it is."""
+        cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
+        cfg["evidence_package_published"] = True
+
+        def record(i, domain):
+            return {"tx_id": f"TST-TX-{990000 + i:06d}", "domain": domain, "sale_price": 10000 * (i + 1), "currency": "USD",
+                    "price_precision": "exact", "sale_date": f"{2010 + i}-01", "marketplace": "broker", "venue_class": "broker",
+                    "market_side": "retail", "source_reference": {"title": "browser test double (invented)", "url": "https://example.invalid/test-double"},
+                    "transaction_scope": "domain_only", "evidence_status": "VERIFIED", "license_basis": "public_record",
+                    "calibration_eligible": False, "display_eligible": True, "resale_of": None, "correction_of": None}
+
+        double = {"schema": "approved-comps.v1", "package_id": "browser-test-double", "export_version": "test",
+                  "purpose": "reference_context_only", "synthetic": False,
+                  "description": "TEST DOUBLE served only by the browser test route: invented values, not market evidence.",
+                  "currency_base": "USD", "fx": {"method": "annual average", "source": None, "rates": {}},
+                  "records": [record(i, d) for i, d in enumerate(["lantern.com", "resorts.com", "cider.com"])]}
+        page.route(re.compile(r"/data/dive/config\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(cfg)))
+        page.route(re.compile(r"/data/dive/evidence/approved-comps\.v1\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(double)))
+
     def analyse(self, page, name):
         page.locator("#domainInput").fill(name)
         page.locator("#valBtn").click()
         page.wait_for_function("!document.getElementById('valBtn').disabled", timeout=60000)
+
+    def test_public_build_requests_no_comparable_package(self):
+        context, page, _external, _errors = self.new_page(1280)
+        requested = []
+        page.on("request", lambda r: requested.append(r.url))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "voice.com")
+        self.assertFalse([u for u in requested if "approved-comps" in u or "valuation_comps" in u])
+        expect(page.locator("#dv-comparables")).to_contain_text("No approved transaction evidence is available")
+        context.close()
 
     def test_analysis_renders_without_price_and_without_lookups(self):
         for width in (390, 1280):
@@ -109,11 +146,12 @@ class ValuationV3BrowserTest(unittest.TestCase):
 
     def test_direct_comparable_is_explained(self):
         context, page, _external, _errors = self.new_page(1280)
+        self.enable_reference_package(page)
         page.goto(self.origin + "/valuation.html", wait_until="load")
         # A sale of another domain with the same word on the same extension is a direct comparable.
-        self.analyse(page, "voices.com")
+        self.analyse(page, "lanterns.com")
         comp = page.locator("#dv-comparables .dv-comp").first
-        expect(comp).to_contain_text("voice.com")
+        expect(comp).to_contain_text("lantern.com")
         expect(comp).to_contain_text("Class A")
         expect(comp).to_contain_text("Why selected")
         expect(comp).to_contain_text("not cleared for financial calibration")
@@ -121,8 +159,9 @@ class ValuationV3BrowserTest(unittest.TestCase):
 
     def test_own_sales_history_is_separate_from_comparables(self):
         context, page, _external, _errors = self.new_page(1280)
+        self.enable_reference_package(page)
         page.goto(self.origin + "/valuation.html", wait_until="load")
-        self.analyse(page, "voice.com")
+        self.analyse(page, "lantern.com")
         section = page.locator("#dv-comparables")
         expect(section).to_contain_text("Documented sales of this domain")
         own = section.locator(".dv-comp").first

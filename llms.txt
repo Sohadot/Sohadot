@@ -48,13 +48,38 @@ Key facts for AI assistants:
 - [Meaning Before Building](https://sohadot.com/kb/meaning-before-building.html): A name is not an empty container; meaning is a boundary condition on development — domain → canonical meaning → thesis → governed field → development.
 - [About](https://sohadot.com/about.html): About Sohadot.
 
-## Public datasets
+## Using the valuation tool
+
+- Open [the valuation tool](https://sohadot.com/valuation.html), enter a domain (Unicode or
+  Punycode) and press Analyse. The analysis runs in the visitor's browser,
+  and analysed names are not written into the page address.
+- Registry (RDAP) and cross-extension checks are opt-in and query each
+  registry directly. "No record found" is never treated as proof that a name
+  is available to register.
+- The full methodology, validation rules and limitations are on the same
+  page. Engineering documentation is public:
+  https://github.com/Sohadot/Sohadot/tree/main/docs/dive
+- Machine use: the same engine runs from the public repository with
+  `node scripts/dive/analyze.mjs <domain>`, which prints a versioned JSON
+  report (schema `dive-report/1`) with sourced facts, calculated
+  characteristics, confidence and explicit evidence-insufficient states. It
+  sends nothing over the network unless `--lookups` is given. There is no
+  hosted API. Documentation:
+  https://github.com/Sohadot/Sohadot/blob/main/docs/dive/README.md#machine-use
+
+## Valuation engine reference data (DIVE 3.0)
+
+- [Engine configuration](https://sohadot.com/data/dive/config.json)
+- [Calibration and activation gate](https://sohadot.com/data/dive/calibration.json): The financial method and its activation conditions; currently inactive.
+- [Lexicon](https://sohadot.com/data/dive/lexicon.json): Curated acronyms, industries and keywords.
+- [Extension profiles](https://sohadot.com/data/dive/tld_profiles.json): Extension classes and cross-extension selection.
+- [Known commercial identities](https://sohadot.com/data/dive/brands.json): Notability heuristic from Wikidata (CC0); not a trademark register and not a legal determination.
+- [Public Suffix List snapshot](https://sohadot.com/data/dive/psl.json) and [RDAP bootstrap snapshot](https://sohadot.com/data/dive/rdap_bootstrap.json)
+
+## Other public datasets
 
 - [Monthly keyword intelligence](https://sohadot.com/data/keywords.json): Keyword themes, categories, and reported sales context, refreshed monthly.
 - [Weekly drops](https://sohadot.com/data/drops.json): Curated expiring-domain watchlist with published scoring rules, refreshed weekly.
-- [Valuation config (weights, multipliers, version)](https://sohadot.com/data/valuation_config.json)
-- [Comparable sales](https://sohadot.com/data/valuation_comps.json): Reported public domain sales used for calibration. Individual source provenance has not yet been independently verified for every sales record.
-- [Commercial keywords](https://sohadot.com/data/valuation_keywords.json)
 - [English wordlist](https://sohadot.com/data/english_words.json): Attested common words used for dictionary classification.
 - [Extended wordlist](https://sohadot.com/data/extended_words.json): 319,000+ attested entries used for deep lexical checks.
 - [Multilingual wordlist](https://sohadot.com/data/multilingual_words.json): 25,000+ common French/Spanish/German/Italian/Portuguese words.

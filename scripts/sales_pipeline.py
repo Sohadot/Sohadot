@@ -725,6 +725,9 @@ def main():
         print(f"PASS: {len(records)} pipeline records valid")
         return
 
+    if not reg.private_evidence.available(reg.private_evidence.REGISTRY):
+        print(reg.private_evidence.unavailable_message("the pilot over the Sprint 1A registry"))
+        return
     records = pilot_records()
     errors = validate(records, [])
     if errors:
