@@ -20,7 +20,13 @@ REGISTRY = "research/valuation-evidence/registry/transactions.v1.json"
 INVESTIGATION = "research/valuation-evidence/investigations/seed-45.v1.json"
 INVESTIGATION_DOC = "docs/valuation-evidence/SEED_45_INVESTIGATION.md"
 BIAS_BASELINE = "research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json"
-PRIVATE_FILES = (SEED, COMPS, REFERENCE_PACKAGE, REGISTRY, INVESTIGATION, INVESTIGATION_DOC, BIAS_BASELINE)
+# Relevance labels and the per-pair retrieval disagreements name the domains in
+# the private package; only aggregate retrieval metrics are published.
+RELEVANCE_LABELS = "tests/fixtures/dive/relevance-labels.v0.json"
+SECOND_REVIEW_LABELS = "tests/fixtures/dive/relevance-labels.v0.second-reviewer.json"
+RETRIEVAL_DETAIL = "research/dive/retrieval-detail.private.json"
+PRIVATE_FILES = (SEED, COMPS, REFERENCE_PACKAGE, REGISTRY, INVESTIGATION, INVESTIGATION_DOC, BIAS_BASELINE,
+                 RELEVANCE_LABELS, SECOND_REVIEW_LABELS, RETRIEVAL_DETAIL)
 
 
 def base():

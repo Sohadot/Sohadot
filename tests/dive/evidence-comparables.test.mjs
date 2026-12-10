@@ -50,9 +50,10 @@ test('the transitional reference package is valid, public-only and never calibra
 });
 
 // SYNTHETIC display-only records: real-looking names, invented prices, labelled synthetic. They
-// exercise relevance selection exactly as the reference package did, without real sale records.
+// exercise relevance selection without real sale records. The names are neutral examples chosen
+// so that they do not mirror the private comparable package.
 const DISPLAY_ONLY = { evidence_status: 'REPORTED', license_basis: 'public_fact_citation', calibration_eligible: false, display_eligible: true, venue_class: 'broker', market_side: 'unknown' };
-const contextPkg = () => pkg(['voice.com', 'beer.com', 'whisky.com', '360.com', 'we.com', 'hotels.com', 'chat.com', 'business.com']
+const contextPkg = () => pkg(['lantern.com', 'cider.com', 'brandy.com', '720.com', 'us.com', 'resorts.com', 'talk.com', 'company.com']
   .map((domain, i) => rec({ ...DISPLAY_ONLY, tx_id: `SYN-TX-${String(900 + i).padStart(6, '0')}`, domain, sale_price: 100000 * (i + 1), sale_date: `${2005 + i}-01` })));
 const contextEngine = () => createEngine(fetchJson, { evidenceOverride: contextPkg(), evidenceMode: 'test' });
 
@@ -61,18 +62,18 @@ test('unrelated sales are never shown: no class-only or price-driven selection',
   for (const name of ['paint.com', 'lawn.com', 'enzyme.com', 'sapphire.com', 'flawless.com', 'zuno.com']) {
     const r = await e.analyze(name, { now: NOW });
     const shown = [...r.comparables.direct, ...r.comparables.strong, ...r.comparables.context].map(c => c.domain);
-    assert.ok(!shown.some(d => ['voice.com', 'beer.com', 'whisky.com', '360.com', 'we.com'].includes(d)), `${name}: ${shown}`);
+    assert.ok(!shown.some(d => ['lantern.com', 'cider.com', 'brandy.com', '720.com', 'us.com'].includes(d)), `${name}: ${shown}`);
   }
   const travel = await e.analyze('travelnook.com', { now: NOW });
-  assert.deepEqual(travel.comparables.context.map(c => c.domain), ['hotels.com']);
+  assert.deepEqual(travel.comparables.context.map(c => c.domain), ['resorts.com']);
   assert.equal(travel.comparables.state, 'context_only');
 });
 
 test('cross-extension sales are context only and never transfer a price', async () => {
   const e = await contextEngine();
-  const r = await e.analyze('voice.net', { now: NOW });
+  const r = await e.analyze('lantern.net', { now: NOW });
   assert.equal(r.comparables.direct.length + r.comparables.strong.length, 0);
-  assert.equal(r.comparables.context[0].domain, 'voice.com');
+  assert.equal(r.comparables.context[0].domain, 'lantern.com');
   assert.ok(r.comparables.context[0].reasons.some(x => /no cross-extension price transfer/.test(x)));
   assert.equal(r.valuation.dimensions.find(x => x.id === 'retail').state, 'evidence_insufficient');
 });

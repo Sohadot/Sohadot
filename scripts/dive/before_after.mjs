@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Before/after comparison: the retired v2.5 engine (js/valuation-engine.js)
 // and DIVE V3 on the same probe names. Prints a Markdown table to stdout.
-// Uses only local files; no network access.
+// Uses only local files; no network access. Comparable sales are printed as
+// counts, never names, so the output can be published.
 //
 // Usage: node scripts/dive/before_after.mjs > docs/dive/BEFORE_AFTER.generated.md
 
@@ -41,14 +42,16 @@ for (const d of PROBES) {
   try {
     const r = await ctx.evaluateDomain(d);
     const p = r.pricing || {};
-    legacy = `${r.classification}; score ${r.score}; retail ${p.retailLow ? `${money(p.retailLow)}–${money(p.retailHigh)}` : 'n/a'}; comps: ${(r.comparables || []).slice(0, 3).map(c => c.domain).join(', ') || 'none'}`;
+    legacy = `${r.classification}; score ${r.score}; retail ${p.retailLow ? `${money(p.retailLow)}–${money(p.retailHigh)}` : 'n/a'}; comps: ${Math.min((r.comparables || []).length, 3) ? `${Math.min(r.comparables.length, 3)} used` : 'none'}`;
   } catch (e) { legacy = `error: ${e.message}`; }
   const v = await engine.analyze(d, { now: NOW });
   let v3;
   if (!v.ok) v3 = `not analysed: ${v.identity.error?.message || v.identity.status}`;
   else {
     const c = v.comparables;
-    const shown = [...c.direct, ...c.strong, ...c.context].map(x => `${x.displayDomain} (${x.relevance})`);
+    // Counts by class, not names: comparable names come from the private package.
+    const all = [...c.direct, ...c.strong, ...c.context];
+    const shown = [...new Set(all.map(x => x.relevance))].map(k => `${all.filter(x => x.relevance === k).length} shown (${k})`);
     const retail = v.valuation.dimensions.find(x => x.id === 'retail');
     v3 = `${v.identity.status === 'valid' ? '' : `${v.identity.status} → ${v.identity.registrable.unicode}; `}${v.lexical.status.replace(/_/g, ' ')}; register ${v.lexical.register?.register}; industries: ${v.semantic.industries.map(i => i.label).join(', ') || 'none'}; retail: ${retail.summary}; comparables: ${shown.join(', ') || `none (${c.state})`}`;
   }

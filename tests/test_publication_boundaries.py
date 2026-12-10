@@ -179,12 +179,23 @@ class SalesPackagesNotPublished(unittest.TestCase):
         "research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.json",
         "tests/fixtures/valuation_engine_baseline.json",
         "docs/valuation-evidence/sprint-1b/ENGINE_BIAS_BASELINE.md",
+        # Relevance labels name the domains in the private comparable package.
+        "tests/fixtures/dive/relevance-labels.v0.json",
+        "tests/fixtures/dive/relevance-labels.v0.second-reviewer.json",
+        "research/dive/retrieval-detail.private.json",
     )
 
     def test_sales_records_are_not_tracked(self):
         tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split())
         for path in self.PRIVATE_SALES_FILES:
             self.assertNotIn(path, tracked, f"{path} must stay out of the public repository")
+
+    def test_validation_report_has_no_per_pair_detail(self):
+        report = json.loads((ROOT / "research" / "dive" / "validation-report.v1.json").read_text(encoding="utf-8"))
+        retrieval = report.get("retrieval") or {}
+        # Per-pair lists would name which domains the private package contains.
+        self.assertNotIsInstance(retrieval.get("disagreements"), list)
+        self.assertNotIsInstance((retrieval.get("second_review") or {}).get("material_disagreements"), list)
 
     def test_engine_does_not_request_the_package(self):
         cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
