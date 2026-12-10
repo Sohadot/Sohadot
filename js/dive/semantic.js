@@ -19,7 +19,7 @@ const FUNCTION_OF_LEXNAME = {
   'noun.relation': 'relation', 'noun.shape': 'shape', 'noun.motive': 'motive', 'noun.Tops': 'general concept',
 };
 
-const LANGUAGE = { de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese' };
+const LANGUAGE = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese' };
 const translationText = tr => tr.map(t => `${LANGUAGE[t.lang] || t.lang} for "${t.english}"`).join('; ');
 
 export async function analyzeSemantic(identity, lexical, data) {
@@ -33,6 +33,12 @@ export async function analyzeSemantic(identity, lexical, data) {
 
   // Meanings (facts with sources).
   for (const w of words) {
+    if (w.functionWord) {
+      const langs = w.functionWord.languages.map(l => LANGUAGE[l] || l).join('/');
+      const role = w.functionWord.role === 'pron' ? 'pronoun' : 'function word';
+      out.meanings.push({ word: w.text, lemma: w.text, gloss: `${langs} ${role} ("${w.functionWord.gloss}")`, category: 'function word', source: 'DIVE function-word list' });
+      continue;
+    }
     if (w.senses.length && w.senses[0].gloss) {
       out.meanings.push({ word: w.text, lemma: w.lemma, gloss: w.senses[0].gloss, category: w.senses[0].lexname, source: 'WordNet 3.0' });
       out.facts.push({ fact: `"${w.lemma}": ${w.senses[0].gloss}`, source: 'WordNet 3.0 (first sense)' });
@@ -64,6 +70,7 @@ export async function analyzeSemantic(identity, lexical, data) {
     if (strength === 'direct') l.strength = 'direct';
   };
   for (const w of words) {
+    if (w.functionWord) continue; // an article or preposition carries no industry
     let direct = false;
     for (const key of new Set([w.text, w.lemma])) {
       for (const id of lex.keywordIndex.get(key) || []) { add(id, w.text, `"${key}" is an industry term`, 'direct'); direct = true; }
@@ -140,8 +147,9 @@ export async function analyzeSemantic(identity, lexical, data) {
   // Semantic clarity.
   const unknown = (lexical.segments || []).filter(s => s.kind === 'unknown').length;
   if (!words.length) out.clarity = { level: 'opaque', reason: 'no recognised words: meaning must be built by the user' };
+  else if (lexical.ambiguity?.ambiguous && lexical.ambiguity.resolvedBy) out.clarity = { level: 'clear', reason: `read as "${lexical.ambiguity.readings[0]}" in context; ${lexical.ambiguity.readings.slice(1).map(r => `"${r}"`).join(', ')} ranked lower` };
   else if (lexical.ambiguity?.ambiguous) out.clarity = { level: 'ambiguous', reason: `alternative readings: ${lexical.ambiguity.readings.map(r => `"${r}"`).join(', ')}` };
-  else if (words.every(w => !w.senses.length && !w.acronym && !w.geo && !w.given && !w.surname && !w.translation && !lex.keywordIndex.has(w.text))) out.clarity = { level: 'obscure', reason: 'attested in a word list, but no definition is available in the bundled dictionary' };
+  else if (words.every(w => !w.senses.length && !w.functionWord && !w.acronym && !w.geo && !w.given && !w.surname && !w.translation && !lex.keywordIndex.has(w.text))) out.clarity = { level: 'obscure', reason: 'attested in a word list, but no definition is available in the bundled dictionary' };
   else if (unknown) out.clarity = { level: 'partial', reason: 'part of the name is not a recognised word' };
   else if (words.length === 1 && head?.senses.length >= 2 && new Set(head.senses.map(s => s.lexname)).size >= 2 && !head.common) out.clarity = { level: 'ambiguous', reason: 'several unrelated dictionary senses' };
   else out.clarity = { level: 'clear', reason: words.length > 1 ? 'every part is a recognised word' : 'a recognised single word' };
@@ -163,7 +171,10 @@ export async function analyzeSemantic(identity, lexical, data) {
   if (words.length >= 2) {
     // A phrase pattern is judged on what each word can be (any of its parts of speech), so a
     // noun used as a modifier ("trust path") is not misread because its commonest sense is a verb.
-    const can = words.map(w => new Set(w.posAll?.length ? w.posAll : [w.senses[0]?.pos || (w.acronym || w.geo ? 'n' : '?')]));
+    // An article or preposition joins the phrase as a modifier ("la belle", "de luxe").
+    // A word read through a glossary equivalent may be a noun or a qualifier; its part of speech
+    // is not recorded, so both patterns are allowed.
+    const can = words.map(w => new Set(w.functionWord ? (w.functionWord.role === 'pron' ? ['n'] : ['a']) : !w.senses.length && w.translation ? ['n', 'a'] : w.posAll?.length ? w.posAll : [w.senses[0]?.pos || (w.acronym || w.geo ? 'n' : '?')]));
     const poss = words.map(w => w.senses[0]?.pos || (w.acronym ? 'n' : w.geo ? 'n' : '?'));
     const isMod = c => c.has('a') || c.has('s') || c.has('n');
     let level, reason;

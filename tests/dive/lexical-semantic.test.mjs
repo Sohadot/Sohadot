@@ -163,3 +163,62 @@ test('phrase coherence uses every part of speech a word can take, not only its l
   assert.equal(r.semantic.coherence.level, 'coherent');
   assert.ok(r.lexical.segments.find(s => s.text === 'trust').posAll.includes('n'));
 });
+
+test('phrase context: a foreign article opens a phrase, so "la belle usa" is French plus a place, not lanthanum', async () => {
+  const r = await analyze('labelleusa.com');
+  assert.deepEqual(r.lexical.segments.map(s => s.text), ['la', 'belle', 'usa']);
+  const [la, belle, usa] = r.lexical.segments;
+  assert.equal(la.functionWord.gloss, 'the');
+  assert.ok(la.functionWord.languages.includes('fr'));
+  assert.match(la.setAside.reading, /LA|element/, 'the set-aside reading stays visible');
+  assert.ok(belle.translation.some(t => t.lang === 'fr' && t.english === 'beautiful'));
+  assert.match(usa.geo, /United States/);
+  assert.ok(!r.semantic.industries.some(i => i.id === 'science'), 'no science link from lanthanum');
+  assert.ok(!r.semantic.meanings.some(m => /metallic element|Los Angeles/.test(m.gloss)));
+  assert.equal(r.lexical.status, 'geographic_compound');
+  assert.equal(r.lexical.ambiguity.resolvedBy, 'phrase context', 'the competing "lab elle usa" reading is ranked lower, not hidden');
+  assert.deepEqual(r.lexical.ambiguity.ranked.map(x => x.reading), ['la belle usa', 'lab elle usa']);
+  assert.equal(r.semantic.coherence.level, 'coherent');
+});
+
+test('phrase context prefers a near-equal reading that forms a foreign phrase, and reads the next word in that language', async () => {
+  const vida = await analyze('lavida.com');
+  assert.deepEqual(vida.lexical.segments.map(s => s.text), ['la', 'vida']);
+  assert.ok(vida.lexical.alternatives.some(a => a.join('+') === 'lav+ida'), 'the other reading stays listed');
+  const sol = await analyze('elsol.com');
+  assert.ok(sol.semantic.meanings.some(m => m.word === 'sol' && /sun/.test(m.gloss)), 'Spanish "sun" after "el", not the colloid');
+  assert.ok(!sol.semantic.industries.some(i => i.id === 'science'));
+  const baum = await analyze('derbaum.com');
+  assert.ok(baum.semantic.meanings.some(m => m.word === 'baum' && /tree/.test(m.gloss)), 'German "tree" after "der", not the writer Baum');
+});
+
+test('English function words: "the" and an object pronoun after a verb; a leading "us" keeps its place reading', async () => {
+  const best = await analyze('thebest.com');
+  assert.deepEqual(best.lexical.segments.map(s => s.text), ['the', 'best']);
+  const trust = await analyze('trustus.com');
+  const us = trust.lexical.segments[1];
+  assert.equal(us.functionWord?.role, 'pron');
+  assert.ok(!trust.semantic.meanings.some(m => /North American republic/.test(m.gloss)));
+  const docks = await analyze('usdocks.com');
+  assert.ok(!docks.lexical.segments[0].functionWord, 'at the start, "us" is not read as a pronoun');
+});
+
+test('controls: frequent English words, genuine chemical symbols and chemical context keep their readings', async () => {
+  const gd = await analyze('goddessdo.com');
+  assert.equal(gd.lexical.segments[1].functionWord, undefined, '"do" is a frequent English verb, not Portuguese "do"');
+  assert.ok(gd.semantic.meanings.some(m => m.word === 'do' && /engage in/.test(m.gloss)));
+  // A symbol with no competing reading keeps its sense.
+  const si = await analyze('siweaving.com');
+  assert.ok(si.semantic.meanings.some(m => m.word === 'si' && /element/.test(m.gloss)));
+  // With a chemical neighbour, "la" stays lanthanum.
+  const ox = await analyze('laoxide.com');
+  assert.ok(ox.semantic.meanings.some(m => m.word === 'la' && /metallic element/.test(m.gloss)));
+  // "eu": European Union unless the name is chemical.
+  const eu = await analyze('euraplan.com');
+  assert.match(eu.lexical.segments[0].geo, /European Union/);
+  // A whole word that is also an article plus a word is not split.
+  for (const n of ['dealer.com', 'delta.com', 'lamp.com']) {
+    const r = await analyze(n);
+    assert.equal(r.lexical.segments.length, 1, n);
+  }
+});
