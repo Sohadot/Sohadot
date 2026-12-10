@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../worker.mjs";
+import worker,{resetKeyCache} from "../worker.mjs";
 
 const host="https://aec-evaluation.sohadot.com",origin="https://sohadot.com";
 const id="27b2ea5b-4e7f-4f15-9cda-08cdfcf52ad9";
@@ -24,7 +24,7 @@ function report(){
    records_examined_by_sohadot:false,transmission:"Storage requires separate voluntary consent."}
  };
 }
-function payload(overrides={}){return {submission_id:id,consent:true,consent_version:"2026-11-12",turnstile_token:"valid-turnstile-token",report:report(),...overrides};}
+function payload(overrides={}){return {submission_id:id,consent:true,consent_version:"2026-12-10",turnstile_token:"valid-turnstile-token",report:report(),...overrides};}
 function post(b=payload(),from=origin){
  return new Request(host+"/v1/evaluations",{method:"POST",headers:{"Content-Type":"application/json",Origin:from},body:JSON.stringify(b)});
 }
@@ -56,6 +56,7 @@ class MemoryDB{
        professional_yes:vals.filter(r=>r.evaluation.professional_intent==="yes").length,
        professional_conditional:vals.filter(r=>r.evaluation.professional_intent==="with_improvements").length};
      }
+     if(sql.includes("SELECT payload,consent_version"))return db.rows.get(args[0])||null;
      if(sql.includes("count(*)"))return {total:db.rows.size};
      throw Error("Unexpected SQL first: "+sql);
     },
@@ -70,14 +71,16 @@ class MemoryDB{
  }
 }
 function env(db=new MemoryDB()){return {DB:db,FRONTEND_ORIGIN:origin,TURNSTILE_SITE_KEY:"0x4AAAAABCDEF000000000000000",TURNSTILE_SECRET:"private-test-secret",
- ACCESS_TEAM_DOMAIN:"test.cloudflareaccess.com",ACCESS_AUD:"aec-access-aud-test"};}
+ ACCESS_TEAM_DOMAIN:"test.cloudflareaccess.com",ACCESS_AUD:"aec-access-aud-test",COLLECTION_ENABLED:"true"};}
 async function withFetch(callback,options={}){
  const original=globalThis.fetch;
+ resetKeyCache();
+ options.calls={certs:0};
  globalThis.fetch=async(input)=>{
   const url=String(input);
   if(url.includes("siteverify"))return Response.json({success:options.turnstileSuccess??true,
    hostname:options.hostname??"sohadot.com",action:options.action??"aec_engineering_eval"});
-  if(url.includes("/cdn-cgi/access/certs"))return Response.json({keys:options.keys||[]});
+  if(url.includes("/cdn-cgi/access/certs")){options.calls.certs++;return Response.json({keys:typeof options.keys==="function"?options.keys():options.keys||[]});}
   throw Error("Unapproved external fetch: "+url);
  };
  try{return await callback();}finally{globalThis.fetch=original;}
@@ -175,9 +178,9 @@ test("private dashboard and its APIs never allow anonymous reads",async()=>{
 function enc(x){return Buffer.from(JSON.stringify(x)).toString("base64url");}
 async function accessFixture(opts={}){
  const key=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["sign","verify"]);
- const jwk=await crypto.subtle.exportKey("jwk",key.publicKey);jwk.kid="test-rsa-key";
+ const kid=opts.kid??"test-rsa-key";const jwk=await crypto.subtle.exportKey("jwk",key.publicKey);jwk.kid=kid;
  const now=Math.floor(Date.now()/1000);
- const head=enc({alg:"RS256",kid:"test-rsa-key",typ:"JWT"});
+ const head=enc({alg:"RS256",kid,typ:"JWT"});
  const data=enc({iss:"https://test.cloudflareaccess.com",aud:opts.aud??["aec-access-aud-test"],nbf:now-30,exp:now+300});
  const raw=head+"."+data;
  const sig=Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key.privateKey,new TextEncoder().encode(raw))).toString("base64url");
@@ -223,4 +226,64 @@ test("scheduled maintenance purges records older than 90 days",async()=>{
  await worker.scheduled({},e,{waitUntil(p){scheduled=p;}});
  await scheduled;
  assert.equal(e.DB.rows.size,0);
+});
+
+test("server-side kill switch stops collection whatever the page says",async()=>{
+ for(const value of [undefined,"false","TRUE","1",""]){
+  const e={...env(),COLLECTION_ENABLED:value};
+  await withFetch(async()=>{
+   const st=await worker.fetch(new Request(host+"/v1/status",{headers:{Origin:origin}}),e);
+   assert.equal(st.status,503);assert.equal((await st.json()).ready,false);
+   const r=await worker.fetch(post(),e);
+   assert.equal(r.status,503);
+   assert.equal(e.DB.rows.size,0);
+  },{turnstileSuccess:true});
+ }
+});
+test("an oversized body is refused while streaming, without trusting Content-Length",async()=>{
+ const e=env();let pulled=0;
+ const chunk=new TextEncoder().encode("x".repeat(4096));
+ const body=new ReadableStream({pull(c){pulled++;if(pulled>100)c.close();else c.enqueue(chunk);}});
+ const req=new Request(host+"/v1/evaluations",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body,duplex:"half"});
+ await withFetch(async()=>{assert.equal((await worker.fetch(req,e)).status,400);});
+ assert.ok(pulled<10,`stopped reading early (${pulled} chunks)`);
+ assert.equal(e.DB.rows.size,0);
+});
+test("a reused receipt with different answers is refused, identical answers are confirmed",async()=>{
+ const e=env();
+ await withFetch(async()=>{
+  assert.equal((await worker.fetch(post(),e)).status,201);
+  const same=await worker.fetch(post(),e);
+  assert.equal(same.status,200);assert.equal((await same.json()).already_received,true);
+  const changed=payload();changed.report.evaluation.professional_intent="no";
+  const r=await worker.fetch(post(changed),e);
+  assert.equal(r.status,409);assert.equal((await r.json()).saved,undefined);
+  assert.equal(JSON.parse(e.DB.rows.get(id).payload).evaluation.professional_intent,"with_improvements");
+ });
+});
+test("free text is minimised before storage; technical figures and dates are kept",async()=>{
+ const e=env(),b=payload();
+ b.report.tasks.electrical_redundancy_rc03.observation="Ask jane.doe@example.org or call +1 (415) 555-0134, see https://example.org/x. 2N+1 at 400 kVA, tested 2026-11-12.";
+ await withFetch(async()=>{assert.equal((await worker.fetch(post(b),e)).status,201);});
+ const text=JSON.parse(e.DB.rows.get(id).payload).tasks.electrical_redundancy_rc03.observation;
+ assert.doesNotMatch(text,/jane\.doe|example\.org|555/);
+ assert.match(text,/2N\+1 at 400 kVA, tested 2026-11-12/);
+});
+test("Access signing keys are cached and refetched once for an unknown key id",async()=>{
+ const e=env(),a=await accessFixture({kid:"key-a"}),b=await accessFixture({kid:"key-b"});
+ let current=a.keys;
+ const opts={keys:()=>current};
+ await withFetch(async()=>{
+  for(let i=0;i<3;i++)assert.equal((await worker.fetch(new Request(host+"/admin/api/overview",{headers:{"Cf-Access-Jwt-Assertion":a.jwt}}),e)).status,200);
+  assert.equal(opts.calls.certs,1,"keys fetched once for repeated requests");
+  // Rotation: a new key id appears. The cache is refreshed once it is older than the minimum interval.
+  current=b.keys;
+  const realNow=Date.now;Date.now=()=>realNow()+60*1000;
+  try{
+   assert.equal((await worker.fetch(new Request(host+"/admin/api/overview",{headers:{"Cf-Access-Jwt-Assertion":b.jwt}}),e)).status,200);
+   assert.equal(opts.calls.certs,2);
+   // The retired key is no longer accepted after the refresh.
+   assert.equal((await worker.fetch(new Request(host+"/admin/api/overview",{headers:{"Cf-Access-Jwt-Assertion":a.jwt}}),e)).status,401);
+  }finally{Date.now=realNow;}
+ },opts);
 });

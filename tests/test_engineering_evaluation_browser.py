@@ -224,7 +224,7 @@ class EngineeringEvaluationBrowserTest(unittest.TestCase):
         self.assertEqual(len(submitted), 1)
         row = submitted[0]
         self.assertTrue(row["consent"])
-        self.assertEqual(row["consent_version"], "2026-11-12")
+        self.assertEqual(row["consent_version"], "2026-12-10")
         self.assertEqual(row["report"]["protocol"], "AEC-UAT-ENG-001")
         self.assertEqual(row["report"]["tasks"]["formal_acceptance_rc12"]["completion"], "partial")
         self.assertEqual(row["turnstile_token"], "synthetic-challenge-token")

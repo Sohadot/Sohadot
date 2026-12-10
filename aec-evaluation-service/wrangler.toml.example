@@ -7,6 +7,9 @@ workers_dev = false
 routes = [{ pattern = "aec-evaluation.sohadot.com", custom_domain = true }]
 
 [vars]
+# Server-side kill switch: collection runs only when this is exactly "true". Leave "false"
+# until the separate owner activation approval; set back to "false" to stop writes at once.
+COLLECTION_ENABLED = "false"
 FRONTEND_ORIGIN = "https://sohadot.com"
 TURNSTILE_SITE_KEY = "REPLACE_WITH_PUBLIC_TURNSTILE_SITE_KEY"
 ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM.cloudflareaccess.com"

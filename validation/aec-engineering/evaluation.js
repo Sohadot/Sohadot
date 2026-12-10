@@ -199,7 +199,7 @@
     submissionMessage("Verifying and securely saving your evaluation…");
     try{
       const payload={
-        submission_id:submissionId,consent:true,consent_version:"2026-11-12",
+        submission_id:submissionId,consent:true,consent_version:"2026-12-10",
         turnstile_token:token,report:pendingSnapshot
       };
       const response=await fetch(apiOrigin+"/v1/evaluations",{
@@ -208,6 +208,11 @@
         body:JSON.stringify(payload)
       });
       const data=await response.json();
+      if(response.status===409){
+        submitButton.disabled=true;
+        submissionMessage("An earlier submission from this tab was already stored with different answers (receipt "+submissionId+"). It was not replaced. Download this report instead, or quote the receipt to request deletion of the stored one.");
+        return;
+      }
       if(!response.ok||data.saved!==true||data.receipt!==submissionId)throw Error("Receipt could not be confirmed");
       receivedReceipt=data.receipt;
       submissionMessage("Evaluation received and stored privately. Receipt: "+receivedReceipt+

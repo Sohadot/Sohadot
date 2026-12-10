@@ -2,7 +2,7 @@
 -- No names, emails, IP addresses, user agents, raw Turnstile tokens or credentials stored.
 CREATE TABLE IF NOT EXISTS aec_engineering_evaluations (
   id TEXT PRIMARY KEY NOT NULL,
-  consent_version TEXT NOT NULL CHECK(consent_version = '2026-11-12'),
+  consent_version TEXT NOT NULL CHECK(consent_version = '2026-12-10'),
   payload TEXT NOT NULL CHECK(json_valid(payload)),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 ) STRICT;
