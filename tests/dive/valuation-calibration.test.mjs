@@ -195,3 +195,42 @@ test('the production identity list contains no synthetic fixtures and states the
   for (const generic of ['about', 'global', 'open', 'shop', 'web', 'corporate', 'group', 'holdings', 'media', 'play', 'corp', 'world'])
     assert.ok(!keys.has(generic), `generic host key "${generic}" in production data`);
 });
+
+test('the intrinsic profile rates four characteristics separately and is not saturated', async () => {
+  const e = await engine();
+  const prof = async n => (await e.analyze(n, { now: NOW })).valuation.dimensions[0].detail;
+  const v = await prof('voice.com');
+  assert.deepEqual(v.dimensions.map(d => d.id), ['linguistic', 'structural', 'commercial', 'extension']);
+  assert.equal(v.level, 'strong');
+  // Controls from practical review: none of these reads as strongly as a category word.
+  for (const n of ['payotis.com', 'goddessdo.com', 'quillmeadow.com', 'texasroofing.com']) assert.notEqual((await prof(n)).level, 'strong', n);
+  // A coined name is not assumed weaker than a dictionary word, and a letter–digit code is limited.
+  assert.equal((await prof('zuno.com')).level, 'strong');
+  assert.equal((await prof('xq7k2.net')).level, 'limited');
+  // Held-out names of different kinds spread across the levels.
+  const held = ['oncology.org', 'münchen.de', 'kaffee.de', 'sanjoseplumbing.com', 'quantumdots.io', 'dubaiyachts.com', 'photonicicon.com', 'blue-widgets-online.net', 'ctatop.com', 'zyntrova.com'];
+  const levels = new Set(); for (const n of held) levels.add((await prof(n)).level);
+  assert.ok(levels.size >= 3, [...levels].join(','));
+  // A name with no fixed industry is open, which is not rated against it.
+  assert.equal((await prof('zuno.com')).dimensions.find(d => d.id === 'commercial').rating, 'open');
+});
+
+test('contextual classification: proper-name parts, fragment splits and weak development paths', async () => {
+  const e = await engine();
+  const pay = await e.analyze('payotis.com', { now: NOW });
+  assert.equal(pay.semantic.clarity.level, 'partial');
+  assert.ok(pay.lexical.segments.find(s => s.text === 'otis').nameLed);
+  assert.ok(!pay.semantic.industries.some(i => i.id === 'science'), 'a proper-name part adds no industry');
+  // "roof + ing" only splits a word into a fragment: not a competing reading. Real alternatives stay.
+  const tr = await e.analyze('texasroofing.com', { now: NOW });
+  assert.equal(tr.lexical.ambiguity.ambiguous, false);
+  assert.equal(tr.semantic.clarity.level, 'clear');
+  assert.equal((await e.analyze('penisland.com', { now: NOW })).lexical.ambiguity.ambiguous, true);
+  // A tool suggested only by a verb is a weak indication listed after better-supported paths.
+  const gd = await e.analyze('goddessdo.com', { now: NOW });
+  const util = gd.development.possibilities.find(p => p.id === 'utility');
+  assert.equal(util.support, 'weak');
+  assert.equal(gd.development.possibilities.at(-1).id, 'utility');
+  assert.ok(gd.semantic.coherence.viaSecondary);
+  assert.equal((await e.analyze('photonicsoftware.com', { now: NOW })).development.possibilities.find(p => p.id === 'utility')?.support ?? 'meaning', 'meaning');
+});
