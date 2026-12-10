@@ -249,6 +249,7 @@ function renderValuation(r) {
       <div class="vb-label">${esc(d.title)}</div><div>${kind(DIM_KIND[d.state] || 'interpretation')}</div>
       <div class="dv-dim-sum">${esc(d.summary)}</div>
       ${d.definition ? `<div class="vb-sub">${esc(d.definition)}</div>` : ''}
+      ${d.detail?.dimensions ? list(d.detail.dimensions, x => `${level(x.rating === 'open' ? 'neutral' : x.rating === 'high' ? 'positive' : x.rating === 'low' ? 'negative' : 'neutral', x.rating)} <strong>${esc(x.label)}</strong> <span class="dv-src">${esc(x.basis)}</span>`) : ''}
       ${d.detail?.factors ? list(d.detail.factors, f => `${level(f.effect)} <strong>${esc(f.name)}</strong>: ${esc(f.value)} <span class="dv-src">${esc(f.basis)}</span>`) : ''}
       ${d.reasons?.length ? list(d.reasons, esc) : ''}
       ${d.indicators?.length ? list(d.indicators, i => `${esc(i.indicator)} <span class="dv-src">${esc(i.meaning || '')}</span>`) : ''}
@@ -308,7 +309,8 @@ function renderDevelopment(r) {
   const d = r.development;
   return `<p><strong>Development stage:</strong> ${esc(d.stageLabel)}</p>
     ${d.evidence?.length ? factList(d.evidence) : ''}
-    ${d.possibilities.length ? `<div class="dv-label">${kind('interpretation')} Defensible development paths (concepts, not realised value)</div>${list(d.possibilities, p => `<strong>${esc(p.label)}</strong> <span class="dv-src">${esc(p.rationale)}</span>`)}` : '<p>No clear development path follows from the name\'s meaning.</p>'}
+    ${d.possibilities.length ? `<div class="dv-label">${kind('interpretation')} Defensible development paths (concepts, not realised value)</div>${list(d.possibilities, p => `<strong>${esc(p.label)}</strong>${p.support === 'weak' ? ' (weak indication)' : ''} <span class="dv-src">${esc(p.rationale)}</span>`)}` : '<p>No clear development path follows from the name\'s meaning.</p>'}
+    ${d.rightsNote ? `<p class="dv-src">${esc(d.rightsNote)}</p>` : ''}
     ${limitations(d.limitations)}`;
 }
 
@@ -429,11 +431,12 @@ function overviewOpportunities(r) {
   const c = r.commercial, d = r.development;
   const items = [
     ...c.useCases.slice(0, 2).map(u => esc(u.useCase)),
-    ...d.possibilities.slice(0, 2).map(p => `${esc(p.label)} <span class="dv-src">${esc(p.rationale)}</span>`),
+    ...d.possibilities.slice(0, 2).map(p => `${esc(p.label)}${p.support === 'weak' ? ' (weak indication)' : ''} <span class="dv-src">${esc(p.rationale)}</span>`),
   ];
   const buyers = c.buyers.slice(0, 3).map(b => esc(b.category));
   return ov('Opportunities', `${items.length ? `<ul class="dv-list dv-ov-list">${items.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p>No clear use follows from the name\'s meaning alone.</p>'}
-    ${buyers.length ? `<p class="dv-src">Possible buyer types (not identified buyers): ${buyers.join('; ')}</p>` : ''}`, 'interpretation');
+    ${buyers.length ? `<p class="dv-src">Possible buyer types (not identified buyers): ${buyers.join('; ')}</p>` : ''}
+    ${d.rightsNote ? `<p class="dv-src">${esc(d.rightsNote)}</p>` : ''}`, 'interpretation');
 }
 
 function renderOverview(r) {
