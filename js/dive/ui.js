@@ -310,6 +310,7 @@ function renderDevelopment(r) {
   return `<p><strong>Development stage:</strong> ${esc(d.stageLabel)}</p>
     ${d.evidence?.length ? factList(d.evidence) : ''}
     ${d.possibilities.length ? `<div class="dv-label">${kind('interpretation')} Defensible development paths (concepts, not realised value)</div>${list(d.possibilities, p => `<strong>${esc(p.label)}</strong>${p.support === 'weak' ? ' (weak indication)' : ''} <span class="dv-src">${esc(p.rationale)}</span>`)}` : '<p>No clear development path follows from the name\'s meaning.</p>'}
+    ${d.rightsNote ? `<p class="dv-src">${esc(d.rightsNote)}</p>` : ''}
     ${limitations(d.limitations)}`;
 }
 
@@ -434,7 +435,8 @@ function overviewOpportunities(r) {
   ];
   const buyers = c.buyers.slice(0, 3).map(b => esc(b.category));
   return ov('Opportunities', `${items.length ? `<ul class="dv-list dv-ov-list">${items.map(i => `<li>${i}</li>`).join('')}</ul>` : '<p>No clear use follows from the name\'s meaning alone.</p>'}
-    ${buyers.length ? `<p class="dv-src">Possible buyer types (not identified buyers): ${buyers.join('; ')}</p>` : ''}`, 'interpretation');
+    ${buyers.length ? `<p class="dv-src">Possible buyer types (not identified buyers): ${buyers.join('; ')}</p>` : ''}
+    ${d.rightsNote ? `<p class="dv-src">${esc(d.rightsNote)}</p>` : ''}`, 'interpretation');
 }
 
 function renderOverview(r) {

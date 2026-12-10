@@ -54,8 +54,12 @@ export function analyzeDevelopment(ctx) {
     stage = 'parked';
     evidence.push({ fact: `Nameservers indicate a parking or sale service (${registration.parkingIndicator})`, source: 'RDAP nameservers' });
   }
+  // A name already known as a company or brand (indicator only): any development path assumes
+  // the rights holder's involvement or consent, which this tool cannot check.
+  const known = lexical.recognised?.find(r => r.type === 'famous_mark');
+  const rightsNote = known ? `This name matches a known commercial identity (${known.detail.replace(/^matches the commercial identity /, '')}, ${known.source}). These paths are realistic only for the rights holder or with its consent; rights are not checked here.` : null;
   return {
-    stage, stageLabel: STAGES[stage], evidence, possibilities,
+    stage, stageLabel: STAGES[stage], evidence, possibilities, rightsNote,
     limitations: [
       'Development possibilities are reasoned from meaning. They are concepts, not realised value.',
       'A "functional" stage only means a website responded; traffic, users and revenue are not measured.',

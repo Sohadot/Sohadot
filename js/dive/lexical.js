@@ -344,10 +344,20 @@ function ordinaryWordEntry(info) {
 // A word whose defining dictionary sense is a named individual or place ("otis": the inventor
 // Elisha Otis), that is not in the common-English list and has no corpus frequency, is read
 // mainly as a proper name: its rarer common senses (a bird genus) do not make it a clear word.
-export function nameLed(info) {
+// Senses that make an eponym a specialist term in its own right: the Pitot tube, the Fahrenheit
+// scale, the venturi, the ohm. Taxonomic genus senses (noun.animal, noun.plant) are Latin labels,
+// not terms in ordinary or technical use, so they do not count.
+const TERM_CATS = new Set(['noun.artifact', 'noun.quantity', 'noun.phenomenon', 'noun.process', 'noun.cognition', 'adj.pert']);
+const escapeRe = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function nameLed(info, word) {
   if (!info?.wordnet || info.common || info.frequency > 0 || info.geo) return false;
-  const d = info.wordnet.s?.[0];
-  return !!d && PROPER_CATS.has(d[1]) && typeof d[3] === 'string' && NAMED_GLOSS.test(d[3]);
+  const [d, ...rest] = info.wordnet.s || [];
+  if (!d || !PROPER_CATS.has(d[1]) || typeof d[3] !== 'string' || !NAMED_GLOSS.test(d[3])) return false;
+  // A person known for a term carrying their name ("for whom the Pitot tube was named",
+  // "developed the Geiger counter") is the origin of a direct specialist term, not just a name.
+  if (word && new RegExp(`\\b${escapeRe(word)}\\b`, 'i').test(d[3])) return false;
+  if (/\b(named|after whom)\b/i.test(d[3])) return false;
+  return !rest.some(x => TERM_CATS.has(x[1]));
 }
 
 function rarityOf(info) {
@@ -707,7 +717,7 @@ function describeSegment(s, lex) {
     text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
     common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
     inflected: !!info.inflected, translation: info.translation || null, translationAvailable: info.translationAvailable || null, foreignListed: !!info.foreignListed, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
-    frequency: info.frequency, nameLed: nameLed(info),
+    frequency: info.frequency, nameLed: nameLed(info, s.text),
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
     // Every part of speech the word can take (WordNet), not only that of its leading sense.
     posAll: info.wordnet ? [...(info.wordnet.p || [...new Set(info.wordnet.s.map(x => x[0]))].join(''))] : [],

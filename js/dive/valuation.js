@@ -51,8 +51,17 @@ export function profileDimensions(identity, lexical, semantic) {
   const coh = semantic.coherence;
   const clear = semantic.clarity.level === 'clear';
   // Linguistic: what kind of name it is and how cleanly it reads.
+  // A very short code is said letter by letter or digit by digit (N-F-L, three-M, eight-eight-eight),
+  // so pronounceability does not apply to it, and a short form is neither rewarded nor penalised
+  // for being an initialism, a number or a letter–digit code: its meaning comes from what it stands for.
+  const ch = lexical.characters || {};
+  const short = identity.length >= 2 && identity.length <= 4 && !ch.hyphens;
+  const spelledCode = short && pron !== 'pronounceable';
+  const codeKind = ch.allDigits ? 'number' : ch.digits ? 'letter–digit code' : 'initialism';
   let linguistic, lb;
-  if (lexical.status === 'unpronounceable_string' || coh?.level === 'weak' || (pron === 'unpronounceable' && !['acronym', 'letter_string', 'numeric'].includes(lexical.status))) {
+  if (spelledCode) {
+    linguistic = 'medium'; lb = `a short ${codeKind}, read ${ch.allDigits ? 'digit' : 'letter'} by ${ch.allDigits ? 'digit' : 'letter'}: its meaning depends on what it stands for`;
+  } else if (lexical.status === 'unpronounceable_string' || coh?.level === 'weak' || (pron === 'unpronounceable' && !['acronym', 'letter_string', 'numeric'].includes(lexical.status))) {
     linguistic = 'low'; lb = lexical.status === 'unpronounceable_string' ? 'a string that is hard to read or say' : coh?.level === 'weak' ? coh.reason : 'hard to pronounce';
   } else if (lexical.status === 'invented_pronounceable' && pron === 'pronounceable' && identity.length <= 7) {
     // A dictionary word is not assumed better than a coined name: a short, easily pronounced
@@ -70,8 +79,9 @@ export function profileDimensions(identity, lexical, semantic) {
   }
   // Structural: length and composition.
   const n = Math.max(words.length, 1);
-  const mixed = lexical.characters?.digits && lexical.status !== 'numeric';
-  const structural = identity.length > 15 || n >= 3 || lexical.characters?.hyphens || mixed ? 'low'
+  // Mixing letters and digits only lowers the structure of a longer name, where it breaks the reading.
+  const mixed = ch.digits && !ch.allDigits && !short;
+  const structural = identity.length > 15 || n >= 3 || ch.hyphens || mixed ? 'low'
     : (identity.length <= 8 && n === 1) || (identity.length <= 10 && n === 2) ? 'high' : 'medium';
   const sb = `${identity.length} characters, ${n === 1 ? 'one part' : `${n} parts`}${lexical.characters?.hyphens ? ', hyphenated' : ''}${mixed ? ', letters mixed with digits' : ''}`;
   // Commercial specificity: whether the meaning names an industry or trade.

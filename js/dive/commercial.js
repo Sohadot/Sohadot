@@ -40,6 +40,21 @@ export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossT
       out.buyers.push({ category: b, basis: `${ind.label}: ${ind.evidence.map(e => e.via).join('; ')}`, strength: ind.strength });
     }
   }
+  // A place joined to a trade ("texas roofing") names a local service, so local businesses come
+  // first and industry-wide buyers are only related.
+  const place = lexical.segments.find(x => x.kind === 'word' && x.geo);
+  const trade = semantic.industries.find(i => i.strength === 'direct')?.evidence.find(x => x.word !== place?.text)?.word;
+  if (place && trade) {
+    for (const b of out.buyers) if (b.strength === 'direct') { b.strength = 'related'; b.basis += ' (industry-wide; the name names a local trade)'; }
+    out.buyers.unshift(
+      { category: `local businesses in the "${trade}" field, in the ${place.geo} the name refers to`, basis: `place + trade phrase: "${place.text}" (${place.geo}) and "${trade}"`, strength: 'direct' },
+      { category: `local directories and lead-generation services for "${trade}"`, basis: 'place + trade phrase', strength: 'related' });
+  }
+  // When only part of the name is a recognised term ("pay" in payotis), that part alone does not
+  // establish what the whole name offers, so its industry buyers are related, not direct.
+  if (semantic.clarity.level === 'partial') {
+    for (const b of out.buyers) if (b.strength === 'direct') { b.strength = 'related'; b.basis += '; only this part of the name is a recognised term, so what the whole name offers is not established'; }
+  }
   for (const b of TYPE_BUYERS[lexical.status] || []) out.buyers.push({ category: b, basis: `name type: ${lexical.status.replace(/_/g, ' ')}`, strength: 'structural' });
   if (lexicalIn.recognised?.some(r => r.type === 'famous_mark')) out.buyers.push({ category: 'the organisation already known by this name (see the brand indicator)', basis: 'known commercial identity (indicator only)', strength: 'structural' });
   const seen = new Set();
@@ -48,6 +63,7 @@ export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossT
   // Use cases: concrete pairings of meaning and industry.
   const words = lexical.segments.filter(s => s.kind === 'word');
   const phrase = words.map(w => w.text).join(' ');
+  if (place && trade) out.useCases.push({ useCase: `Local "${trade}" service, lead-generation site or directory for the ${place.geo} named`, basis: `place + trade phrase: "${place.text}" and "${trade}"` });
   for (const ind of semantic.industries.slice(0, 4)) {
     out.useCases.push({ useCase: `${ind.label} business or product named "${phrase || identity.labelUnicode}"`, basis: ind.evidence.map(e => e.via).join('; ') });
   }
