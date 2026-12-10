@@ -116,11 +116,20 @@ export function brandIndicators(lexical, lexicon) {
       basis: exactIds.length ? `Wikidata ${exactIds[0].qid}` : 'DIVE famous-marks indicator list',
       note: 'Use in the field of that business, or in a way that suggests a connection with it, carries more risk than use in the word\'s ordinary sense.' });
   } else {
+    // Whole-word matches: any run of consecutive segments, so that a known name is found whether
+    // the reading splits it ("face" + "book") or keeps it as one segment. Runs never start or end
+    // inside a segment, so a name hidden inside a longer word ("apple" in "appleton") is not hit.
+    const segs = lexical.segments || [];
     const hits = [];
-    for (const w of words) {
-      if (w.text.length < 4 || ordinaryWord(w)) continue;
-      const e = ids.get(w.text)?.[0];
-      if (e || lexicon.famousMarks.has(w.text)) hits.push({ w, e });
+    for (let i = 0; i < segs.length; i++) {
+      let text = '';
+      for (let j = i; j < segs.length; j++) {
+        text += segs[j].text;
+        if (text.length < 4 || text === form) continue;
+        if (j === i && segs[i].kind === 'word' && ordinaryWord(segs[i])) continue;
+        const e = ids.get(text)?.[0];
+        if ((e || lexicon.famousMarks.has(text)) && !hits.some(h => h.w.text === text)) hits.push({ w: { text }, e });
+      }
     }
     for (const { w, e } of hits) out.identities.push(e ? { match: 'segment', key: w.text, label: e.label, qid: e.qid, sitelinks: e.sitelinks, website: e.website_host } : { match: 'segment', key: w.text, label: w.text, qid: null });
     if (hits.length) {

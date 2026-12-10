@@ -8,7 +8,7 @@
 
 import { DIVE_VERSION, createDataSource } from './data.js';
 import { analyzeIdentity } from './identity.js';
-import { Lexicon, analyzeLexical } from './lexical.js';
+import { Lexicon, analyzeLexical, scoringView } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
 import { analyzeCommercial } from './commercial.js';
 import { lookupRegistration, RequestLimiter, registrationHistory, archiveEarliest } from './registration.js';
@@ -43,8 +43,11 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
       const identity = await analyzeIdentity(raw, data);
       if (!identity.label) return { ok: false, version: DIVE_VERSION, identity, generatedAt: now.toISOString() };
       const lexical = await analyzeLexical(identity, data, lexicon);
-      const semantic = await analyzeSemantic(identity, lexical, data);
-      const comparables = await findComparables({ identity, lexical, semantic }, evidence, data, lexicon, { now, profileCache });
+      // Meaning and comparables are built from the structural reading; a brand match is reported,
+      // never used as an input.
+      const structural = scoringView(lexical);
+      const semantic = await analyzeSemantic(identity, structural, data);
+      const comparables = await findComparables({ identity, lexical: structural, semantic }, evidence, data, lexicon, { now, profileCache });
       const market = analyzeMarket(evidence, { identity }, comparables, aggregates);
       const base = { ok: true, version: DIVE_VERSION, dataVersions: engine.dataVersions, generatedAt: now.toISOString(), identity, lexical, semantic, comparables, market, evidence: { state: evidence.state, counts: evidence.counts, meta: evidence.meta }, registration: { state: 'not_requested' }, crossTld: null, usage: null };
       return assemble(base, engine);
@@ -74,7 +77,7 @@ export function assemble(base, engine) {
   const ctx = { ...base };
   ctx.history = registrationHistory(ctx.registration, ctx.comparables?.ownHistory, ctx.archive || null);
   ctx.commercial = analyzeCommercial(ctx.identity, ctx.lexical, ctx.semantic, engine.lexicon.lex, ctx.crossTld);
-  ctx.development = analyzeDevelopment(ctx);
+  ctx.development = analyzeDevelopment({ ...ctx, lexical: scoringView(ctx.lexical) });
   ctx.risk = analyzeRisk(ctx, engine.lexicon.lex);
   ctx.valuation = multidimensionalValuation(ctx, engine.calibration, engine.activation);
   ctx.liquidity = analyzeLiquidity(ctx);

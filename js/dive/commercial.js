@@ -9,6 +9,8 @@
 //         meaning; the engine never names real buyers, never states buying
 //         intent and never estimates purchase probability.
 
+import { scoringView } from './lexical.js';
+
 const TYPE_BUYERS = {
   dictionary_word: ['companies whose product or service is described by the word', 'brand builders seeking a recognisable word'],
   compound: ['businesses whose offer matches the phrase', 'start-ups naming a product or service in that field'],
@@ -21,14 +23,14 @@ const TYPE_BUYERS = {
   letter_string: ['organisations whose name has these initials'],
   numeric: ['businesses using the number as a brand or code'],
   alphanumeric: ['businesses using the letter–number combination as a brand or code'],
-  // A known-name match is an indicator, not a limit on who could use the name: the structural
-  // reading (a coined name) applies, and the known organisation is listed alongside.
-  recognised_mark: ['start-ups and product teams seeking a distinctive coined name', 'the organisation already known by this name (see the brand indicator)'],
   rare_word: ['brands seeking an unusual but real word'],
   multilingual_word: ['businesses serving speakers of the source language'],
 };
 
-export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld = null) {
+export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossTld = null) {
+  // Structural reading for every assessment; the known-name match only adds the organisation as a
+  // listed buyer category and a rights note.
+  const lexical = scoringView(lexicalIn);
   const out = { buyers: [], useCases: [], suitability: {}, breadth: null, strategic: [], brandArchitecture: [], facts: [], interpretations: [], limitations: [] };
 
   // Buyer categories: from linked industries, then from the name's type.
@@ -39,6 +41,7 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
     }
   }
   for (const b of TYPE_BUYERS[lexical.status] || []) out.buyers.push({ category: b, basis: `name type: ${lexical.status.replace(/_/g, ' ')}`, strength: 'structural' });
+  if (lexicalIn.recognised?.some(r => r.type === 'famous_mark')) out.buyers.push({ category: 'the organisation already known by this name (see the brand indicator)', basis: 'known commercial identity (indicator only)', strength: 'structural' });
   const seen = new Set();
   out.buyers = out.buyers.filter(b => !seen.has(b.category) && seen.add(b.category));
 
@@ -77,7 +80,7 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
   })();
   // A known commercial identity is reported beside the suitability reading and never lowers it:
   // whether a use conflicts depends on the field and manner of use, which the engine cannot judge.
-  const knownName = lexical.recognised?.some(r => r.type === 'famous_mark');
+  const knownName = lexicalIn.recognised?.some(r => r.type === 'famous_mark');
   if (knownName) for (const x of [business, product]) x.rightsNote = 'The name matches a known commercial identity: check trademark rights for the intended use (indicator only; it does not change this reading).';
   out.suitability = { business, product, institutional };
 
@@ -85,7 +88,7 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
   const nInd = semantic.industries.length;
   out.breadth = nInd >= 3 ? { level: 'broad', reason: `${nInd} linked industries` }
     : nInd >= 1 ? { level: semantic.breadth?.level === 'multi-industry' ? 'moderate' : 'focused', reason: `${nInd} linked industr${nInd === 1 ? 'y' : 'ies'}` }
-      : ['invented_pronounceable', 'dictionary_word', 'recognised_mark'].includes(lexical.status) && semantic.specificity?.level !== 'specific'
+      : ['invented_pronounceable', 'dictionary_word'].includes(lexical.status) && semantic.specificity?.level !== 'specific'
         ? { level: 'open', reason: 'no fixed industry: any business could adopt it' }
         : semantic.specificity?.level === 'specific'
           ? { level: 'narrow', reason: 'a specific meaning that no listed industry covers' }
@@ -107,7 +110,7 @@ export function analyzeCommercial(identity, lexical, semantic, lexicon, crossTld
     const headWord = words[words.length - 1];
     if (words.length === 1 && identity.length <= 10) out.brandArchitecture.push({ option: `Master brand with descriptive extensions ("${identity.labelUnicode} Labs", "${identity.labelUnicode} Pay")`, basis: 'single short word' });
     if (words.length === 2) out.brandArchitecture.push({ option: `Series built on the head word "${headWord.text}" with different modifiers`, basis: 'two-word phrase with a clear head word' });
-  } else if (['invented_pronounceable', 'recognised_mark'].includes(lexical.status)) {
+  } else if (lexical.status === 'invented_pronounceable') {
     out.brandArchitecture.push({ option: 'Coined master brand: the name carries no meaning that limits future product lines', basis: 'invented name' });
   }
   out.limitations.push('Buyer categories are reasoned possibilities based on meaning. They are not identified buyers, expressions of interest or purchase probabilities.');

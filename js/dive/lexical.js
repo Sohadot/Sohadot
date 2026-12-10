@@ -158,17 +158,9 @@ export class Lexicon {
     const geo = this.lex.geo.get(word) || null;
     const acronym = this.lex.acronyms.get(word) || null;
     if (!entry && !common && !extended && !multilingual && !given && !surname && !geo && !acronym) {
-      // A coined name known as a commercial identity (five letters or more) is recognised as a
-      // name, so that it can be found inside a longer label. This is checked before an
-      // inflected foreign form, which is only a low-confidence reading.
-      const id = word.length >= 5 ? this.lex.knownIdentities.get(word)?.[0] : null;
-      const curated = word.length >= 5 && this.lex.famousMarks.has(word);
-      if (id || curated) return {
-        word, lemma: word, wordnet: null, common: false, extended: false, multilingual: false,
-        given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0,
-        mark: id ? { label: id.label, qid: id.qid } : { label: word, qid: null },
-        sources: [id ? `known commercial identity (Wikidata ${id.qid})` : 'DIVE famous-marks indicator list'],
-      };
+      // Known commercial names are deliberately not word entries: a brand match is an indicator
+      // added after the structural reading (see analyzeLexical and the risk module), so it can
+      // never change how a name is split, read or scored.
       const form = this.foreignForm(word);
       if (!form) return null;
       const tr = this.lex.translations.get(form) || null;
@@ -319,10 +311,34 @@ function affixRegister(word, lex, suffixOnly = false) {
   return null;
 }
 
-// An entry attests an ordinary word when it has at least one sense that is not only a person or
-// place name ("google" the verb, "oracle" a prophecy; not "nike" the goddess alone).
+// Whether a dictionary entry gives independent evidence of an ordinary word, as opposed to a
+// proper name or a sense that describes the brand itself. A sense counts when:
+//  - it is not a person, place or group sense, or it is one whose gloss is a common description
+//    ("an authoritative person who divines the future"), not a named individual or place
+//    ("United States film maker (1896-1973)");
+//  - the entry is not brand-derived: when its defining sense describes a product, company or
+//    trade name ("a widely used search engine…"), every sense of that entry (the verb "google")
+//    derives from the brand and is not independent ordinary meaning.
+// Senses without a gloss in the bundled shards cannot be checked and count only when their
+// category is not person, place or group. The result is a classification aid, not a legal view.
+// The lexical result as scoring modules must see it: a brand match is an indicator only, so
+// scores, breadth and liquidity are computed from the structural reading of the name.
+export function scoringView(lexical) {
+  return lexical?.structuralStatus && lexical.structuralStatus !== lexical.status ? { ...lexical, status: lexical.structuralStatus } : lexical;
+}
+
+const PROPER_CATS = new Set(['noun.person', 'noun.location', 'noun.group']);
+const BRAND_GLOSS = /\b(search engine|trade ?mark|trade ?name|brand|company|corporation|manufacturer|social network)\b/i;
+const NAMED_GLOSS = /^[A-Z]|\(\d{3,4}[-–]\d{0,4}\)|\b(born|died) \d{3,4}\b/;
 function ordinaryWordEntry(info) {
-  return !!info?.wordnet?.s?.some(x => !['noun.person', 'noun.location'].includes(x[1]));
+  const senses = info?.wordnet?.s || [];
+  const defining = senses.find(x => typeof x[3] === 'string');
+  if (defining && BRAND_GLOSS.test(defining[3])) return false;
+  return senses.some(x => {
+    const gloss = typeof x[3] === 'string' ? x[3] : null;
+    if (!PROPER_CATS.has(x[1])) return true;
+    return !!gloss && !NAMED_GLOSS.test(gloss);
+  });
 }
 
 function rarityOf(info) {
@@ -435,13 +451,6 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   if (acronym && !(whole && (whole.common || whole.wordnet?.f > 0))) {
     result.status = 'acronym';
     result.recognised.push({ type: 'acronym', value: form.toUpperCase(), detail: acronym, source: 'DIVE acronym list' });
-  } else if (famous && !ordinaryWordEntry(whole)) {
-    // Only a name with no ordinary dictionary sense reads primarily as a mark. Absence from the
-    // dictionary is not enough to call a name distinctive: a current word ("meta") is recognised
-    // through the modern-vocabulary list, and the common-English frequency list is not used for
-    // this because it also contains brand names.
-    result.status = 'recognised_mark';
-    result.interpretations.push(`"${form}" has no ordinary dictionary sense in the bundled sources and is known as the name of an organisation or brand.`);
   } else if (/^[a-z]+$/.test(form) && form.length <= 3 && !(whole && (whole.common || whole.wordnet))) {
     result.status = 'letter_string';
     result.interpretations.push(`A ${form.length}-letter string; short letter combinations are usually read as initials (${form.toUpperCase()}).`);
@@ -475,6 +484,18 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     } else {
       result.status = 'unpronounceable_string';
     }
+  }
+  // A brand match never changes how the name is analysed or scored: the structural reading is
+  // kept in structuralStatus and later modules score from it. Only a name with no independent
+  // ordinary dictionary sense is presented primarily as a mark. Absence from the dictionary alone
+  // is not enough to call a name distinctive: current words ("meta") are recognised through the
+  // modern-vocabulary list, and the common-English frequency list is not used for this because it
+  // also contains brand names.
+  result.structuralStatus = result.status;
+  const ordinaryWhole = ordinaryWordEntry(whole);
+  if (famous && !ordinaryWhole && result.status !== 'acronym') {
+    result.status = 'recognised_mark';
+    result.interpretations.push(`"${form}" has no independent ordinary dictionary sense in the bundled sources and is known as the name of an organisation or brand.`);
   }
   if (form.length <= 3 && /^[a-z]+$/.test(form)) {
     result.recognised.push({ type: 'short_name', value: `${form.length}-letter name`, detail: 'Very short names form a distinct market segment', source: 'character analysis' });
@@ -512,7 +533,10 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     result.recognised.push(id
       ? { type: 'famous_mark', value: form, detail: `matches the commercial identity "${id.label}"`, source: `Wikidata ${id.qid}` }
       : { type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
-    if (result.status !== 'recognised_mark') result.interpretations.push(`"${form}" is an ordinary word and also the name of ${id ? `"${id.label}"` : 'a widely known commercial mark'}; the match is reported as an indicator and does not change the reading of the word.`);
+    const owner = id ? `"${id.label}"` : 'a widely known commercial mark';
+    if (result.status !== 'recognised_mark') result.interpretations.push(ordinaryWhole
+      ? `"${form}" is an ordinary word and also the name of ${owner}; the match is reported as an indicator and does not change the reading of the word.`
+      : `"${form}" is also the name of ${owner}; the match is reported as an indicator and does not change how the name is read or scored.`);
   }
 
   // Ambiguity: alternative full readings or senses across unrelated categories.
