@@ -1,17 +1,14 @@
 User-agent: *
 Allow: /
 
-# Block non-essential paths
+# Build and maintenance tooling, not content
 Disallow: /scripts/
-Disallow: /data/
 Disallow: /.github/
 Disallow: /cdn-cgi/
 
-# Allow important pages explicitly
-Allow: /valuation.html
-Allow: /keywords.html
-Allow: /dropping.html
-Allow: /knowledge-base.html
+# /data/ holds the public datasets and the valuation engine's reference data
+# (listed in /llms.txt). They are public by design and may be crawled and cited.
+Allow: /data/
 
 # Sitemap
 Sitemap: https://sohadot.com/sitemap.xml
