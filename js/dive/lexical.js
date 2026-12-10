@@ -341,6 +341,25 @@ function ordinaryWordEntry(info) {
   });
 }
 
+// A word whose defining dictionary sense is a named individual or place ("otis": the inventor
+// Elisha Otis), that is not in the common-English list and has no corpus frequency, is read
+// mainly as a proper name: its rarer common senses (a bird genus) do not make it a clear word.
+// Senses that make an eponym a specialist term in its own right: the Pitot tube, the Fahrenheit
+// scale, the venturi, the ohm. Taxonomic genus senses (noun.animal, noun.plant) are Latin labels,
+// not terms in ordinary or technical use, so they do not count.
+const TERM_CATS = new Set(['noun.artifact', 'noun.quantity', 'noun.phenomenon', 'noun.process', 'noun.cognition', 'adj.pert']);
+const escapeRe = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function nameLed(info, word) {
+  if (!info?.wordnet || info.common || info.frequency > 0 || info.geo) return false;
+  const [d, ...rest] = info.wordnet.s || [];
+  if (!d || !PROPER_CATS.has(d[1]) || typeof d[3] !== 'string' || !NAMED_GLOSS.test(d[3])) return false;
+  // A person known for a term carrying their name ("for whom the Pitot tube was named",
+  // "developed the Geiger counter") is the origin of a direct specialist term, not just a name.
+  if (word && new RegExp(`\\b${escapeRe(word)}\\b`, 'i').test(d[3])) return false;
+  if (/\b(named|after whom)\b/i.test(d[3])) return false;
+  return !rest.some(x => TERM_CATS.has(x[1]));
+}
+
 function rarityOf(info) {
   if (!info) return 'unattested';
   if (info.common) return 'common';
@@ -401,7 +420,14 @@ export async function analyzeLexical(identity, data, lexicon = null) {
       const top = segs[0];
       top.segments.forEach(s => segments.push({ ...s, kind: s.connector ? 'connector' : s.info ? 'word' : 'unknown' }));
       const topScore = phraseScore(top.segments, lex);
+      // An alternative that only splits a word of the chosen reading into a word and a fragment
+      // with no dictionary entry ("roofing" → "roof" + "ing") is not a competing reading.
+      const topCuts = new Set(); { let k = 0; for (const x of top.segments) topCuts.add(k += x.text.length); }
+      const splitsOff = alt => { let k = 0, extra = false; for (const x of alt.segments) { k += x.text.length; if (!topCuts.has(k)) extra = true; } return extra
+        && [...topCuts].every(c => { let m = 0; return alt.segments.some(x => (m += x.text.length) === c); })
+        && alt.segments.some(x => !top.segments.some(t => t.text === x.text) && !x.info?.wordnet && !lex.functionWords?.has(x.text)); };
       for (const alt of segs.slice(1)) {
+        if (splitsOff(alt)) continue;
         const fullyKnown = alt.segments.every(s => s.info);
         if (fullyKnown && Math.abs(alt.cost - top.cost) <= 0.7 && alt.segments.length > 0) {
           alternatives.push(alt.segments.map(s => s.text));
@@ -507,7 +533,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     result.register = registerOf(whole, lex);
     result.rarity = rarityOf(whole);
   } else if (knownWords.length) {
-    const regs = knownWords.filter(s => !s.common || s.acronym).map(s => s.register).filter(r => r && r !== 'general');
+    const regs = knownWords.filter(s => (!s.common || s.acronym) && !s.nameLed).map(s => s.register).filter(r => r && r !== 'general');
     result.register = regs.length ? { register: regs[0], basis: `segment "${knownWords.find(s => s.register === regs[0]).text}"`, topics: [] } : { register: 'general', basis: 'segments carry no specialist topic', topics: [] };
     result.rarity = 'compound';
   } else {
@@ -691,7 +717,7 @@ function describeSegment(s, lex) {
     text: s.text, kind: 'word', lemma: info.lemma, alternative: info.alternative || null,
     common: info.common, wordnet: !!info.wordnet, extended: info.extended, multilingual: info.multilingual, mark: info.mark || null,
     inflected: !!info.inflected, translation: info.translation || null, translationAvailable: info.translationAvailable || null, foreignListed: !!info.foreignListed, given: info.given, surname: info.surname, geo: info.geo, acronym: info.acronym,
-    frequency: info.frequency,
+    frequency: info.frequency, nameLed: nameLed(info, s.text),
     senses: info.wordnet ? info.wordnet.s.map(x => ({ pos: x[0], lexname: x[1], topics: x[2], gloss: x[3] || null })) : [],
     // Every part of speech the word can take (WordNet), not only that of its leading sense.
     posAll: info.wordnet ? [...(info.wordnet.p || [...new Set(info.wordnet.s.map(x => x[0]))].join(''))] : [],

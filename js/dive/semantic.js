@@ -71,6 +71,7 @@ export async function analyzeSemantic(identity, lexical, data) {
   };
   for (const w of words) {
     if (w.functionWord) continue; // an article or preposition carries no industry
+    if (w.nameLed) continue; // a word read mainly as a proper name ("otis") does not place the name in an industry
     let direct = false;
     for (const key of new Set([w.text, w.lemma])) {
       for (const id of lex.keywordIndex.get(key) || []) { add(id, w.text, `"${key}" is an industry term`, 'direct'); direct = true; }
@@ -151,6 +152,7 @@ export async function analyzeSemantic(identity, lexical, data) {
   else if (lexical.ambiguity?.ambiguous) out.clarity = { level: 'ambiguous', reason: `alternative readings: ${lexical.ambiguity.readings.map(r => `"${r}"`).join(', ')}` };
   else if (words.every(w => !w.senses.length && !w.functionWord && !w.acronym && !w.geo && !w.given && !w.surname && !w.translation && !lex.keywordIndex.has(w.text))) out.clarity = { level: 'obscure', reason: 'attested in a word list, but no definition is available in the bundled dictionary' };
   else if (unknown) out.clarity = { level: 'partial', reason: 'part of the name is not a recognised word' };
+  else if (words.some(w => w.nameLed)) out.clarity = { level: 'partial', reason: `${words.filter(w => w.nameLed).map(w => `"${w.text}"`).join(', ')} is known mainly as a proper name, not as an ordinary word` };
   else if (words.length === 1 && head?.senses.length >= 2 && new Set(head.senses.map(s => s.lexname)).size >= 2 && !head.common) out.clarity = { level: 'ambiguous', reason: 'several unrelated dictionary senses' };
   else out.clarity = { level: 'clear', reason: words.length > 1 ? 'every part is a recognised word' : 'a recognised single word' };
 
@@ -182,7 +184,12 @@ export async function analyzeSemantic(identity, lexical, data) {
     else if (can[can.length - 1].has('n') && can.slice(0, -1).every(isMod)) { level = 'coherent'; reason = 'modifier + noun phrase'; }
     else if (can[0].has('v') && can[can.length - 1].has('n')) { level = 'coherent'; reason = 'verb + object phrase'; }
     else { level = 'loose'; reason = 'the words do not form a standard phrase pattern'; }
-    out.coherence = { level, reason, pattern: poss.join('+') };
+    // Whether the pattern also holds with each word's leading part of speech; when it holds only
+    // through a rarer one ("do" as a noun, a party), the phrase is valid but not the natural reading.
+    const lead = words.map((w, i) => w.senses.length && !w.functionWord ? new Set([w.senses[0].pos]) : can[i]);
+    const leadOk = (lead[lead.length - 1].has('n') && lead.slice(0, -1).every(isMod)) || (lead[0].has('v') && lead[lead.length - 1].has('n'));
+    out.coherence = { level, reason, pattern: poss.join('+'), viaSecondary: level === 'coherent' && !leadOk };
+    if (out.coherence.viaSecondary) out.coherence.reason += ' (only through a less common part of speech of one word)';
   }
 
   // Extension compatibility.
