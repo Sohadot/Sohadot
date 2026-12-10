@@ -1,5 +1,5 @@
 /* Sohadot AEC-UAT-ENG-001 private collection service.
- * Public writes: consent + Cloudflare Turnstile + strict schema + origin check.
+ * Public writes: single-use invitation + consent + Cloudflare Turnstile + strict schema + origin check.
  * Admin reads: Cloudflare Access RS256 JWT verified server-side; no public read.
  * No IP, email, token, or challenge data stored. Separate D1 from Hoax.ai.
  */
@@ -20,7 +20,22 @@ const fixedOrigin="https://sohadot.com";
 // Server-side kill switch, independent of the static page: collection runs only when the
 // operator sets COLLECTION_ENABLED to the exact string "true". Any other value stops writes.
 const collecting=env=>env.COLLECTION_ENABLED==="true";
+// Where the operator reads responses. "access": the /admin dashboard behind Cloudflare Access,
+// verified here as well. "d1-console": no web dashboard at all; every /admin path answers 404 and
+// responses are read only from the authenticated Cloudflare D1 console or wrangler. Anything else
+// (including unset) keeps the service not ready, so a forgotten setting fails closed.
+const adminMode=env=>env.ADMIN_READS==="access"||env.ADMIN_READS==="d1-console"?env.ADMIN_READS:null;
+const accessConfigured=env=>!!(env.ACCESS_TEAM_DOMAIN&&/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN)&&env.ACCESS_AUD);
+const adminReady=env=>adminMode(env)==="d1-console"||(adminMode(env)==="access"&&accessConfigured(env));
 const maxBody=9000;
+// Invitation-only: each participant receives a single-use code (128 random bits, base64url).
+// Only its SHA-256 hash is stored, so a database read does not reveal usable codes. A code is
+// consumed in the same transaction that stores the evaluation, so it can never save two.
+const inviteFormat=/^[A-Za-z0-9_-]{22,64}$/;
+async function inviteHash(code){
+ const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code));
+ return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,"0")).join("");
+}
 const noCache={"Cache-Control":"no-store, max-age=0","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY"};
 function cors(origin){return origin===fixedOrigin?{"Access-Control-Allow-Origin":fixedOrigin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Access-Control-Max-Age":"300","Vary":"Origin"}:{};}
 function json(x,status=200,origin){return new Response(JSON.stringify(x),{status,headers:{"Content-Type":"application/json; charset=utf-8",...noCache,...cors(origin)}});}
@@ -159,6 +174,7 @@ export default{
  async fetch(req,env){
   const url=new URL(req.url),path=url.pathname,origin=req.headers.get("Origin");
   if(path.startsWith("/admin")){
+   if(adminMode(env)!=="access")return fail("Not found",404);
    if(req.method!=="GET")return fail("Method not allowed",405);
    if(!env.DB||!await authorized(req,env))return fail("Unauthorized",401);
    if(path==="/admin"||path==="/admin/"){
@@ -193,7 +209,7 @@ export default{
    return fail("Not found",404);
   }
   if(path==="/v1/status"&&req.method==="GET"){
-   const ready=!!(collecting(env)&&env.DB&&env.TURNSTILE_SECRET&&env.TURNSTILE_SITE_KEY&&env.FRONTEND_ORIGIN===fixedOrigin&&env.ACCESS_TEAM_DOMAIN&&/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN)&&env.ACCESS_AUD);
+   const ready=!!(collecting(env)&&env.DB&&env.TURNSTILE_SECRET&&env.TURNSTILE_SITE_KEY&&env.FRONTEND_ORIGIN===fixedOrigin&&adminReady(env));
    return json({ready,site_key:ready?env.TURNSTILE_SITE_KEY:null,action:"aec_engineering_eval"},ready?200:503,origin);
   }
   if(path!=="/v1/evaluations")return fail("Not found",404,origin);
@@ -201,25 +217,47 @@ export default{
   if(req.method!=="POST")return fail("Method not allowed",405,origin);
   if(origin!==fixedOrigin)return fail("Forbidden origin",403);
   if(!collecting(env))return fail("Collection is not active",503,origin);
-  if(!env.DB||!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY||env.FRONTEND_ORIGIN!==fixedOrigin||!(env.ACCESS_TEAM_DOMAIN&&/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN)&&env.ACCESS_AUD))return fail("Not configured",503,origin);
+  if(!env.DB||!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY||env.FRONTEND_ORIGIN!==fixedOrigin||!adminReady(env))return fail("Not configured",503,origin);
   let body;try{body=await parseRequest(req);}catch(_){return fail("Invalid request",400,origin);}
-  if(!requireKeys(body,["submission_id","consent","consent_version","turnstile_token","report"])||
+  if(!requireKeys(body,["submission_id","consent","consent_version","invitation","turnstile_token","report"])||
    !uuid.test(body.submission_id||"")||body.consent!==true||body.consent_version!=="2026-12-10")return fail("Consent or receipt identifier missing",400,origin);
+  if(typeof body.invitation!=="string"||!inviteFormat.test(body.invitation))return fail("Invitation required",403,origin);
   let normalized;try{normalized=normalize(body.report);}catch(_){return fail("Invalid evaluation answers",400,origin);}
   try{if(!await turnstile(body.turnstile_token,env))return fail("Verification failed",403,origin);}
   catch(_){return fail("Verification temporarily unavailable",503,origin);}
   try{
-   const result=await env.DB.prepare("INSERT OR IGNORE INTO aec_engineering_evaluations (id,consent_version,payload) VALUES (?,?,?)")
-     .bind(body.submission_id,body.consent_version,JSON.stringify(normalized)).run();
-   if(result.meta?.changes===1)return json({saved:true,receipt:body.submission_id},201,origin);
-   // A repeated receipt is confirmed only when it carries the same answers; a different payload
-   // under an existing receipt is refused rather than reported as saved.
-   const prior=await env.DB.prepare("SELECT payload,consent_version FROM aec_engineering_evaluations WHERE id = ?").bind(body.submission_id).first();
-   if(prior&&prior.payload===JSON.stringify(normalized)&&prior.consent_version===body.consent_version)return json({saved:true,receipt:body.submission_id,already_received:true},200,origin);
-   return fail("This receipt identifier was already used for different answers",409,origin);
+   const code=await inviteHash(body.invitation),now=new Date().toISOString(),stored=JSON.stringify(normalized);
+   // One transaction: the invitation is marked used only if this receipt is new, and the
+   // evaluation is stored only if this request just consumed the invitation.
+   const [consumed,inserted]=await env.DB.batch([
+    env.DB.prepare("UPDATE aec_invitations SET used_at = ?, used_by = ? WHERE code_hash = ? AND used_at IS NULL AND expires_at > ? AND NOT EXISTS (SELECT 1 FROM aec_engineering_evaluations WHERE id = ?)")
+     .bind(now,body.submission_id,code,now,body.submission_id),
+    env.DB.prepare("INSERT OR IGNORE INTO aec_engineering_evaluations (id,consent_version,payload) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM aec_invitations WHERE code_hash = ? AND used_by = ? AND used_at = ?)")
+     .bind(body.submission_id,body.consent_version,stored,code,body.submission_id,now)
+   ]);
+   if(consumed.meta?.changes===1&&inserted.meta?.changes===1)return json({saved:true,receipt:body.submission_id},201,origin);
+   const invite=await env.DB.prepare("SELECT used_by FROM aec_invitations WHERE code_hash = ?").bind(code).first();
+   // A retry of the same submission (same invitation, receipt and answers) is confirmed; the same
+   // invitation or receipt with different answers is refused rather than reported as saved.
+   if(invite&&invite.used_by===body.submission_id){
+    const prior=await env.DB.prepare("SELECT payload,consent_version FROM aec_engineering_evaluations WHERE id = ?").bind(body.submission_id).first();
+    if(prior&&prior.payload===stored&&prior.consent_version===body.consent_version)return json({saved:true,receipt:body.submission_id,already_received:true},200,origin);
+    return fail("This receipt identifier was already used for different answers",409,origin);
+   }
+   if(invite&&invite.used_by===null){
+    const taken=await env.DB.prepare("SELECT payload,consent_version FROM aec_engineering_evaluations WHERE id = ?").bind(body.submission_id).first();
+    if(taken)return fail("This receipt identifier was already used for different answers",409,origin);
+   }
+   // Unknown, expired or already used by another submission: the same answer for each, so the
+   // reply does not reveal which codes exist.
+   return fail("This invitation is not valid, has expired or was already used",403,origin);
   }catch(_){return fail("Unable to save evaluation",503,origin);}
  },
  async scheduled(_event,env,ctx){
-  if(env.DB)ctx.waitUntil(env.DB.prepare("DELETE FROM aec_engineering_evaluations WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-90 days')").run());
+  if(env.DB)ctx.waitUntil(env.DB.batch([
+   env.DB.prepare("DELETE FROM aec_engineering_evaluations WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-90 days')"),
+   // Invitation hashes go too once expired for 90 days, so no link to a receipt outlives it.
+   env.DB.prepare("DELETE FROM aec_invitations WHERE expires_at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-90 days')")
+  ]));
  }
 };

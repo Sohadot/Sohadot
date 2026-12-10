@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker,{resetKeyCache} from "../worker.mjs";
+import {createHash} from "node:crypto";
+import {issue} from "../issue-invitations.mjs";
 
 const host="https://aec-evaluation.sohadot.com",origin="https://sohadot.com";
 const id="27b2ea5b-4e7f-4f15-9cda-08cdfcf52ad9";
@@ -24,24 +26,38 @@ function report(){
    records_examined_by_sohadot:false,transmission:"Storage requires separate voluntary consent."}
  };
 }
-function payload(overrides={}){return {submission_id:id,consent:true,consent_version:"2026-12-10",turnstile_token:"valid-turnstile-token",report:report(),...overrides};}
+const invite="synthetic-invite-code-0001";
+const hash=c=>createHash("sha256").update(c).digest("hex");
+function payload(overrides={}){return {submission_id:id,consent:true,consent_version:"2026-12-10",invitation:invite,turnstile_token:"valid-turnstile-token",report:report(),...overrides};}
 function post(b=payload(),from=origin){
  return new Request(host+"/v1/evaluations",{method:"POST",headers:{"Content-Type":"application/json",Origin:from},body:JSON.stringify(b)});
 }
 class MemoryDB{
- constructor(){this.rows=new Map();this.statements=[];}
+ // Synthetic stand-in for D1: evaluations and invitations, with batch() run as one unit.
+ constructor(invites=[[invite,"2099-01-01T00:00:00.000Z"]]){
+  this.rows=new Map();this.invites=new Map(invites.map(([c,exp])=>[hash(c),{expires_at:exp,used_at:null,used_by:null}]));this.statements=[];
+ }
+ async batch(stmts){const snapshot=[new Map(this.rows),new Map([...this.invites].map(([k,v])=>[k,{...v}]))];
+  try{const out=[];for(const s of stmts)out.push(await s.run());return out;}catch(e){[this.rows,this.invites]=snapshot;throw e;}}
  prepare(sql){
   const db=this;
   function binder(args){
    return {
     async run(){
+     if(sql.startsWith("UPDATE aec_invitations")){
+      const [now,by,code,now2,rid]=args,inv=db.invites.get(code);
+      if(!inv||inv.used_at!==null||!(inv.expires_at>now2)||db.rows.has(rid))return {meta:{changes:0}};
+      inv.used_at=now;inv.used_by=by;return {meta:{changes:1}};
+     }
      if(sql.includes("INSERT OR IGNORE")){
-      if(db.rows.has(args[0]))return {meta:{changes:0}};
-      db.rows.set(args[0],{id:args[0],consent_version:args[1],payload:args[2],created_at:"2026-11-12T09:00:00.000Z"});
+      const [rid,cv,payload,code,by,at]=args,inv=db.invites.get(code);
+      if(!inv||inv.used_by!==by||inv.used_at!==at||db.rows.has(rid))return {meta:{changes:0}};
+      db.rows.set(rid,{id:rid,consent_version:cv,payload,created_at:"2026-11-12T09:00:00.000Z"});
       return {meta:{changes:1}};
      }
-     if(sql.includes("DELETE FROM")){
-      db.rows.clear();return {meta:{changes:1}};
+     if(sql.includes("DELETE FROM aec_engineering_evaluations")){db.rows.clear();return {meta:{changes:1}};}
+     if(sql.includes("DELETE FROM aec_invitations")){
+      for(const [k,v] of db.invites)if(v.expires_at<"2026-01-01")db.invites.delete(k);return {meta:{changes:1}};
      }
      throw Error("Unexpected SQL run: "+sql);
     },
@@ -56,6 +72,7 @@ class MemoryDB{
        professional_yes:vals.filter(r=>r.evaluation.professional_intent==="yes").length,
        professional_conditional:vals.filter(r=>r.evaluation.professional_intent==="with_improvements").length};
      }
+     if(sql.includes("SELECT used_by FROM aec_invitations")){const inv=db.invites.get(args[0]);return inv?{used_by:inv.used_by}:null;}
      if(sql.includes("SELECT payload,consent_version"))return db.rows.get(args[0])||null;
      if(sql.includes("count(*)"))return {total:db.rows.size};
      throw Error("Unexpected SQL first: "+sql);
@@ -71,7 +88,7 @@ class MemoryDB{
  }
 }
 function env(db=new MemoryDB()){return {DB:db,FRONTEND_ORIGIN:origin,TURNSTILE_SITE_KEY:"0x4AAAAABCDEF000000000000000",TURNSTILE_SECRET:"private-test-secret",
- ACCESS_TEAM_DOMAIN:"test.cloudflareaccess.com",ACCESS_AUD:"aec-access-aud-test",COLLECTION_ENABLED:"true"};}
+ ACCESS_TEAM_DOMAIN:"test.cloudflareaccess.com",ACCESS_AUD:"aec-access-aud-test",ADMIN_READS:"access",COLLECTION_ENABLED:"true"};}
 async function withFetch(callback,options={}){
  const original=globalThis.fetch;
  resetKeyCache();
@@ -286,4 +303,85 @@ test("Access signing keys are cached and refetched once for an unknown key id",a
    assert.equal((await worker.fetch(new Request(host+"/admin/api/overview",{headers:{"Cf-Access-Jwt-Assertion":a.jwt}}),e)).status,401);
   }finally{Date.now=realNow;}
  },opts);
+});
+
+test("storing requires a valid single-use invitation; the reply does not say which check failed",async()=>{
+ await withFetch(async()=>{
+  for(const bad of [undefined,"","short","has spaces in it xxxxxxxxxxx","x".repeat(65)]){
+   const e=env(),b=payload();if(bad===undefined)delete b.invitation;else b.invitation=bad;
+   const r=await worker.fetch(post(b),e);
+   assert.ok([400,403].includes(r.status),String(bad));assert.equal(e.DB.rows.size,0);
+  }
+  // Well-formed but unknown, and expired: the same refusal, nothing stored.
+  for(const db of [new MemoryDB([]),new MemoryDB([[invite,"2020-01-01T00:00:00.000Z"]])]){
+   const e=env(db),r=await worker.fetch(post(),e);
+   assert.equal(r.status,403);assert.match((await r.json()).error,/not valid, has expired or was already used/);
+   assert.equal(e.DB.rows.size,0);
+  }
+ });
+});
+test("an invitation stores one evaluation: replay of the same submission is confirmed, a second one is refused",async()=>{
+ const e=env();
+ await withFetch(async()=>{
+  assert.equal((await worker.fetch(post(),e)).status,201);
+  assert.equal(e.DB.invites.get(hash(invite)).used_by,id);
+  const replay=await worker.fetch(post(),e);
+  assert.equal(replay.status,200);assert.equal((await replay.json()).already_received,true);
+  // The same invitation with a new receipt: refused, the first evaluation untouched.
+  const other=payload({submission_id:"0f1e2d3c-4b5a-4968-8776-655443322110"});
+  const r=await worker.fetch(post(other),e);
+  assert.equal(r.status,403);assert.equal(e.DB.rows.size,1);
+  // The same invitation and receipt with changed answers: refused as a conflict.
+  const changed=payload();changed.report.evaluation.professional_intent="no";
+  assert.equal((await worker.fetch(post(changed),e)).status,409);
+  assert.equal(JSON.parse(e.DB.rows.get(id).payload).evaluation.professional_intent,"with_improvements");
+ });
+});
+test("a receipt already stored under another invitation is not reported as saved and spends no invitation",async()=>{
+ const second="synthetic-invite-code-0002";
+ const e=env(new MemoryDB([[invite,"2099-01-01T00:00:00.000Z"],[second,"2099-01-01T00:00:00.000Z"]]));
+ await withFetch(async()=>{
+  assert.equal((await worker.fetch(post(),e)).status,201);
+  const r=await worker.fetch(post(payload({invitation:second})),e);
+  assert.ok([403,409].includes(r.status));
+  assert.equal(e.DB.invites.get(hash(second)).used_by,null,"the second invitation is still unused");
+ });
+});
+test("the database never holds a usable invitation code, and admin views never show invitations",async()=>{
+ const e=env();
+ await withFetch(async()=>{
+  await worker.fetch(post(),e);
+  const everything=JSON.stringify([...e.DB.rows.values()])+JSON.stringify([...e.DB.invites.keys()]);
+  assert.equal(everything.includes(invite),false);
+  assert.ok(e.DB.statements.filter(q=>/aec_invitations/.test(q)).every(q=>!/^SELECT \*/.test(q)));
+ });
+ assert.equal(/aec_invitations/.test(String(worker.fetch).split('path.startsWith("/admin")')[1]?.split('path==="/v1/status"')[0]||""),false,"admin routes do not read invitations");
+});
+test("issued invitations are 128-bit codes and only their hashes reach the SQL file",()=>{
+ const {codes,links,sql,expires}=issue(3,30,new Date("2026-12-10T00:00:00Z"));
+ assert.equal(codes.length,3);assert.equal(new Set(codes).size,3);
+ for(const c of codes){assert.match(c,/^[A-Za-z0-9_-]{22}$/);assert.equal(sql.includes(c),false);assert.ok(sql.includes(hash(c)));}
+ assert.ok(links.every(l=>/^https:\/\/sohadot\.com\/validation\/aec-engineering\/#invite=/.test(l)));
+ assert.equal(expires,"2027-01-09T00:00:00.000Z");
+ assert.throws(()=>issue(0,30));assert.throws(()=>issue(5,365));
+});
+
+test("admin reads mode must be chosen explicitly; console mode serves no web dashboard",async()=>{
+ await withFetch(async()=>{
+  for(const mode of [undefined,"","none","ACCESS"]){
+   const e={...env(),ADMIN_READS:mode};
+   const st=await worker.fetch(new Request(host+"/v1/status",{headers:{Origin:origin}}),e);
+   assert.equal((await st.json()).ready,false,String(mode));
+   assert.equal((await worker.fetch(post(),e)).status,503);assert.equal(e.DB.rows.size,0);
+  }
+  // "access" without Access settings is not ready either.
+  const noAccess={...env(),ACCESS_TEAM_DOMAIN:undefined};
+  assert.equal((await (await worker.fetch(new Request(host+"/v1/status",{headers:{Origin:origin}}),noAccess)).json()).ready,false);
+  // "d1-console": ready without Access, and every admin path is absent.
+  const c={...env(),ADMIN_READS:"d1-console",ACCESS_TEAM_DOMAIN:undefined,ACCESS_AUD:undefined};
+  assert.equal((await (await worker.fetch(new Request(host+"/v1/status",{headers:{Origin:origin}}),c)).json()).ready,true);
+  for(const p of ["/admin","/admin/","/admin/api/overview","/admin/api/reviews?limit=5"])
+   assert.equal((await worker.fetch(new Request(host+p,{headers:{"Cf-Access-Jwt-Assertion":"x"}}),c)).status,404,p);
+  assert.equal((await worker.fetch(post(),c)).status,201);
+ });
 });

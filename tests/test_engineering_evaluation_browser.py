@@ -199,6 +199,9 @@ class EngineeringEvaluationBrowserTest(unittest.TestCase):
         self.page.route("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
                         lambda route: route.fulfill(status=200,
                             content_type="application/javascript", body=mock_turnstile))
+        # Opened from a synthetic invitation link; the code is removed from the address bar at once.
+        self.page.goto(self.url + "#invite=synthetic-invite-code-0001", wait_until="networkidle")
+        self.assertNotIn("invite", self.page.url)
 
         self.choose("role", "electrical_engineering")
         self.choose("prior_exposure", "no")
@@ -228,8 +231,32 @@ class EngineeringEvaluationBrowserTest(unittest.TestCase):
         self.assertEqual(row["report"]["protocol"], "AEC-UAT-ENG-001")
         self.assertEqual(row["report"]["tasks"]["formal_acceptance_rc12"]["completion"], "partial")
         self.assertEqual(row["turnstile_token"], "synthetic-challenge-token")
+        self.assertEqual(row["invitation"], "synthetic-invite-code-0001")
         self.assertIn(row["submission_id"], self.page.locator("#submission-status").inner_text())
         self.assertTrue(self.page.locator("#submit-review").is_disabled())
+        self.assertEqual(self.errors, [])
+
+    def test_without_an_invitation_nothing_is_sent(self):
+        contacted = []
+        self.page.route("https://aec-evaluation.sohadot.com/**", lambda route: (contacted.append(route.request.url), route.abort()))
+        self.choose("role", "electrical_engineering")
+        self.choose("prior_exposure", "no")
+        self.next(0)
+        self.choose("power_completion", "completed")
+        self.next(1)
+        self.choose("acceptance_completion", "partial")
+        self.choose("acceptance_distinction", "clear")
+        self.next(2)
+        self.choose("access_completion", "completed")
+        self.choose("access_boundary", "yes")
+        self.next(3)
+        self.choose("issue_flag", "no")
+        self.choose("professional_intent", "with_improvements")
+        self.next(4)
+        self.page.locator("#submission-consent").check()
+        self.page.locator("#submit-review").click()
+        self.assertIn("by invitation only", self.page.locator("#submission-status").inner_text())
+        self.assertEqual(contacted, [])
         self.assertEqual(self.errors, [])
 
     def test_mobile_layout_and_fresh_reload(self):

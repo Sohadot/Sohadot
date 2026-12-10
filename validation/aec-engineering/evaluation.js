@@ -12,6 +12,15 @@
   let submissionId=null;
   let submitting=false;
   let challengeWidget=null;
+  // Invitation-only: the single-use code arrives in the link's fragment (#invite=…), which the
+  // browser never sends to any server. It is kept in memory for this tab only and removed from the
+  // address bar at once, so it is not left in history, bookmarks or a shared screenshot.
+  let invitation=null;
+  {
+    const m=/^#invite=([A-Za-z0-9_-]{22,64})$/.exec(location.hash||"");
+    if(m)invitation=m[1];
+    if(location.hash)history.replaceState(null,"",location.pathname+location.search);
+  }
   const selected=name=>{const n=form.querySelector('input[name="'+name+'"]:checked');return n?n.value:null;};
   const note=name=>{const n=form.elements.namedItem(name);return n&&typeof n.value==="string"?n.value.trim():"";};
   function report(){
@@ -200,7 +209,7 @@
     try{
       const payload={
         submission_id:submissionId,consent:true,consent_version:"2026-12-10",
-        turnstile_token:token,report:pendingSnapshot
+        invitation,turnstile_token:token,report:pendingSnapshot
       };
       const response=await fetch(apiOrigin+"/v1/evaluations",{
         method:"POST",mode:"cors",cache:"no-store",
@@ -208,6 +217,11 @@
         body:JSON.stringify(payload)
       });
       const data=await response.json();
+      if(response.status===403&&/invitation/i.test(data.error||"")){
+        submitButton.disabled=true;
+        submissionMessage("Your invitation is not valid, has expired or was already used, so nothing was stored. Download your report instead, or ask for a new invitation.");
+        return;
+      }
       if(response.status===409){
         submitButton.disabled=true;
         submissionMessage("An earlier submission from this tab was already stored with different answers (receipt "+submissionId+"). It was not replaced. Download this report instead, or quote the receipt to request deletion of the stored one.");
@@ -230,6 +244,7 @@
     if(submitting)return;
     if(!consent.checked){submissionMessage("Please review and accept the voluntary data collection terms first.");consent.focus();return;}
     if(current!==5){submissionMessage("Complete the evaluation before submitting.");return;}
+    if(!invitation){submissionMessage("Storing evaluations is by invitation only, and this page was not opened from an invitation link. Nothing was sent. Download or email your report instead.");return;}
     submitButton.disabled=true;submissionMessage("Checking whether secure collection is active…");
     try{
       const configResponse=await fetch("./submission-config.json",{cache:"no-store"});

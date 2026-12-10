@@ -38,7 +38,9 @@ jobs:
           assert db.execute("SELECT count(*) FROM aec_engineering_evaluations").fetchone()[0] == 1
           db.execute("DELETE FROM aec_engineering_evaluations WHERE id=?",("27b2ea5b-4e7f-4f15-9cda-08cdfcf52ad9",))
           assert db.execute("SELECT count(*) FROM aec_engineering_evaluations").fetchone()[0] == 0
-          print("PASS: isolated D1-compatible schema, write and deletion")
+          cols={r[1] for r in db.execute("PRAGMA table_info(aec_invitations)")}
+          assert cols=={"code_hash","expires_at","used_at","used_by"}, cols
+          print("PASS: isolated D1-compatible schema, write and deletion; invitation table holds hashes only")
           PY
 
       - name: Confirm public collection remains disabled until operator activation
@@ -50,5 +52,6 @@ jobs:
           assert c['enabled'] is False and c['apiBase'] is None
           w=Path('aec-evaluation-service/wrangler.toml.example').read_text()
           assert 'COLLECTION_ENABLED = "false"' in w and 'COLLECTION_ENABLED = "true"' not in w
+          assert 'workers_dev = false' in w and 'preview_urls = false' in w, 'no workers.dev or version URL route'
           print('PASS: fail-closed pilot configuration and server-side kill switch off')
           PY
