@@ -166,7 +166,7 @@ function renderCrossTld(r) {
 
 function renderCommercial(r) {
   const c = r.commercial;
-  const suit = Object.entries(c.suitability).map(([k, v]) => `<dt>${esc(k)} naming</dt><dd>${level(v.level)} <span class="dv-src">${esc(v.reasons.join(', '))}</span></dd>`).join('');
+  const suit = Object.entries(c.suitability).map(([k, v]) => `<dt>${esc(k)} naming</dt><dd>${level(v.level)} <span class="dv-src">${esc(v.reasons.join(', '))}</span>${v.rightsNote ? `<div class="dv-src">${esc(v.rightsNote)}</div>` : ''}</dd>`).join('');
   return `<dl class="dv-dl">${suit}<dt>Market breadth</dt><dd>${words(c.breadth.level)} <span class="dv-src">${esc(c.breadth.reason)}</span></dd></dl>
     ${c.buyers.length ? `<div class="dv-label">${kind('interpretation')} Possible buyer categories (not identified buyers)</div>${list(c.buyers, b => `${esc(b.category)} <span class="dv-src">${esc(b.basis)}</span>`)}` : '<p>No buyer category follows from the name\'s meaning.</p>'}
     ${c.useCases.length ? `<div class="dv-label">${kind('interpretation')} Use cases</div>${list(c.useCases, u => `${esc(u.useCase)} <span class="dv-src">${esc(u.basis)}</span>`)}` : ''}

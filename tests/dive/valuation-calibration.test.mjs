@@ -68,7 +68,10 @@ test('confidence is reported per component with a basis', async () => {
 
 test('risk indicators: famous marks (whole words only), regulated terms, homographs', async () => {
   const e = await engine();
-  assert.equal((await e.analyze('google.com')).risk.items[0].level, 'high');
+  // A distinctive known name (no ordinary dictionary sense) is a high indicator; an ordinary word
+  // that is also a company name ("google" the verb) is a caution that depends on use.
+  assert.equal((await e.analyze('facebook.com')).risk.items[0].level, 'high');
+  assert.equal((await e.analyze('google.com')).risk.items[0].level, 'caution');
   assert.ok((await e.analyze('googlemaps.com')).risk.items.some(i => i.category === 'trademark'));
   assert.ok(!(await e.analyze('appleton.com')).risk.items.some(i => i.category === 'trademark'), 'no substring trademark hits');
   assert.ok((await e.analyze('bank.dev')).risk.items.some(i => i.category === 'misleading_terminology'));
@@ -128,7 +131,7 @@ test('brand indicators degrade gracefully when the identity list is missing or n
     assert.match(r.risk.brand.disclaimer, /not trademark clearance/);
   }
   // The curated list still works without the identity list.
-  const g = (await (await createEngine(missing)).analyze('google.com', { now: NOW })).risk.brand;
+  const g = (await (await createEngine(missing)).analyze('facebook.com', { now: NOW })).risk.brand;
   assert.equal(g.identityList.status, 'unavailable');
   assert.equal(g.conflict.level, 'high');
 });

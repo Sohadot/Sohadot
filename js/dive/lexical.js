@@ -132,6 +132,18 @@ export class Lexicon {
         if (be && be.s.length) { entry = be; lemma = base; sources.push(`WordNet (form of "${base}")`); break; }
       }
     }
+    // A current ordinary or technical word missing from WordNet 3.0 ("meta", "app"), or one whose
+    // WordNet senses are unranked and older ("spam" as a canned meat), takes its curated modern
+    // sense first; the WordNet senses are kept after it.
+    const modern = this.lex.modernTerms?.get(word);
+    if (modern && (!entry || !entry.s.length || (!(entry.f > 0) && lemma === word))) {
+      const sense = [modern.pos, modern.lexname, [], modern.gloss];
+      const rest = entry?.s?.length ? entry.s : [];
+      entry = { ...(entry || {}), s: [sense, ...rest], f: entry?.f || 0, p: [...new Set([modern.pos, ...(entry?.p || rest.map(x => x[0]).join(''))])].join(''), modern: true };
+      lemma = word;
+      sources.length = 0;
+      sources.push('DIVE modern-vocabulary list', ...(rest.length ? ['WordNet 3.0 (older senses)'] : []));
+    }
     if (entry && !entry.s.length) entry = null;
     const common = this.english.has(word);
     const extended = this.extended.has(word);
@@ -307,6 +319,12 @@ function affixRegister(word, lex, suffixOnly = false) {
   return null;
 }
 
+// An entry attests an ordinary word when it has at least one sense that is not only a person or
+// place name ("google" the verb, "oracle" a prophecy; not "nike" the goddess alone).
+function ordinaryWordEntry(info) {
+  return !!info?.wordnet?.s?.some(x => !['noun.person', 'noun.location'].includes(x[1]));
+}
+
 function rarityOf(info) {
   if (!info) return 'unattested';
   if (info.common) return 'common';
@@ -417,9 +435,13 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   if (acronym && !(whole && (whole.common || whole.wordnet?.f > 0))) {
     result.status = 'acronym';
     result.recognised.push({ type: 'acronym', value: form.toUpperCase(), detail: acronym, source: 'DIVE acronym list' });
-  } else if (famous && (!whole || !(whole.wordnet?.f > 0))) {
+  } else if (famous && !ordinaryWordEntry(whole)) {
+    // Only a name with no ordinary dictionary sense reads primarily as a mark. Absence from the
+    // dictionary is not enough to call a name distinctive: a current word ("meta") is recognised
+    // through the modern-vocabulary list, and the common-English frequency list is not used for
+    // this because it also contains brand names.
     result.status = 'recognised_mark';
-    result.interpretations.push(`"${form}" is primarily known as the name of an organisation or brand, not as an ordinary word.`);
+    result.interpretations.push(`"${form}" has no ordinary dictionary sense in the bundled sources and is known as the name of an organisation or brand.`);
   } else if (/^[a-z]+$/.test(form) && form.length <= 3 && !(whole && (whole.common || whole.wordnet))) {
     result.status = 'letter_string';
     result.interpretations.push(`A ${form.length}-letter string; short letter combinations are usually read as initials (${form.toUpperCase()}).`);
@@ -490,6 +512,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     result.recognised.push(id
       ? { type: 'famous_mark', value: form, detail: `matches the commercial identity "${id.label}"`, source: `Wikidata ${id.qid}` }
       : { type: 'famous_mark', value: form, detail: 'matches a widely known commercial mark', source: 'DIVE famous-marks indicator list' });
+    if (result.status !== 'recognised_mark') result.interpretations.push(`"${form}" is an ordinary word and also the name of ${id ? `"${id.label}"` : 'a widely known commercial mark'}; the match is reported as an indicator and does not change the reading of the word.`);
   }
 
   // Ambiguity: alternative full readings or senses across unrelated categories.

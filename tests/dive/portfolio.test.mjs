@@ -17,11 +17,11 @@ test('portfolio analysis is local, aggregated and exportable', async () => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = () => { throw new Error('no network'); };
   try {
-    const r = await analyzePortfolio(e, 'paint.com\nlawyers.com\ngoogle.com\nzuno.com\n-bad-.com', { now: NOW });
+    const r = await analyzePortfolio(e, 'paint.com\nlawyers.com\nfacebook.com\nzuno.com\n-bad-.com', { now: NOW });
     assert.equal(r.total, 4);
     assert.equal(r.invalid.length, 1);
     assert.ok(r.distributions.lexical.length && r.distributions.extension[0].key === '.com');
-    assert.equal(r.rows.find(x => x.domain === 'google.com').priority, 'Review first (risk)');
+    assert.equal(r.rows.find(x => x.domain === 'facebook.com').priority, 'Review first (risk)');
     assert.match(r.privacy, /not sent/);
     const csv = portfolioCsv(r);
     assert.match(csv.split('\n')[0], /^domain,ascii,extension/);
