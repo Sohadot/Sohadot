@@ -175,7 +175,7 @@ export function adoptionSummary(results) {
   };
 }
 
-// ---------- Exact-label registration discovery across every extension ----------
+// ---------- Exact-label registration discovery across the inventory of extensions ----------
 //
 // Which other extensions hold the exact same label, irrespective of meaning or suitability.
 // The inventory is every ICANN top-level domain in the Public Suffix List, plus the common
@@ -268,9 +268,8 @@ export function discoveryCoverage(results, inv, stopped = false) {
     notRegistrable: count('not_registrable'), unknown: count('unknown'),
   };
   c.complete = !stopped && c.checked === c.total && c.unknown === 0;
-  const registered = c.confirmed + c.dnsEvidence;
-  c.statement = `Checked ${c.checked} of ${c.total} extensions${stopped ? ' (stopped before the end)' : ''}. `
-    + `Registered: ${registered} (${c.confirmed} confirmed by the registry, ${c.dnsEvidence} from DNS delegation only). `
+  c.statement = `Checked ${c.checked} of the ${c.total} extensions in the inventory${stopped ? ' (stopped before the end)' : ''}. `
+    + `Registered: ${c.confirmed} confirmed by a registry record; ${c.dnsEvidence} more delegated in DNS but not registry-confirmed. `
     + `No registry record: ${c.noRecord}. No DNS delegation: ${c.dnsAbsent}. Could not be determined: ${c.unknown}.`;
   c.limits = [
     c.complete ? 'Every extension in the inventory gave an answer; the inventory itself is the ICANN section of the Public Suffix List plus common co/com/net/org country-code suffixes, not every possible registration suffix.' : 'Coverage is incomplete: unchecked or undetermined extensions say nothing either way.',

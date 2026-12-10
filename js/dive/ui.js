@@ -404,8 +404,13 @@ function overviewExtensions(r) {
   const ct = r.crossTld;
   // After a full discovery, the overview leads with the names registered on other extensions.
   if (r.discovery?.coverage) {
-    const reg = r.discovery.results.filter(x => x.group === 'confirmed' || x.group === 'dns_evidence');
-    return ov('Other extensions', `<p>${reg.length ? `Registered: <span class="dv-ov-ext">${reg.slice(0, 24).map(x => esc(x.domain)).join(', ')}${reg.length > 24 ? ', …' : ''}</span>` : 'Not found registered on any other checked extension.'}</p><p class="dv-src">${esc(r.discovery.coverage.statement)} A missing record is not proof of availability.</p>`, 'fact');
+    const names = xs => `<span class="dv-ov-ext">${xs.slice(0, 24).map(x => esc(x.domain)).join(', ')}${xs.length > 24 ? ', …' : ''}</span>`;
+    const conf = r.discovery.results.filter(x => x.group === 'confirmed');
+    const dns = r.discovery.results.filter(x => x.group === 'dns_evidence');
+    const body = conf.length || dns.length
+      ? `${conf.length ? `<p>Registered (registry record): ${names(conf)}</p>` : ''}${dns.length ? `<p>Delegated in DNS, not confirmed by a registry: ${names(dns)}</p>` : ''}`
+      : '<p>Not found registered on any other checked extension.</p>';
+    return ov('Other extensions', `${body}<p class="dv-src">${esc(r.discovery.coverage.statement)} A missing record is not proof of availability.</p>`, 'fact');
   }
   if (!ct) return '';
   // Grouped by registry answer, so each explanation appears once.
@@ -496,11 +501,11 @@ export async function renderReport(r, exts = []) {
   wireDiscovery();
 }
 
-// ---------- Exact-label discovery on every extension ----------
+// ---------- Exact-label discovery on the listed extensions ----------
 
 const DISCOVERY_GROUPS = [
   ['confirmed', 'Registered (registry record)', 'The registry\'s RDAP service returned a record for this exact name.'],
-  ['dns_evidence', 'Registered (DNS delegation only)', 'No registry record could be read, but the name is delegated in DNS, so it is registered.'],
+  ['dns_evidence', 'Delegated in DNS (not registry-confirmed)', 'No registry record could be read. The name is delegated in DNS, which indicates a registration, but no registry confirmed it.'],
   ['no_record', 'No registry record', 'The registry returned no record. This is not proof of availability: names can be reserved, blocked, premium or restricted.'],
   ['dns_absent', 'No DNS delegation', 'Only DNS could be checked and the name is not delegated. Registered names can exist without DNS, so this says nothing about availability.'],
   ['not_registrable', 'Not registrable', 'Reserved by Internet standards.'],
@@ -511,8 +516,8 @@ let discoveryCtrl = null;
 function renderDiscovery(r, state = null) {
   if (!r?.ok) return '';
   const d = state || r.discovery;
-  const intro = `<p class="method-text">${kind('fact')} Which other extensions hold exactly “${esc(r.identity.label)}”, whatever its meaning. This asks every top-level extension in the Public Suffix List and the common co/com/net/org country suffixes, in batches, from your browser. Registries limit how fast they may be asked, so a full check takes several minutes; registered names appear as they are found, and you can stop at any time.</p>`;
-  const controls = `<div class="dv-actions"><button type="button" class="val-btn" id="dvDiscoverBtn"${d?.running ? ' disabled' : ''}>${d ? 'Check every extension again' : 'Check every extension'}</button>${d?.running ? '<button type="button" class="val-btn dv-secondary" id="dvDiscoverStop">Stop</button>' : ''}<span class="dv-src" id="dvDiscoverProgress" aria-live="polite">${d?.running ? `Checked ${esc(d.checked)} of ${esc(d.total)}…` : ''}</span></div>`;
+  const intro = `<p class="method-text">${kind('fact')} Which other extensions hold exactly “${esc(r.identity.label)}”, whatever its meaning. This asks every top-level extension in the ICANN section of the Public Suffix List snapshot and the common co/com/net/org country suffixes (not every possible registration suffix), in batches, from your browser. Registries limit how fast they may be asked, so a full check takes several minutes; registered names appear as they are found, and you can stop at any time.</p>`;
+  const controls = `<div class="dv-actions"><button type="button" class="val-btn" id="dvDiscoverBtn"${d?.running ? ' disabled' : ''}>${d ? 'Check all listed extensions again' : 'Check all listed extensions'}</button>${d?.running ? '<button type="button" class="val-btn dv-secondary" id="dvDiscoverStop">Stop</button>' : ''}<span class="dv-src" id="dvDiscoverProgress" aria-live="polite">${d?.running ? `Checked ${esc(d.checked)} of ${esc(d.total)}…` : ''}</span></div>`;
   if (!d || (d.running && !d.results?.length)) return intro + controls;
   const results = d.results || [];
   const groups = DISCOVERY_GROUPS.map(([g, title, note]) => {

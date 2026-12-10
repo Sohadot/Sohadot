@@ -330,7 +330,9 @@ test('discovery: every extension in the inventory, independent of meaning, with 
   assert.equal(out.coverage.confirmed, 3);
   assert.equal(out.coverage.dnsEvidence, 1);
   assert.equal(out.coverage.complete, false);
-  assert.match(out.coverage.statement, new RegExp(`Checked ${inv.total} of ${inv.total}`));
+  assert.match(out.coverage.statement, new RegExp(`Checked ${inv.total} of the ${inv.total} extensions in the inventory`));
+  assert.match(out.coverage.statement, /confirmed by a registry record; \d+ more delegated in DNS but not registry-confirmed/);
+  assert.ok(out.coverage.limits.some(l => /not every possible registration suffix|incomplete/.test(l)));
   assert.ok(out.coverage.limits.some(l => /not proof of availability/.test(l)));
   assert.equal(progress.length, inv.total);
   // Requests name only the exact label under each suffix.
