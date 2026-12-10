@@ -23,7 +23,7 @@ import { createEngine } from '../../js/dive/engine.js';
 import { profileDomain, relevance, findComparables } from '../../js/dive/comparables.js';
 import { ownHistoryPairs, temporalSplit, leakageControl, retrievalMetrics, priceMetrics, breakdown, residualQuantiles, evaluateHypotheses, cohenKappa, judgeHypothesis, wilson } from '../../js/dive/validation.js';
 import { normalizePackage, validatePackage } from '../../js/dive/evidence.js';
-import { insideRepo, realPath } from './export_package.mjs';
+import { insideRepo, realPath, writeOwnerOnly } from './export_package.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NOW = new Date('2026-12-09T00:00:00Z');
@@ -36,8 +36,7 @@ function privatePaths(pkgPath, outPath) {
   if (isLink(outPath)) throw new Error('the report path is a symbolic link; refusing to write through it');
 }
 function writePrivate(outPath, obj) {
-  const fd = fs.openSync(outPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0), 0o600);
-  try { fs.writeSync(fd, JSON.stringify(obj, null, 1) + '\n'); } finally { fs.closeSync(fd); }
+  writeOwnerOnly(outPath, JSON.stringify(obj, null, 1) + '\n');
 }
 function readPrivatePackage(pkgPath) {
   const pkg = JSON.parse(fs.readFileSync(realPath(pkgPath), 'utf8'));
