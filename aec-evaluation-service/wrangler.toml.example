@@ -1,0 +1,30 @@
+# Copy locally to wrangler.toml and insert your dedicated private D1 database ID.
+# Do not commit deployed configuration, account identifiers or secrets.
+name = "sohadot-aec-engineering-evaluation"
+main = "worker.mjs"
+compatibility_date = "2026-11-12"
+workers_dev = false
+# Version (preview) URLs are a separate route that would bypass the custom domain, WAF and Access.
+preview_urls = false
+routes = [{ pattern = "aec-evaluation.sohadot.com", custom_domain = true }]
+
+[vars]
+# Server-side kill switch: collection runs only when this is exactly "true". Leave "false"
+# until the separate owner activation approval; set back to "false" to stop writes at once.
+COLLECTION_ENABLED = "false"
+FRONTEND_ORIGIN = "https://sohadot.com"
+TURNSTILE_SITE_KEY = "REPLACE_WITH_PUBLIC_TURNSTILE_SITE_KEY"
+# How operators read responses: "d1-console" (no web dashboard; read in the Cloudflare D1 console)
+# or "access" (the /admin dashboard behind Cloudflare Access). Unset means not ready.
+ADMIN_READS = "d1-console"
+# Only for ADMIN_READS = "access":
+ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM.cloudflareaccess.com"
+ACCESS_AUD = "REPLACE_WITH_ACCESS_APP_AUDIENCE_TAG"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sohadot-aec-engineering-private"
+database_id = "REPLACE_WITH_PRIVATE_D1_DATABASE_UUID"
+
+[triggers]
+crons = ["10 2 * * *"]
