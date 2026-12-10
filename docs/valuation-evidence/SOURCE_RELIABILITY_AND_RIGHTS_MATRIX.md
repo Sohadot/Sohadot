@@ -1,5 +1,7 @@
 # Source Reliability & Data Rights Matrix
 
+> **Note (2026-12-10):** the names of individual records and their sale figures were removed from this document. The record-by-record mapping is kept privately. The classifications and rules are unchanged.
+
 - **Status:** Sprint 1A research reference, revised after independent review (2026-10-09).
 - **Disclaimer:** rights entries are operational classifications for research
   planning, not legal advice. Before any systematic storage, commercial
@@ -17,7 +19,7 @@
 | C | Domain trade press and general press | `REPORTED` when reviewed | Relays party statements and sometimes unnamed sources. Early reports get corrected. |
 | D | Compiled sales databases | Never `REPORTED` on their own | Reuse is usually restricted. Not consulted. |
 | E | Encyclopaedias and lists (e.g. Wikipedia) | Leads only | Repeat figures. Conflicting years are common. |
-| — | Search-engine summaries | Leads only | Can misattribute or misread. In this sprint a summary misread candy.com's consideration ("$1.7M payout"); the reviewed article showed $3M cash plus equity. |
+| — | Search-engine summaries | Leads only | Can misattribute or misread. In this sprint a summary misread one record's consideration; the reviewed article showed a different cash amount plus equity. |
 
 ## Four separate rights
 
@@ -39,18 +41,13 @@ reference before any record can become a calibration candidate.
 ## Sources reviewed in Sprint 1A
 
 Every source below was fetched on 2026-10-09 and its quoted passage checked
-against the raw text. The registry records 45 such passages.
+against the raw text. The registry records 45 such passages. The
+record-by-record mapping of sources to sales is kept privately (2026-12-10).
 
 | Source | Tier | Used for |
 | --- | --- | --- |
-| MicroStrategy 10-Q (Q3 2019), 8-K Ex. 99.1 | A, B | voice.com (VERIFIED) |
-| Amazon 424B3 (2009), Zappos statements | A | clothes.com (VERIFIED) |
-| eHealth 10-Q (Q1 2014) | A | medicare.com (VERIFIED) |
-| QuinStreet 10-K (FY2011) | A | insurance.com (VERIFIED: website business) |
-| WebMediaBrands 8-K Ex. 99.1 (2009) | A | internet.com (VERIFIED: business assets) |
-| Fund.com Inc. 10-Q/A (Q1 2009), 8-K Ex. 99(a) (2008), 10-K (FY2009) | A | fund.com (VERIFIED: 24-domain and trademark bundle) |
-| GetYourDomain.com release on PR Newswire (Feb. 9, 2026) | B | ai.com 2025 (VERIFIED on broker attestation only) |
-| Sedo newsroom release (Feb. 22, 2011) | B | sex.com 2010 (VERIFIED on broker attestation only; domain plus trademarks) |
+| Public-company filings (10-Q, 10-Q/A, 10-K, 8-K and exhibits, 424B3) | A, B | six VERIFIED records, including one website-business acquisition, one business-asset acquisition and one multi-domain and trademark bundle |
+| Broker-of-record press releases | B | two records VERIFIED on broker attestation only (one a domain plus trademarks) |
 | DN Journal, Domain Name Wire, DomainInvesting, TheDomains | C | 16 REPORTED records and corroboration |
 | The Register, TechCrunch, InformationWeek, Fortune, heise, Entrepreneur | C | REPORTED records and corroboration |
 

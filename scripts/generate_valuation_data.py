@@ -27,11 +27,17 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_evidence  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 
-SEED_PATH = DATA_DIR / "valuation_comps_seed.json"
-OUTPUT_PATH = DATA_DIR / "valuation_comps.json"
+# The sales records are not published in this repository: by default both
+# files live in the private evidence directory (see private_evidence.py).
+SEED_PATH = private_evidence.path(private_evidence.SEED)
+OUTPUT_PATH = private_evidence.path(private_evidence.COMPS)
 
 UTC = timezone.utc
 
@@ -177,7 +183,10 @@ def main():
     args = parser.parse_args()
 
     if not args.seed.exists():
-        raise FileNotFoundError(f"Missing file: {args.seed}")
+        raise SystemExit(private_evidence.unavailable_message("generating valuation comps") + f" Missing: {args.seed}")
+    out = args.output.resolve()
+    if out == ROOT or ROOT in out.parents:
+        raise SystemExit(f"Refusing to write sales records inside the repository: {args.output}")
 
     with args.seed.open("r", encoding="utf-8") as f:
         raw = json.load(f)

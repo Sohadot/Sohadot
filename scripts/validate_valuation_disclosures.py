@@ -31,12 +31,15 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import private_evidence  # noqa: E402
 
 UI_PATH = REPO_ROOT / "js" / "valuation-ui.js"
 DIVE_UI_PATH = REPO_ROOT / "js" / "dive" / "ui.js"
 CALIBRATION_PATH = REPO_ROOT / "data" / "dive" / "calibration.json"
 VALUATION_PAGE = REPO_ROOT / "valuation.html"
-COMPS_PATH = REPO_ROOT / "data" / "valuation_comps.json"
+# The retired 2.x comps file is not published; its rules apply to the private copy.
+COMPS_PATH = private_evidence.path(private_evidence.COMPS)
 
 PROVENANCE_DISCLOSURE = (
     "Individual source provenance has not yet been independently verified "
@@ -198,14 +201,19 @@ def main():
     check_page(errors)
     check_dive_ui(errors)
     check_calibration(errors)
-    check_comps(errors)
+    comps_checked = private_evidence.available(private_evidence.COMPS)
+    if comps_checked:
+        check_comps(errors)
 
     if errors:
         for e in errors:
             print(f"FAIL: {e}")
         sys.exit(1)
     print("PASS: valuation disclosures intact — reported-sales language, classification-confidence label, "
-          "experimental-estimate notice, content-based comps timestamp, V3 lookup disclosure and inactive calibration gate")
+          "experimental-estimate notice, V3 lookup disclosure and inactive calibration gate"
+          + ("; private comps file rules" if comps_checked else ""))
+    if not comps_checked:
+        print(private_evidence.unavailable_message("the comps-file disclosure rules"))
 
 
 if __name__ == "__main__":
