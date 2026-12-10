@@ -29,6 +29,11 @@
 //     needs it, and synthetic and real records are never mixed;
 //   * paths are resolved through symbolic links, so a link cannot carry an intake or a
 //     private package into the repository, and an existing link is never written through;
+//   * the package is written to a new owner-only (0600) file created exclusively beside the
+//     target and then renamed over it, so an existing file's wider permissions never carry
+//     over; an existing output that is a hard link, a link or not a regular file is refused;
+//   * diagnostics come only from the records that are exported: a withheld record is never
+//     named or counted, including in link, narrowing and column messages;
 //   * the output is validated with validatePackage(); any error aborts without writing.
 // The summary printed at the end stays on the local console.
 import fs from 'node:fs';
@@ -238,7 +243,47 @@ export function checkPaths({ input, out, target }) {
     if (!within(real, dir) || real === dir || !real.endsWith('.json') || path.dirname(real) !== dir) errors.push('a public package must be written to data/dive/evidence/*.json');
   }
   if (out && isLink(out)) errors.push('the output path is a symbolic link; refusing to write through it');
+  else if (out) errors.push(...existingOutputErrors(out));
   return errors;
+}
+
+// An existing output must be a plain file with one name: writing to a hard link would change
+// every other name for the same data, and a device or directory is never a package.
+export function existingOutputErrors(out) {
+  let st;
+  try { st = fs.lstatSync(out); } catch { return []; }
+  if (st.isSymbolicLink()) return ['the output path is a symbolic link; refusing to write through it'];
+  if (!st.isFile()) return ['the output path exists and is not a regular file'];
+  if (st.nlink > 1) return ['the output path is a hard link to another file; refusing to write to it'];
+  return [];
+}
+
+// Writes the text to a new file created exclusively (O_EXCL, O_NOFOLLOW) with mode 0600 in the
+// target's directory, forces the mode (umask can only narrow it), syncs it, then renames it over
+// the target. The rename replaces the directory entry, so the previous file's permissions and
+// any other names it had are never reused.
+export function writeOwnerOnly(out, text) {
+  const errs = existingOutputErrors(out);
+  if (errs.length) throw new Error(errs[0]);
+  const dir = path.dirname(path.resolve(out));
+  const tmp = path.join(dir, `.${path.basename(out)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW || 0);
+  const fd = fs.openSync(tmp, flags, 0o600);
+  try {
+    fs.fchmodSync(fd, 0o600);
+    fs.writeSync(fd, text);
+    fs.fsyncSync(fd);
+  } catch (e) {
+    fs.closeSync(fd); fs.rmSync(tmp, { force: true }); throw e;
+  }
+  fs.closeSync(fd);
+  try {
+    const again = existingOutputErrors(out); // re-check just before replacing
+    if (again.length) throw new Error(again[0]);
+    fs.renameSync(tmp, out);
+  } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  const st = fs.lstatSync(out);
+  if (!st.isFile() || st.nlink !== 1 || (st.mode & 0o077)) throw new Error('the written package is not an owner-only regular file');
 }
 
 function arg(name) {
@@ -260,22 +305,24 @@ async function main() {
   if (pathErrors.length) { console.error(pathErrors.join('\n')); process.exit(2); }
   const text = fs.readFileSync(opts.input, 'utf8');
   const rows = /\.csv$/i.test(opts.input) ? parseCsv(text) : (JSON.parse(text).records || JSON.parse(text));
-  const dropped = new Set();
-  const records = rows.map(r => toRecord(r, dropped));
-  const leaks = records.flatMap(privateLinks);
-  if (leaks.length) { console.error(`aborted: private document links in ${leaks.length} field(s):\n${leaks.join('\n')}`); process.exit(1); }
-  const narrowed = records.filter(r => r._narrowed).length;
-  for (const r of records) delete r._narrowed;
+  // Every row is converted so selection can see its permissions, but nothing is reported about a
+  // row until it is selected: links, narrowing and dropped columns are counted on kept rows only.
+  const converted = rows.map(r => { const d = new Set(); return { rec: toRecord(r, d), dropped: d }; });
+  const records = converted.map(c => c.rec);
+  const narrowedSet = new Set(records.filter(r => r._narrowed));
   const { kept } = selectRecords(records, opts.target, allow);
+  const keptSet = new Set(kept);
+  const dropped = new Set(converted.filter(c => keptSet.has(c.rec)).flatMap(c => [...c.dropped]));
+  const narrowed = kept.filter(r => narrowedSet.has(r)).length;
+  const leaks = kept.flatMap(privateLinks);
+  if (leaks.length) { console.error(`aborted: private document links in ${leaks.length} field(s):\n${leaks.join('\n')}`); process.exit(1); }
   const batchErrors = opts.target === 'private' ? privateChecks(kept, opts) : syntheticChecks(kept, opts.synthetic);
   if (batchErrors.length) { console.error(`aborted:\n${batchErrors.join('\n')}`); process.exit(1); }
   const fx = opts.fx ? JSON.parse(fs.readFileSync(opts.fx, 'utf8')) : null;
   const pkg = buildPackage(kept, { ...opts, fx });
   const errors = validatePackage(pkg, { mode: opts.target === 'public' ? 'production' : 'test' });
   if (errors.length) { console.error(`aborted: ${errors.length} contract error(s):\n${errors.slice(0, 50).join('\n')}`); process.exit(1); }
-  // O_NOFOLLOW: never write through a link created after the path check.
-  const fd = fs.openSync(opts.out, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0), 0o600);
-  try { fs.writeSync(fd, JSON.stringify(pkg, null, 1) + '\n'); } finally { fs.closeSync(fd); }
+  try { writeOwnerOnly(opts.out, JSON.stringify(pkg, null, 1) + '\n'); } catch (e) { console.error(`aborted: ${e.message}`); process.exit(1); }
   // The message names no withheld record and does not count them.
   console.log(`${opts.target} package written: ${kept.length} record(s), ${dropped.size} non-contract column(s) dropped, ${narrowed} eligibility flag(s) narrowed to their permissions.`);
   if (opts.target === 'public') console.log('Commit it only through a pull request; CI validates it again.');

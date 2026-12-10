@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from './helpers.mjs';
-import { parseCsv, toRecord, selectRecords, buildPackage, checkPaths, privateLinks, parseAllowlist, privateChecks, syntheticChecks, insideRepo, PRIVATE_FIELDS } from '../../scripts/dive/export_package.mjs';
+import { parseCsv, toRecord, selectRecords, buildPackage, checkPaths, privateLinks, parseAllowlist, privateChecks, syntheticChecks, insideRepo, PRIVATE_FIELDS, writeOwnerOnly, existingOutputErrors } from '../../scripts/dive/export_package.mjs';
 import { validatePackage, normalizePackage } from '../../js/dive/evidence.js';
 
 // SYNTHETIC intake rows: invented names and prices, never market data. Every identity carries SYN.
@@ -217,5 +217,65 @@ test('integration-path verification is separate from the financial holdout and r
   fs.symlinkSync(path.join(dir, 'target.json'), linkOut);
   assert.notEqual(run(['--private-integration', integ, '--private-out', linkOut]).status, 0);
   assert.ok(!fs.existsSync(path.join(dir, 'target.json')));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('an existing output never keeps wider permissions, and a hard-linked or non-regular output is refused', () => {
+  const dir = tmpdir('dive-export-perm-');
+  const out = path.join(dir, 'pkg.json');
+  // An existing world-readable file: the 0600 creation mode alone would not narrow it.
+  fs.writeFileSync(out, 'old'); fs.chmodSync(out, 0o644);
+  writeOwnerOnly(out, '{"ok":true}\n');
+  assert.equal(fs.readFileSync(out, 'utf8'), '{"ok":true}\n');
+  assert.equal(fs.statSync(out).mode & 0o777, 0o600, 'replaced with an owner-only file');
+  assert.deepEqual(fs.readdirSync(dir), ['pkg.json'], 'no temporary file is left behind');
+  // A hard link: writing would change the other name too.
+  const other = path.join(dir, 'other.json');
+  fs.linkSync(out, other);
+  assert.ok(existingOutputErrors(out).some(e => /hard link/.test(e)));
+  assert.throws(() => writeOwnerOnly(out, 'x'), /hard link/);
+  assert.equal(fs.readFileSync(other, 'utf8'), '{"ok":true}\n', 'the linked file is untouched');
+  assert.ok(checkPaths({ input: path.join(dir, 'i.csv'), out, target: 'private' }).some(e => /hard link/.test(e)));
+  // A directory is not a package.
+  const sub = path.join(dir, 'sub'); fs.mkdirSync(sub);
+  assert.ok(existingOutputErrors(sub).some(e => /not a regular file/.test(e)));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the command line replaces an existing wide file with an owner-only one and refuses a hard-linked output', () => {
+  const dir = tmpdir('dive-export-cli-perm-');
+  const run = args => cli('scripts/dive/export_package.mjs', args);
+  const ok = path.join(dir, 'ok.json');
+  fs.writeFileSync(ok, JSON.stringify([row(1, SALE)]));
+  const out = path.join(dir, 'out.json');
+  fs.writeFileSync(out, 'stale'); fs.chmodSync(out, 0o666);
+  const res = run(['--input', ok, '--target', 'private', '--out', out, '--allow', 'SYN-TX-0001', '--synthetic', ...COMMON]);
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(fs.statSync(out).mode & 0o777, 0o600);
+  const twin = path.join(dir, 'twin.json');
+  fs.linkSync(out, twin);
+  const before = fs.readFileSync(twin, 'utf8');
+  assert.equal(run(['--input', ok, '--target', 'private', '--out', out, '--allow', 'SYN-TX-0001', '--synthetic', ...COMMON]).status, 2);
+  assert.equal(fs.readFileSync(twin, 'utf8'), before);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('diagnostics never name or count a withheld record: links, narrowing and columns come from kept rows only', () => {
+  const dir = tmpdir('dive-export-diag-');
+  const run = args => cli('scripts/dive/export_package.mjs', args);
+  const input = path.join(dir, 'in.json');
+  fs.writeFileSync(input, JSON.stringify([
+    row(1, { ...SALE, display_eligible: 'false' }), // kept: nothing to narrow
+    // Withheld (not allowlisted): carries a private link, a contradictory flag and an extra column.
+    row(2, { ...SALE, domain: 'withheldname.com', notes_public: 'https://docs.google.com/document/d/abcdefghijklmnopqrstuvwxyz123/edit', calibration_eligible: 'true', secret_column: 'x' }),
+    // Withheld (no private_validation permission).
+    row(3, { 'permissions.private_validation': 'false', notes_public: 'https://drive.google.com/file/d/abcdefghijklmnopqrstuvwxyz456/view' }),
+  ]));
+  const out = path.join(dir, 'out.json');
+  const res = run(['--input', input, '--target', 'private', '--out', out, '--allow', 'SYN-TX-0001', '--synthetic', ...COMMON]);
+  assert.equal(res.status, 0, res.stderr);
+  const said = res.stdout + res.stderr;
+  assert.doesNotMatch(said, /SYN-TX-0002|SYN-TX-0003|withheldname|google/);
+  assert.match(res.stdout, /1 record\(s\), 1 non-contract column\(s\) dropped, 0 eligibility flag\(s\) narrowed/, 'counts cover the kept row only');
   fs.rmSync(dir, { recursive: true, force: true });
 });
