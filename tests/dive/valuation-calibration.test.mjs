@@ -277,3 +277,24 @@ test('short initialisms, numbers and letter–digit codes are rated by form, not
   assert.equal((await dims('xq7k2.net')).linguistic, 'low');
   assert.equal((await dims('xq7k2.net')).structural, 'low');
 });
+
+test('a partly recognised name gets no industry path, firm use case or comparable from that part alone', async () => {
+  const e = await engine();
+  const r = await e.analyze('payotis.com');
+  assert.equal(r.semantic.clarity.level, 'partial');
+  const paths = Object.fromEntries(r.development.possibilities.map(p => [p.id, p.support]));
+  assert.ok(!('intelligence' in paths) && !('information' in paths), 'no industry intelligence or information path from "pay" alone');
+  for (const [id, support] of Object.entries(paths)) if (!['brand', 'product', 'local', 'personal'].includes(id)) assert.equal(support, 'weak', id);
+  assert.ok(r.commercial.useCases.length && r.commercial.useCases.every(u => u.tentative && !/business or product named/.test(u.useCase)));
+  assert.ok(!r.commercial.buyers.some(b => b.strength === 'direct'));
+  const shown = [...r.comparables.direct, ...r.comparables.strong, ...r.comparables.context];
+  assert.ok(!shown.some(x => x.reasons.some(t => /same industry/.test(t))), 'no sale matched on an industry read from part of the name');
+
+  // Controls: names whose whole meaning is recognised keep their meaning-based paths and use cases.
+  for (const [d, path] of [['texasroofing.com', 'information'], ['smartpitot.com', 'knowledge'], ['roofing.com', 'intelligence']]) {
+    const c = await e.analyze(d);
+    assert.notEqual(c.semantic.clarity.level, 'partial', d);
+    assert.equal(c.development.possibilities.find(p => p.id === path)?.support, 'meaning', `${d} keeps ${path}`);
+    assert.ok(c.commercial.useCases.some(u => !u.tentative), d);
+  }
+});

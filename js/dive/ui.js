@@ -169,7 +169,7 @@ function renderCommercial(r) {
   const suit = Object.entries(c.suitability).map(([k, v]) => `<dt>${esc(k)} naming</dt><dd>${level(v.level)} <span class="dv-src">${esc(v.reasons.join(', '))}</span>${v.rightsNote ? `<div class="dv-src">${esc(v.rightsNote)}</div>` : ''}</dd>`).join('');
   return `<dl class="dv-dl">${suit}<dt>Market breadth</dt><dd>${words(c.breadth.level)} <span class="dv-src">${esc(c.breadth.reason)}</span></dd></dl>
     ${c.buyers.length ? `<div class="dv-label">${kind('interpretation')} Possible buyer categories (not identified buyers)</div>${list(c.buyers, b => `${esc(b.category)} <span class="dv-src">${esc(b.basis)}</span>`)}` : '<p>No buyer category follows from the name\'s meaning.</p>'}
-    ${c.useCases.length ? `<div class="dv-label">${kind('interpretation')} Use cases</div>${list(c.useCases, u => `${esc(u.useCase)} <span class="dv-src">${esc(u.basis)}</span>`)}` : ''}
+    ${c.useCases.length ? `<div class="dv-label">${kind('interpretation')} Use cases</div>${list(c.useCases, u => `${esc(u.useCase)}${u.tentative ? ' (tentative)' : ''} <span class="dv-src">${esc(u.basis)}</span>`)}` : ''}
     ${c.brandArchitecture.length ? `<div class="dv-label">${kind('interpretation')} Brand architecture</div>${list(c.brandArchitecture, b => `${esc(b.option)} <span class="dv-src">${esc(b.basis)}</span>`)}` : ''}
     ${c.strategic.length ? `<div class="dv-label">${kind('interpretation')} Strategic indicators</div>${list(c.strategic, s => `${esc(s.indicator)} <span class="dv-src">${esc(s.meaning)}</span>`)}` : ''}
     ${limitations(c.limitations)}`;
@@ -430,7 +430,7 @@ function overviewExamples(r) {
 function overviewOpportunities(r) {
   const c = r.commercial, d = r.development;
   const items = [
-    ...c.useCases.slice(0, 2).map(u => esc(u.useCase)),
+    ...c.useCases.slice(0, 2).map(u => `${esc(u.useCase)}${u.tentative ? ' (tentative)' : ''}`),
     ...d.possibilities.slice(0, 2).map(p => `${esc(p.label)}${p.support === 'weak' ? ' (weak indication)' : ''} <span class="dv-src">${esc(p.rationale)}</span>`),
   ];
   const buyers = c.buyers.slice(0, 3).map(b => esc(b.category));

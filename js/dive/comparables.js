@@ -61,7 +61,9 @@ export function relevance(query, cand, record, { now = new Date() } = {}) {
   const sameExt = qi.suffix === ci.suffix;
   const qLem = lemmas(query.lexical), cLem = lemmas(cand.lexical);
   const sharedWords = [...qLem].filter(w => cLem.has(w));
-  const qInd = new Set((query.semantic?.industries || []).map(i => i.id));
+  // An industry read from only part of the name ("pay" in payotis) is not a basis for relevance:
+  // the whole name's market is not established, so sales are not matched on it.
+  const qInd = new Set(query.semantic?.clarity?.level === 'partial' ? [] : (query.semantic?.industries || []).map(i => i.id));
   const sharedInd = (cand.semantic?.industries || []).filter(i => qInd.has(i.id)).map(i => i.label);
   const qStruct = STRUCTURE_GROUP[query.lexical?.status], cStruct = STRUCTURE_GROUP[cand.lexical?.status];
   const sameStruct = qStruct && qStruct === cStruct;

@@ -64,8 +64,12 @@ export function analyzeCommercial(identity, lexicalIn, semantic, lexicon, crossT
   const words = lexical.segments.filter(s => s.kind === 'word');
   const phrase = words.map(w => w.text).join(' ');
   if (place && trade) out.useCases.push({ useCase: `Local "${trade}" service, lead-generation site or directory for the ${place.geo} named`, basis: `place + trade phrase: "${place.text}" and "${trade}"` });
+  const partial = semantic.clarity.level === 'partial';
   for (const ind of semantic.industries.slice(0, 4)) {
-    out.useCases.push({ useCase: `${ind.label} business or product named "${phrase || identity.labelUnicode}"`, basis: ind.evidence.map(e => e.via).join('; ') });
+    const basis = ind.evidence.map(e => e.via).join('; ');
+    // A partial meaning gives at most a tentative reading, never a named business in that industry.
+    if (partial) out.useCases.push({ useCase: `Possibly a ${ind.label} name, if the recognised part is the intended reading`, basis: `${basis}; only part of the name has a recognised meaning, so this reading is not established`, tentative: true });
+    else out.useCases.push({ useCase: `${ind.label} business or product named "${phrase || identity.labelUnicode}"`, basis });
   }
   if (!semantic.industries.length && semantic.functions.length) {
     out.useCases.push({ useCase: `Brand for ${/^[aeiou]/i.test(semantic.functions[0].function) ? 'an' : 'a'} ${semantic.functions[0].function}`, basis: semantic.functions[0].basis });
