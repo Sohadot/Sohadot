@@ -143,8 +143,11 @@ def check_calibration(errors, calibration=None):
     cal = calibration if calibration is not None else json.loads(CALIBRATION_PATH.read_text(encoding="utf-8"))
     ind = cal.get("indicative") or {}
     for a in ind.get("anchors") or []:
-        if a.get("synthetic") or a.get("rights_status") != "CLEARED":
-            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} is synthetic or not rights-cleared")
+        rights = a.get("rights") or {}
+        if a.get("synthetic") or rights.get("production_calibration") is not True or rights.get("public_display") is not True:
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} is synthetic or lacks calibration and public-display rights")
+        if a.get("market_side") not in ("retail", "wholesale", "mixed"):
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} has no market side")
         q = a.get("quantiles") or {}
         vals = [q.get(k) for k in ("p10", "p25", "p50", "p75", "p90")]
         if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in vals) or vals != sorted(vals):

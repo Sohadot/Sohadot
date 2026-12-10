@@ -100,14 +100,15 @@ export function profileDimensions(identity, lexical, semantic) {
   ];
 }
 
-// Public view of the indicative estimate: figures are removed unless the release gate is open.
+// Public view of the indicative estimate: figures are removed unless the release gate is open and
+// the estimate was computed for the "release" purpose (only release-eligible anchors).
 export function indicativeView(est, cfg) {
   const gateOpen = !!cfg?.release_authorized && cfg?.validation_status === 'ACCEPTED';
   if (est.state !== 'indicative') return { ...est, released: false };
-  if (gateOpen && est.releasable) return { ...est, released: true };
+  if (gateOpen && est.purpose === 'release') return { ...est, released: true };
   const { central, low, high, sensitivity, ...rest } = est;
   return { ...rest, state: 'withheld', released: false,
-    reason: est.releasable ? 'An anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'The available anchor is not cleared for release (rights pending or synthetic test data).' };
+    reason: est.purpose === 'release' ? 'An eligible anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'Computed for private use only.' };
 }
 
 export function multidimensionalValuation(ctx, calibrationConfig, activation) {
@@ -148,8 +149,10 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
       };
       const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions, context };
       return { method: cfg.method_version, gate: cfg.release_gate,
-        retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail' }), cfg),
-        wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale' }), cfg) };
+        retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail', purpose: 'release' }), cfg),
+        wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale', purpose: 'release' }), cfg),
+        // A mixed-market source never stands in for a side: it is reported on its own, labelled.
+        mixed: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'mixed', purpose: 'release' }), cfg) };
     })(),
     crossTldNote: crossTld ? 'Cross-TLD observations inform strategic indicators only; they do not change any monetary dimension.' : null,
   };

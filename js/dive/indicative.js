@@ -9,8 +9,17 @@
 // negotiation and alternatives, and can fall far below or above any indication.
 //
 // Inputs:
-//   - anchors: datasets in the "dive-indicative-anchors/1" format (below). Only datasets whose
-//     rights are cleared and that are not synthetic can support a released estimate.
+//   - anchors: datasets in the "dive-indicative-anchors/1" format (below). Eligibility for the
+//     purpose, price basis and market side is checked BEFORE ranking, so an ineligible anchor can
+//     never displace an eligible one:
+//       purpose "test"               synthetic fixtures only (never production evidence)
+//       purpose "private_validation" rights.private_validation, not synthetic
+//       purpose "release"            rights.production_calibration and rights.public_display,
+//                                    not synthetic, with a source URL
+//     The requested price basis (default gross completed-sale price) must match exactly; gross and
+//     net are never substituted for each other. Market sides are strict: a retail or wholesale
+//     estimate uses only anchors for that side, and a mixed-market source can only produce a
+//     separately labelled "mixed" estimate.
 //   - the profile ratings from valuation.profileDimensions() (linguistic, structural,
 //     commercial specificity, extension); the queried extension and name type.
 // Context signals (registration age, registrations on other extensions, development stage) are
@@ -20,7 +29,8 @@
 // or third-party appraisals.
 //
 // Anchor dataset ("dive-indicative-anchors/1"):
-//   { id, source, source_url, retrieved_at, period, rights_status: "CLEARED" | "PENDING" | …,
+//   { id, source, source_url, retrieved_at, period,
+//     rights: { private_validation: bool, production_calibration: bool, public_display: bool },
 //     synthetic: boolean, price_basis: "completed_sale_gross" | "completed_sale_net",
 //     market_side: "retail" | "wholesale" | "mixed" (a source that does not separate the two),
 //     sample: { description, provenance } — how the sales behind the quantiles were collected,
@@ -70,14 +80,32 @@ export function anchorProblem(d) {
   if (!(Number.isInteger(d.n) && d.n > 0)) return 'sample size missing';
   if (!d.source || !d.period) return 'source or period missing';
   if (!d.sample?.provenance) return 'sample provenance missing';
-  if (!d.rights_status) return 'rights status missing';
+  if (!d.rights || typeof d.rights !== 'object') return 'purpose-specific rights missing';
   return null;
 }
 const usable = d => anchorProblem(d) === null;
 
-// The closest segment that has an anchor, from the most specific to the broadest. Each step
-// down is reported and widens the range.
-export function selectAnchor(anchors, { extension, extensionClass, nameType, side }) {
+export const PURPOSES = ['test', 'private_validation', 'release'];
+
+// Why a structurally valid anchor may not be used for this purpose, basis and side, or null.
+export function eligibilityProblem(d, { purpose, basis, side }) {
+  if (d.market_side !== side) return `market side is ${d.market_side}, not ${side}`;
+  if (d.price_basis !== basis) return `price basis is ${d.price_basis}, not ${basis}`;
+  if (purpose === 'test') return d.synthetic ? null : 'only synthetic fixtures are used in tests';
+  if (d.synthetic) return 'synthetic test data is never evidence';
+  if (purpose === 'private_validation') return d.rights.private_validation === true ? null : 'no private-validation right';
+  if (purpose === 'release') {
+    if (d.rights.production_calibration !== true) return 'no calibration right';
+    if (d.rights.public_display !== true) return 'no public-display right';
+    if (!d.source_url) return 'no source URL';
+    return null;
+  }
+  return `unknown purpose ${purpose}`;
+}
+
+// The closest segment that has an eligible anchor, from the most specific to the broadest. Each
+// step down is reported and widens the range. Ineligible anchors are removed first.
+export function selectAnchor(anchors, { extension, extensionClass, nameType, side, purpose, basis = 'completed_sale_gross' }) {
   const group = STRUCTURE_GROUP[nameType] || null;
   const typeOk = d => !d.segment?.name_types?.length || d.segment.name_types.some(t => STRUCTURE_GROUP[t] === group || t === nameType);
   const typed = d => !!d.segment?.name_types?.length;
@@ -87,31 +115,29 @@ export function selectAnchor(anchors, { extension, extensionClass, nameType, sid
     ['extension class and name type', d => !d.segment?.extension && d.segment?.extension_class === extensionClass && typed(d) && typeOk(d)],
     ['extension class', d => !d.segment?.extension && d.segment?.extension_class === extensionClass && !typed(d)],
   ];
-  // At each segment level an anchor for the requested market side is preferred to a mixed one,
-  // whatever their sample sizes; sample size only breaks ties within the same side.
+  const eligible = anchors.filter(d => usable(d) && !eligibilityProblem(d, { purpose, side, basis }));
   for (let level = 0; level < steps.length; level++) {
     const [label, ok] = steps[level];
-    const at = anchors.filter(d => usable(d) && ok(d));
-    for (const want of [side, 'mixed']) {
-      const found = at.filter(d => d.market_side === want).sort((a, b) => b.n - a.n);
-      if (found.length) return { dataset: found[0], level, label, sideMatch: want === side ? 'exact' : 'mixed' };
-    }
+    const found = eligible.filter(ok).sort((a, b) => b.n - a.n || String(a.id).localeCompare(String(b.id)));
+    if (found.length) return { dataset: found[0], level, label };
   }
   return null;
 }
 
 // Profile level: the existing intrinsic level, which already counts each characteristic once.
-export function indicativeEstimate({ identity, lexicalStatus, extensionClass, profileLevel, dimensions, context = {} }, anchors = [], { side = 'retail', release = false } = {}) {
+export function indicativeEstimate({ identity, lexicalStatus, extensionClass, profileLevel, dimensions, context = {} }, anchors = [], { side = 'retail', purpose = 'release', basis = 'completed_sale_gross' } = {}) {
+  if (!PURPOSES.includes(purpose)) throw new Error(`unknown purpose ${purpose}`);
+  if (!['retail', 'wholesale', 'mixed'].includes(side)) throw new Error(`unknown side ${side}`);
   const remediation = [
     'Clear the rights to use a published price distribution for the segment (for example a marketplace or registry sales report) and record its source, period, sample size and price basis.',
     'Or approve an evidence package of completed sales with calibration rights for this extension and name type.',
     'Then test the position mapping on independent completed sales before release.',
   ];
-  const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side });
-  const setAside = (anchors || []).map(d => ({ id: d?.id ?? null, problem: anchorProblem(d) })).filter(x => x.problem);
+  const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side, purpose, basis });
+  const setAside = (anchors || []).map(d => ({ id: d?.id ?? null, problem: anchorProblem(d) || eligibilityProblem(d, { purpose, side, basis }) })).filter(x => x.problem);
   if (!sel) {
-    return { state: 'no_anchor', method: INDICATIVE_METHOD, side, released: false, setAside,
-      reason: 'No usable price distribution exists for this extension or its class, so no figure is given rather than an unsupported one.', remediation };
+    return { state: 'no_anchor', method: INDICATIVE_METHOD, side, purpose, basis, released: false, setAside,
+      reason: `No price distribution eligible for this purpose, price basis and market side (${side}) exists for this extension or its class, so no figure is given rather than an unsupported one.`, remediation };
   }
   const d = sel.dataset;
   // Each fallback step widens the band by one quantile on each side.
@@ -122,16 +148,14 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   const mid = roundSig(d.quantiles[pos.mid]);
   const idx = ORDER.indexOf(profileLevel);
   const neighbour = l => (l ? roundSig(d.quantiles[POSITION[l].mid]) : null);
-  const releasable = d.rights_status === 'CLEARED' && !d.synthetic && !!d.source_url;
-  const mixed = sel.sideMatch === 'mixed';
+  const mixed = side === 'mixed';
   return {
-    state: 'indicative', method: INDICATIVE_METHOD, side,
+    state: 'indicative', method: INDICATIVE_METHOD, side, purpose, basis,
     central: mid, low, high,
-    marketSide: mixed ? 'mixed' : side,
-    marketLabel: mixed ? 'mixed market: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'retail (end-user) sales' : 'wholesale (investor) sales',
-    released: release && releasable,
-    releasable,
-    anchor: { id: d.id, source: d.source, source_url: d.source_url || null, period: d.period, n: d.n, sample: d.sample, price_basis: d.price_basis, market_side: d.market_side, rights_status: d.rights_status, synthetic: !!d.synthetic, segment: sel.label, fallbackLevel: sel.level },
+        marketLabel: mixed ? 'mixed market: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'retail (end-user) sales' : 'wholesale (investor) sales',
+    released: false,
+    releasable: purpose === 'release',
+    anchor: { id: d.id, source: d.source, source_url: d.source_url || null, period: d.period, n: d.n, sample: d.sample, price_basis: d.price_basis, market_side: d.market_side, rights: d.rights, synthetic: !!d.synthetic, segment: sel.label, fallbackLevel: sel.level },
     setAside,
     contextSignals: contextSignals(context),
     drivers: (dimensions || []).map(x => ({ characteristic: x.label, rating: x.rating, basis: x.basis })),
@@ -139,7 +163,8 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
     sensitivity: { oneLevelLower: neighbour(ORDER[idx - 1]), oneLevelHigher: neighbour(ORDER[idx + 1]) },
     assumptions: [
       'Unvalidated assumption: the name\'s profile is assumed to place it in the matching part of the price distribution of comparable names. This mapping has not been tested on independent sales and is not an approved valuation method.',
-      ...(mixed ? [`No ${side} anchor exists for this segment; a mixed-market distribution is used, so the figure does not distinguish investor from end-user prices.`] : []),
+      ...(mixed ? ['This is a mixed-market figure: the source does not separate investor (wholesale) from end-user (retail) prices, so it is not a wholesale or retail estimate.'] : []),
+      `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : 'gross completed-sale price'}.`,
       sel.level ? `No anchor exists for the exact segment; the broader segment "${sel.label}" is used and the range is widened.` : `Anchor segment: ${sel.label}.`,
       'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
     ],
@@ -148,7 +173,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
       'A single sale depends on one buyer\'s need, the seller\'s urgency, timing and negotiation, and can be far below or above this range.',
       'Asking prices, offers and third-party appraisals are not sales and are not used.',
     ],
-    remediation: releasable ? [] : ['This anchor is not cleared for release (rights pending or synthetic test data); the figure can be used only for private testing.', ...remediation],
+    remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
   };
 }
 
