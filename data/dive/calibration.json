@@ -51,5 +51,176 @@
     "use": "Shown as a documented fact about this name only. It is not a comparable, an anchor or a calibration input, and it does not set any estimate."
    }
   ]
+ },
+ "provisional_model": {
+  "schema": "dive-provisional-model/1",
+  "model_version": "conditional-lognormal/0.1-provisional",
+  "release": {
+   "status": "PROVISIONAL_MODEL",
+   "provisional_release_authorized": true,
+   "note": "A separate release status for an assumption-based model. It is never ACCEPTED: the model has not been validated against sales. Setting provisional_release_authorized to false removes every provisional figure from the page; validation_status of the indicative estimate is unaffected."
+  },
+  "method": "Conditional sale-price model. Scale: a published median of publicly reported sales, used only as an upper-tail reference and mapped to an assumed ordinary-market reference median by an explicit reporting-selection assumption (reported sales are the top fraction q of completed sales, prices log-normal with log spread s; reference median = published median / exp(s * z(1 - q/2))). Position: the reference median is multiplied by assumed factors for linguistic clarity, structure, commercial specificity, fit between meaning and extension, the extension's market (relative to .com) and premium signals; factors multiply and there is no ceiling. Range: p10-p90 of a residual log-normal spread that widens with the name's position and with missing signals. Individual sales never enter the computation.",
+  "scale_reference": {
+   "source": "URLV Domain Aggregate",
+   "attribution": "URLV Domain Aggregate, TTM Nov 2026. url.ventures. https://domainaggregate.com/updates/2026-11. CC BY 4.0.",
+   "source_url": "https://domainaggregate.com/updates/2026-11",
+   "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+   "period": "trailing twelve months, December 2025 to November 2026",
+   "statistic": "median sale of the published reported-sales series (minimum USD 500; compiled from published sales reports; one sale counted once)",
+   "published_median_usd": 11599,
+   "n": 1237,
+   "role": "upper_tail_reference",
+   "role_note": "Publicly reported sales are the visible top of the aftermarket, so this median is not an ordinary-market median. It sets the scale only through the stated reporting-selection assumption."
+  },
+  "scale_assumption": {
+   "reported_share": 0.05,
+   "log_spread": 1.5,
+   "basis": "Assumption, not measured: reported sales are taken to be about the top 5% of completed aftermarket sales by price, and log prices to have a spread of 1.5. Neither value has been fitted to sales.",
+   "sensitivity_grid": {
+    "reported_share": [
+     0.02,
+     0.05,
+     0.15
+    ],
+    "log_spread": [
+     1.2,
+     1.5,
+     1.8
+    ]
+   }
+  },
+  "factors": {
+   "basis": "Assumed multipliers (versioned design assumptions, not calibrated coefficients). Each rated characteristic is counted once.",
+   "linguistic": {
+    "high": 2.0,
+    "medium": 1.0,
+    "low": 0.15
+   },
+   "structural": {
+    "high": 1.6,
+    "medium": 1.0,
+    "low": 0.45
+   },
+   "commercial": {
+    "high": 1.8,
+    "medium": 1.3,
+    "open": 1.0
+   },
+   "extension_fit": {
+    "aligned": 1.3,
+    "neutral": 1.0,
+    "mismatch": 0.6
+   },
+   "extension_market": {
+    "basis": "Assumed relative market depth of the extension, with .com as the reference (1.0). Not measured from sales prices.",
+    "by_extension": {
+     "com": 1.0,
+     "ai": 0.6,
+     "io": 0.35,
+     "co": 0.3,
+     "org": 0.3,
+     "net": 0.25
+    },
+    "by_class": {
+     "legacy_gtld": 0.15,
+     "cctld_generic": 0.2,
+     "cctld": 0.2,
+     "new_gtld": 0.1,
+     "sponsored_or_restricted": 0.1
+    },
+    "unprofiled": 0.08
+   },
+   "premium_signals": [
+    {
+     "id": "two_characters",
+     "description": "two letters or digits: a scarce short form",
+     "max_length": 2,
+     "multiplier": 60
+    },
+    {
+     "id": "three_characters",
+     "description": "three letters or three digits: a scarce short form",
+     "min_length": 3,
+     "max_length": 3,
+     "character_kinds": [
+      "letters",
+      "numeric"
+     ],
+     "multiplier": 8
+    },
+    {
+     "id": "short_common_word",
+     "description": "a single common dictionary word of four or five letters",
+     "min_length": 4,
+     "max_length": 5,
+     "single_word": true,
+     "name_types": [
+      "dictionary_word",
+      "multilingual_word"
+     ],
+     "multiplier": 6
+    },
+    {
+     "id": "common_word",
+     "description": "a single common dictionary word of six or seven letters",
+     "min_length": 6,
+     "max_length": 7,
+     "single_word": true,
+     "name_types": [
+      "dictionary_word",
+      "multilingual_word"
+     ],
+     "multiplier": 3
+    }
+   ],
+   "premium_note": "Premium multipliers are set so that a clean premium-signal .com name sits near the published reported-sales median, the reference for the upper tail. They are assumptions."
+  },
+  "residual_spread": {
+   "base": 1.0,
+   "per_missing_signal": 0.25,
+   "per_log_position": 0.12,
+   "unprofiled_extension": 0.3,
+   "basis": "Assumed log spread of prices among names with the same characteristics; it widens with the name's position because higher-value sales vary more."
+  },
+  "likelihood_labels": [
+   {
+    "min_multiplier": 4,
+    "level": "higher",
+    "statement": "Characteristics that many buyers look for: a buyer is more likely to be found."
+   },
+   {
+    "min_multiplier": 1.5,
+    "level": "moderate",
+    "statement": "Some characteristics buyers look for: a buyer may be found, often after a long time."
+   },
+   {
+    "min_multiplier": 0.5,
+    "level": "lower",
+    "statement": "Few characteristics buyers look for: most names like this do not sell."
+   },
+   {
+    "min_multiplier": 0,
+    "level": "low",
+    "statement": "Weak characteristics: a sale is unlikely; the conditional price applies only if a buyer appears."
+   }
+  ],
+  "assumptions": [
+   "Provisional model, not validated: every multiplier and the scale assumption are explicit design assumptions recorded in this versioned configuration.",
+   "The published reference is a median of publicly reported sales, which are the upper tail of the market. It is used only through the reporting-selection assumption, never as an ordinary-market median.",
+   "The figure is conditional on a sale: it does not state whether or when the name will sell.",
+   "Individual sales, including past sales of this name and similar sales, are never inputs; they are shown separately."
+  ],
+  "limitations": [
+   "Not checked against market transactions: actual sales can be far below or above the range.",
+   "A single sale depends on one buyer's need, the seller's urgency, timing and negotiation.",
+   "Not an appraisal, an offer, an asking price or a guaranteed price."
+  ],
+  "rights": {
+   "computation": true,
+   "public_display": true,
+   "basis": "The reference is published under CC BY 4.0, which permits use with attribution."
+  },
+  "synthetic": false
  }
 }
