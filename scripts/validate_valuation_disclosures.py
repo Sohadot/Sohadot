@@ -204,6 +204,10 @@ def check_page(errors):
         errors.append("valuation.html: provenance disclosure missing")
     if "Price accuracy has not yet been independently validated" not in page:
         errors.append("valuation.html: price-accuracy limitation missing from Scope and limitations")
+    for retired in ("Why is no price shown for my domain?", "No price is stated unless validated evidence supports it",
+                    "no price is shown unless validated evidence supports it", "no market price is currently published by the engine"):
+        if retired in page:
+            errors.append(f"valuation.html: retired no-price claim contradicts the provisional price: {retired!r}")
     if '<script type="module" src="/js/dive/ui.js' not in page:
         errors.append("valuation.html: the page must load the V3 engine (js/dive/ui.js)")
 

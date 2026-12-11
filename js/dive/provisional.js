@@ -5,9 +5,10 @@
 // price. A separate qualitative label describes how readily a buyer might be found.
 //
 // How it works (every number comes from the versioned configuration, never from this file):
-//   1. Scale. A lawful published aggregate (a median of publicly reported sales) is an UPPER-TAIL
-//      reference: those sales are the visible top of the market, not ordinary sales. An explicit
-//      reporting-selection assumption maps it to an assumed ordinary-market reference median:
+//   1. Scale. A lawful published aggregate (a median of publicly reported sales) is used, in this
+//      scenario, as an UPPER-TAIL reference; that the reported sales are the top of the market is an
+//      assumption. An explicit reporting-selection assumption maps it to an assumed ordinary-market
+//      reference median:
 //        reported sales = the top fraction q of completed sales, prices log-normal with spread s,
 //        so the reported median sits at the (1 - q/2) quantile and
 //        reference median = published median / exp(s * z(1 - q/2)).
@@ -202,7 +203,7 @@ export function provisionalEstimate(input, model, { purpose = 'release' } = {}) 
       scale: null,
       sensitivity: { scale: { scenarios: g.reported_share.flatMap(q => g.log_spread.map(sp => ({ reportedShare: q, logSpread: sp, display: `< $${bound}` }))) },
         factors: [], statement: `Scale scenarios (assumptions, not a confidence interval): under $${bound} in every scenario, because the class is set by the name's characteristics, not by the scale.` },
-      reference: { source: model.scale_reference.source, source_url: model.scale_reference.source_url, period: model.scale_reference.period, license: model.scale_reference.license, attribution: model.scale_reference.attribution, statistic: model.scale_reference.statistic, role: model.scale_reference.role, n: model.scale_reference.n ?? null },
+      reference: { source: model.scale_reference.source, source_url: model.scale_reference.source_url, release_tag: model.scale_reference.release_tag ?? null, period: model.scale_reference.period, license: model.scale_reference.license, attribution: model.scale_reference.attribution, statistic: model.scale_reference.statistic, role: model.scale_reference.role, n: model.scale_reference.n ?? null },
       assumptions: [wc.basis, ...(model.assumptions || [])],
       limitations: model.limitations || [],
     };
@@ -237,7 +238,7 @@ export function provisionalEstimate(input, model, { purpose = 'release' } = {}) 
       statement: `Assumed ordinary-market reference: about $${roundSig(refMedian).toLocaleString('en-US')} for a name with neutral characteristics on .com, derived from the published median of reported sales ($${ref.published_median_usd.toLocaleString('en-US')}) under the assumption that reported sales are the top ${Math.round(a.reported_share * 100)}% of completed sales with a log spread of ${a.log_spread}.` },
     sensitivity: { scale: { lowestCentral: Math.min(...centrals), highestCentral: Math.max(...centrals), grid }, factors: factorSensitivity,
       statement: `Scale scenarios (assumptions, not a confidence interval): under the other scale assumptions in the grid the central value would range from $${Math.min(...centrals).toLocaleString('en-US')} to $${Math.max(...centrals).toLocaleString('en-US')}.` },
-    reference: { source: ref.source, source_url: ref.source_url, period: ref.period, license: ref.license, attribution: ref.attribution, statistic: ref.statistic, role: ref.role, n: ref.n ?? null },
+    reference: { source: ref.source, source_url: ref.source_url, release_tag: ref.release_tag ?? null, period: ref.period, license: ref.license, attribution: ref.attribution, statistic: ref.statistic, role: ref.role, n: ref.n ?? null },
     assumptions: model.assumptions || [],
     limitations: model.limitations || [],
   };

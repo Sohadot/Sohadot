@@ -2,7 +2,9 @@
 // signals, brand abstention, transaction invariance, release switch and rendering.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engine, NOW, readJson } from './helpers.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { engine, NOW, readJson, ROOT } from './helpers.mjs';
 import { provisionalEstimate, provisionalView, provisionalConfigProblem, referenceMedian, normInv, PROVISIONAL_RELEASE_STATUS } from '../../js/dive/provisional.js';
 import { renderProvisional, provisionalLine } from '../../js/dive/ui.js';
 
@@ -286,4 +288,73 @@ test('the provisional gate is separate from ACCEPTED and from sale-display right
     assert.equal(p.released, true, 'the price does not depend on a sale display right');
     assert.equal(p.saleHistory, undefined, 'a sale without a display right is not shown');
   } finally { e.calibration.indicative.exact_sales = saved; }
+});
+
+// Review round: extension independence of the weak class, exact derivation, alphanumeric and numeric
+// names, brand path independence, summary wording, source record and retired page claims.
+test('the weak class and its "< $100" are the same for one label on .com, .net and .xyz', async () => {
+  for (const label of ['qzvxkt', 'bcdfgh']) {
+    const ps = await Promise.all(['com', 'net', 'xyz'].map(x => run(`${label}.${x}`)));
+    for (const p of ps) { assert.equal(p.priceClass, 'weak_string', label); assert.equal(provisionalLine(p), '< $100 if it sells'); }
+  }
+});
+
+test('derivation numbers: 613.2 and a scenario grid of 176.1 to 2,061.6', () => {
+  const g = MODEL.scale_assumption.sensitivity_grid;
+  const ms = g.reported_share.flatMap(q => g.log_spread.map(sp => referenceMedian(MODEL.scale_reference.published_median_usd, q, sp)));
+  assert.ok(Math.abs(Math.min(...ms) - 176.1) < 0.1, String(Math.min(...ms)));
+  assert.ok(Math.abs(Math.max(...ms) - 2061.6) < 0.1, String(Math.max(...ms)));
+  assert.match(MODEL.scale_assumption.derivation.join(' '), /176\.1 to 2,061\.6/);
+});
+
+test('meaningful alphanumeric names are not weak; long numbers get no automatic premium', async () => {
+  for (const n of ['web3.com', '4you.com', '24hours.com', 'covid19.com']) {
+    const p = await run(n);
+    assert.notEqual(p.priceClass, 'weak_string', n);
+  }
+  for (const n of ['12345678.com', '20241231.com', '5551234.com']) {
+    const p = await run(n);
+    assert.notEqual(p.priceClass, 'weak_string', n);
+    assert.ok(!p.factors.some(f => f.id === 'premium'), `${n} has no premium signal`);
+  }
+});
+
+test('brand abstention is independent of the weak class', async () => {
+  const brand = await run('bmw.com');
+  assert.equal(brand.state, 'abstained');
+  assert.equal(brand.priceClass, undefined);
+  const weak = await run('qzvxkt.com');
+  assert.equal(weak.state, 'provisional');
+  assert.equal(weak.priceClass, 'weak_string');
+});
+
+test('summary and stored result agree with the displayed class', async () => {
+  const e = await engine();
+  const weak = await e.analyze('qzvxkt.com', { now: NOW });
+  assert.match(weak.summary, /under \$100 if it sells \(weak-string class\)/);
+  assert.doesNotMatch(weak.summary, /No price figure is stated/);
+  assert.equal(weak.valuation.provisional.central, null);
+  assert.equal(weak.valuation.provisional.upperBound, 100);
+  const ord = await e.analyze('arafitaho.com', { now: NOW });
+  assert.match(ord.summary, /about \$[\d,]+ if it sells \(model range/);
+  assert.doesNotMatch(ord.summary, /No price figure is stated/);
+});
+
+test('the scale reference records the verified page, release tag and statistic location', () => {
+  const r = MODEL.scale_reference;
+  assert.equal(r.source_url, 'https://domainaggregate.com/');
+  assert.equal(r.release_tag, 'UVDA-2026-11-94d23690b0');
+  assert.match(r.location, /MONTH IN REVIEW.*Median sale.*trailing-twelve-month/);
+  assert.equal(r.published_median_usd, 11599);
+  assert.match(r.role_note, /in this scenario/);
+});
+
+test('likelihood statements are worded as unvalidated assumptions', () => {
+  for (const l of MODEL.likelihood_labels) assert.match(l.statement, /^Assumed \(unvalidated\)/);
+});
+
+test('the page no longer carries retired no-price claims', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'valuation.html'), 'utf8');
+  for (const retired of ['Why is no price shown for my domain?', 'No price is stated unless validated evidence supports it', 'no market price is currently published by the engine']) assert.ok(!page.includes(retired), retired);
+  assert.match(page, /What does the price figure mean\?/);
 });

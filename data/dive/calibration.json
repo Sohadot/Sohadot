@@ -64,19 +64,21 @@
   "scale_reference": {
    "source": "URLV Domain Aggregate",
    "attribution": "URLV Domain Aggregate, TTM Nov 2026. url.ventures. https://domainaggregate.com/updates/2026-11. CC BY 4.0.",
-   "source_url": "https://domainaggregate.com/updates/2026-11",
+   "source_url": "https://domainaggregate.com/",
    "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
    "period": "trailing twelve months, December 2025 to November 2026",
    "statistic": "median sale of the published reported-sales series (minimum USD 500; compiled from published sales reports; one sale counted once)",
    "published_median_usd": 11599,
    "n": 1237,
    "role": "upper_tail_reference",
-   "role_note": "Publicly reported sales are the visible top of the aftermarket, so this median is not an ordinary-market median. It sets the scale only through the stated reporting-selection assumption."
+   "role_note": "Used in this scenario as an upper-tail reference. The series lists publicly reported sales of USD 500 or more, selected editorially, and may miss undisclosed high-value sales. Its median is not an ordinary-market median; it sets the scale only through the stated reporting-selection assumption.",
+   "release_tag": "UVDA-2026-11-94d23690b0",
+   "location": "MONTH IN REVIEW table, row \"Median sale\", trailing-twelve-month column (USD 11,599; the November 2026 month alone is USD 12,444). The same figure appears on https://domainaggregate.com/updates/2026-11."
   },
   "scale_assumption": {
    "reported_share": 0.05,
    "log_spread": 1.5,
-   "basis": "Assumption, not measured: reported sales are taken to be about the top 5% of completed aftermarket sales by price, and log prices to have a spread of 1.5. Neither value has been fitted to sales.",
+   "basis": "Assumption, not a description of how the reported sales were selected: for this scenario, reported sales are treated as about the top 5% of completed aftermarket sales by price, and log prices as having a spread of 1.5. Neither value has been fitted to sales.",
    "sensitivity_grid": {
     "reported_share": [
      0.02,
@@ -91,10 +93,10 @@
    },
    "derivation": [
     "Assume completed aftermarket sale prices X are log-normal: ln X ~ Normal(mu, s^2), with ordinary-market median m = exp(mu).",
-    "Assume publicly reported sales are the top fraction q of completed sales by price: the sales above the (1 - q) quantile.",
+    "Assume, for this scenario, that publicly reported sales are the top fraction q of completed sales by price: the sales above the (1 - q) quantile.",
     "Within that top fraction, half lie above its median, so the published median of reported sales M is the (1 - q/2) quantile of all completed sales: M = m * exp(s * z(1 - q/2)), where z is the standard normal quantile function.",
     "Therefore m = M / exp(s * z(1 - q/2)).",
-    "With M = 11,599, q = 0.05 and s = 1.5: z(0.975) = 1.95996; s * z = 2.93994; exp(2.93994) = 18.915; m = 11,599 / 18.915 = 613.2, shown rounded as about USD 610.",
+    "With M = 11,599, q = 0.05 and s = 1.5: z(0.975) = 1.95996; s * z = 2.93994; exp(2.93994) = 18.915; m = 11,599 / 18.915 = 613.2, shown rounded as about USD 610. Over the scenario grid m ranges from 176.1 to 2,061.6.",
     "q and s are assumptions, not measurements. The scenario grid q in {0.02, 0.05, 0.15} and s in {1.2, 1.5, 1.8} gives m from about USD 176 to USD 2,062. Changing m scales every non-weak name by the same factor and never reorders names."
    ]
   },
@@ -195,27 +197,27 @@
    {
     "min_multiplier": 4,
     "level": "higher",
-    "statement": "Characteristics that many buyers look for: a buyer is more likely to be found."
+    "statement": "Assumed (unvalidated): characteristics that many buyers look for, so a buyer is assumed easier to find."
    },
    {
     "min_multiplier": 1.5,
     "level": "moderate",
-    "statement": "Some characteristics buyers look for: a buyer may be found, often after a long time."
+    "statement": "Assumed (unvalidated): some characteristics buyers look for; a buyer may take a long time to find."
    },
    {
     "min_multiplier": 0.5,
     "level": "lower",
-    "statement": "Few characteristics buyers look for: most names like this do not sell."
+    "statement": "Assumed (unvalidated): few characteristics buyers look for, so a sale is assumed less likely."
    },
    {
     "min_multiplier": 0,
     "level": "low",
-    "statement": "Weak characteristics: a sale is unlikely; the conditional price applies only if a buyer appears."
+    "statement": "Assumed (unvalidated): weak characteristics, so a sale is assumed unlikely; the conditional price applies only if a buyer appears."
    }
   ],
   "assumptions": [
    "Provisional model, not validated: every multiplier and the scale assumption are explicit design assumptions recorded in this versioned configuration.",
-   "The published reference is a median of publicly reported sales, which are the upper tail of the market. It is used only through the reporting-selection assumption, never as an ordinary-market median.",
+   "The published reference is the median of a series of publicly reported sales, used in this scenario as an upper-tail reference through the stated reporting-selection assumption; it is never presented as an ordinary-market median.",
    "The figure is conditional on a sale: it does not state whether or when the name will sell.",
    "Individual sales, including past sales of this name and similar sales, are never inputs; they are shown separately."
   ],

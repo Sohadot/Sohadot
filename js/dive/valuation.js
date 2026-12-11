@@ -129,9 +129,9 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
     : estimate(ctx, comparables, calibrationConfig, activation);
   const finDim = side => {
     if (fin.state === 'not_applicable') return { state: 'not_applicable', summary: 'Not applicable', reasons: fin.reasons };
-    if (fin.state === 'inactive') return { state: 'evidence_insufficient', summary: 'Not estimated: insufficient validated evidence', reasons: fin.reasons, comparableState: comparables.explanation };
+    if (fin.state === 'inactive') return { state: 'evidence_insufficient', summary: 'No validated estimate: insufficient validated evidence', reasons: fin.reasons, comparableState: comparables.explanation };
     const d = fin[side];
-    if (d.state !== 'estimated') return { state: 'evidence_insufficient', summary: 'Not estimated: insufficient comparable evidence', reasons: [d.reason], comparableState: comparables.explanation };
+    if (d.state !== 'estimated') return { state: 'evidence_insufficient', summary: 'No validated estimate: insufficient comparable evidence', reasons: [d.reason], comparableState: comparables.explanation };
     return { state: 'estimated', summary: `$${d.low.toLocaleString('en-US')} – $${d.high.toLocaleString('en-US')}`, low: d.low, high: d.high, coverage: d.coverage, basis: d.basis, n: d.n, method: fin.method };
   };
   const strategicIndicators = commercial.strategic || [];
