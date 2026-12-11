@@ -24,7 +24,7 @@ const sourceText = src => (!src ? 'none' : typeof src === 'string' ? src
   : [src.registryHost ? `registry RDAP at ${src.registryHost}` : null, src.basis, src.dns].filter(Boolean).join(' · ') || 'none');
 
 const DISCLOSURE = {
-  experimental: 'Experimental intelligence engine. Price accuracy has not yet been independently validated. No market price is shown unless validated comparable evidence supports it.',
+  experimental: 'Experimental intelligence engine. Price accuracy has not yet been independently validated. No validated market price is shown: a figure, where given, is a provisional model estimate from stated assumptions and is labelled as such.',
   lookup: 'Registry checks send this domain name from your browser directly to the public RDAP service of each registry, and, for other extensions and registries that cannot be queried, to Cloudflare DNS over HTTPS. The Internet Archive is asked for its earliest capture of the name. The name is not sent to SOHADOT, and the engine does not pass it to the site’s analytics or advertising scripts. Nothing is sent until you press the button.',
 };
 
@@ -283,8 +283,9 @@ function renderValuation(r) {
     </div>`).join('');
   return `<div class="estimate-notice disclaimer"><p><strong>${esc(DISCLOSURE.experimental)}</strong></p></div>
     <p class="dv-note">${esc(v.note)}</p>
+    ${renderProvisional(v.provisional)}
     <div class="value-grid dv-dims">${cards}</div>
-    ${renderIndicative(v.indicative)}
+    ${v.provisional?.released && ![v.indicative?.retail, v.indicative?.wholesale, v.indicative?.mixed].some(x => x?.released) ? '' : renderIndicative(v.indicative)}
     ${v.crossTldNote ? `<p class="dv-src">${esc(v.crossTldNote)}</p>` : ''}`;
 }
 
@@ -407,6 +408,45 @@ function renderIndicativeEvidence(r) {
     ${r.sensitivity ? `<p class="dv-src">Profile sensitivity: ${esc(r.sensitivity.oneLevelLower ?? 'not applicable')} / ${esc(r.sensitivity.oneLevelHigher ?? 'not applicable')} USD (one level lower / higher).</p>` : ''}`;
 }
 
+// Provisional model estimate: the conditional sale-price indication, with its basis, assumptions,
+// sensitivity and likelihood-of-sale label. Documented past sales and similar sales are shown
+// beside it as facts and are never inputs.
+export function provisionalLine(p) {
+  if (!p) return null;
+  if (p.released && p.priceClass === 'weak_string') return `< ${usd(p.upperBound)} if it sells`;
+  if (p.released) return `About ${usd(p.central)} if it sells (model range ${usd(p.low)} – ${usd(p.high)})`;
+  if (p.state === 'abstained' || p.state === 'not_applicable') return p.reason;
+  return null;
+}
+export function renderProvisional(p) {
+  if (!p || (!p.released && p.state !== 'abstained')) return '';
+  if (!p.released) return `<div class="value-box dv-dim dv-dim-provisional"><div class="vb-label">Provisional model estimate</div><div>${kind('insufficient')}</div>
+      <div class="dv-dim-sum">${esc(p.reason)}</div>${renderSaleHistory(p.saleHistory)}${renderSimilarSales(p.similarSales)}</div>`;
+  const ref = p.reference || {};
+  const u = safeUrl(ref.source_url);
+  return `<div class="value-box dv-dim dv-dim-provisional">
+      <div class="vb-label">Provisional indicative sale price</div><div>${kind('interpretation')}</div>
+      <div class="dv-dim-sum dv-prov-value">${esc(provisionalLine(p))}</div>
+      <div class="vb-sub">${esc(p.label)}. ${esc(p.conditional)}</div>
+      ${p.classification ? `<p class="dv-src"><strong>Weak-string class:</strong> ${esc(p.classification.reasons.join('; '))}. ${esc(p.classification.basis)}</p>` : ''}
+      <p><strong>Likelihood of sale (unvalidated qualitative signal):</strong> ${level(p.likelihoodOfSale.level === 'higher' ? 'positive' : p.likelihoodOfSale.level === 'moderate' ? 'neutral' : 'negative', p.likelihoodOfSale.level)} ${esc(p.likelihoodOfSale.statement)} <span class="dv-src">${esc(p.likelihoodOfSale.note)}</span></p>
+      ${renderSaleHistory(p.saleHistory)}
+      ${p.divergence ? `<p class="dv-src">${esc(p.divergence)}</p>` : ''}
+      ${renderSimilarSales(p.similarSales)}
+      <details class="dv-prov-detail"><summary>How this estimate was formed</summary>
+        ${p.scale ? `<p class="dv-src">${esc(p.scale.statement)}</p>` : ''}
+        <p class="dv-src">Scale reference (verified page): ${u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(ref.source)}</a>` : esc(ref.source)} · ${esc(ref.period)} · ${esc(ref.statistic)} · ${esc(ref.license)}${ref.release_tag ? ` · release ${esc(ref.release_tag)}` : ''}. Used in this scenario as an upper-tail reference only.</p>
+        <p class="dv-src">Licence attribution (as required by the source): ${esc(ref.attribution)}</p>
+        ${list(p.factors, f => `<strong>${esc(f.label)}</strong>: ${esc(f.rating)} × ${esc(f.multiplier)} <span class="dv-src">${esc(f.basis || '')}</span>`)}
+        <p class="dv-src">${esc(p.sensitivity.statement)}${p.sensitivity.factors.map(s => ` ${esc(s.characteristic)} one level lower / higher: ${esc(s.oneLevelLower === null ? 'not applicable' : usd(s.oneLevelLower))} / ${esc(s.oneLevelHigher === null ? 'not applicable' : usd(s.oneLevelHigher))}.`).join('')}</p>
+        <p class="dv-src">The model range is a spread of assumed outcomes for names with these characteristics; the scale scenarios show other assumptions. Neither is an observed percentile or a confidence interval.</p>
+        ${p.missingSignals.length ? `<p class="dv-src">Not assessed (neutral assumption, wider range): ${esc(p.missingSignals.join(', '))}.</p>` : ''}
+        ${list(p.assumptions, esc)}${list(p.limitations, esc)}
+        <p class="dv-src">Model ${esc(p.modelVersion)} · release status ${esc(p.releaseStatus)} (not validated).</p>
+      </details>
+    </div>`;
+}
+
 export function renderIndicative(ind) {
   if (!ind) return '';
   const r = [ind.retail, ind.wholesale, ind.mixed].find(x => x?.released) || ind.retail;
@@ -426,12 +466,17 @@ function overviewValue(r) {
   const dims = Object.fromEntries(r.valuation.dimensions.map(d => [d.id, d]));
   const retail = dims.retail, wholesale = dims.wholesale;
   const priced = [retail, wholesale].find(d => d?.state === 'estimated');
+  const prov = r.valuation.provisional;
   const price = priced
     ? `<p class="dv-ov-value">${esc(priced.summary)}</p><p class="dv-src">${esc(priced.title)} · method ${esc(priced.method)} · ${esc(priced.n)} calibration transactions</p>`
+    : prov?.released
+      ? `<p class="dv-ov-value">${esc(provisionalLine(prov))}</p><p class="dv-src">${esc(prov.label)}. Likelihood of sale (unvalidated qualitative signal): ${words(prov.likelihoodOfSale.level)}.</p>${renderSaleHistory(prov.saleHistory)}${prov.divergence ? `<p class="dv-src">${esc(prov.divergence)}</p>` : ''}`
+    : prov?.state === 'abstained'
+      ? `<p class="dv-ov-value">${kind('insufficient')} No price figure is stated</p><p class="dv-src">${esc(prov.reason)}</p>`
     : `<p class="dv-ov-value">${kind('insufficient')} No price figure is stated</p><p class="dv-src">Validated sales evidence for this kind of name is not yet sufficient, so no figure is shown rather than an unsupported one.</p>`;
   return ov('Value', `${price}
     <dl class="dv-dl dv-ov-dl">
-      <dt>Indicative value</dt><dd>${esc(indicativeLine(r.valuation.indicative))}</dd>
+      ${prov?.released ? '' : `<dt>Indicative value</dt><dd>${esc(indicativeLine(r.valuation.indicative))}</dd>`}
       <dt>Intrinsic profile</dt><dd>${esc(dims.intrinsic?.summary || '—')}</dd>
       <dt>Development potential</dt><dd>${esc(dims.development?.summary || '—')}</dd>
       <dt>Liquidity</dt><dd>${words(r.liquidity.level)}</dd>

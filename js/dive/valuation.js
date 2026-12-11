@@ -12,7 +12,8 @@
 
 import { scoringView } from './lexical.js';
 import { estimate } from './calibration.js';
-import { indicativeEstimate } from './indicative.js';
+import { indicativeEstimate, saleHistory, similarSales } from './indicative.js';
+import { provisionalEstimate, provisionalView } from './provisional.js';
 
 export function intrinsicProfile(ctx) {
   const { identity, semantic } = ctx;
@@ -128,9 +129,9 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
     : estimate(ctx, comparables, calibrationConfig, activation);
   const finDim = side => {
     if (fin.state === 'not_applicable') return { state: 'not_applicable', summary: 'Not applicable', reasons: fin.reasons };
-    if (fin.state === 'inactive') return { state: 'evidence_insufficient', summary: 'Not estimated: insufficient validated evidence', reasons: fin.reasons, comparableState: comparables.explanation };
+    if (fin.state === 'inactive') return { state: 'evidence_insufficient', summary: 'No validated estimate: insufficient validated evidence', reasons: fin.reasons, comparableState: comparables.explanation };
     const d = fin[side];
-    if (d.state !== 'estimated') return { state: 'evidence_insufficient', summary: 'Not estimated: insufficient comparable evidence', reasons: [d.reason], comparableState: comparables.explanation };
+    if (d.state !== 'estimated') return { state: 'evidence_insufficient', summary: 'No validated estimate: insufficient comparable evidence', reasons: [d.reason], comparableState: comparables.explanation };
     return { state: 'estimated', summary: `$${d.low.toLocaleString('en-US')} – $${d.high.toLocaleString('en-US')}`, low: d.low, high: d.high, coverage: d.coverage, basis: d.basis, n: d.n, method: fin.method };
   };
   const strategicIndicators = commercial.strategic || [];
@@ -164,6 +165,32 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
         // A mixed-market source never stands in for a side: it is reported on its own, labelled.
         mixed: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'mixed', purpose: 'release' }), cfg) };
     })(),
+    // Provisional conditional sale-price model: a separate release status (PROVISIONAL_MODEL), never
+    // ACCEPTED. Past and similar sales are attached for display only and never read by the model.
+    provisional: (() => {
+      const pm = calibrationConfig?.provisional_model;
+      if (!pm) return null;
+      const lexical = scoringView(ctx.lexical);
+      const est = provisionalEstimate({ identity, lexical, recognisedMark: ctx.lexical.status === 'recognised_mark', dimensions: intrinsic.dimensions }, pm, { purpose: 'release' });
+      const ind = calibrationConfig?.indicative || {};
+      const domain = identity.registrable?.ascii || null;
+      const history = domain ? saleHistory(ind.exact_sales || [], { domain, purpose: 'release' }) : null;
+      const similar = domain ? similarSales(ind.comparables || [], { domain, extension: identity.suffix, name_type: lexical.status, profile_level: intrinsic.level }, { purpose: 'release' }) : [];
+      const view = provisionalView(est, pm);
+      return { ...view,
+        ...(history?.exactDomain?.length || history?.sameLabelOtherExtensions?.length ? { saleHistory: history, divergence: provisionalDivergence(view, history) } : {}),
+        ...(similar.length ? { similarSales: similar } : {}) };
+    })(),
     crossTldNote: crossTld ? 'Cross-TLD observations inform strategic indicators only; they do not change any monetary dimension.' : null,
   };
+}
+
+// Why the provisional figure differs from a documented past sale of the same name, when it does.
+function provisionalDivergence(view, history) {
+  const usd = history.exactDomain.find(x => typeof x.amount === 'number' && x.amount > 0 && /usd/i.test(String(x.currency)));
+  if (!usd || !view.released || !(view.central > 0)) return null;
+  const ratio = view.central / usd.amount;
+  const year = String(usd.date ?? '').slice(0, 4) || 'an unstated date';
+  if (ratio >= 0.5 && ratio <= 2) return `This name was reported sold for ${usd.amount.toLocaleString('en-US')} USD in ${year}; the provisional estimate is within a factor of 2 of that sale.`;
+  return `This name was reported sold for ${usd.amount.toLocaleString('en-US')} USD in ${year}; the provisional estimate is about ${ratio > 1 ? Math.round(ratio) : Math.round(1 / ratio)} times ${ratio > 1 ? 'higher' : 'lower'}. The model prices a name from general characteristics and never from its own past sale; one sale reflects one buyer, one time and one set of terms. The documented sale is the stronger fact about this name.`;
 }

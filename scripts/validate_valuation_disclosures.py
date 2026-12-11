@@ -116,7 +116,8 @@ def check_result_card(errors):
 
 DIVE_EXPERIMENTAL = (
     "Experimental intelligence engine. Price accuracy has not yet been independently validated. "
-    "No market price is shown unless validated comparable evidence supports it."
+    "No validated market price is shown: a figure, where given, is a provisional model estimate "
+    "from stated assumptions and is labelled as such."
 )
 DIVE_LOOKUP_PHRASES = [
     "Registry checks send this domain name from your browser directly to the public RDAP service",
@@ -159,6 +160,7 @@ def check_calibration(errors, calibration=None):
             errors.append(f"calibration.json: indicative anchor {a.get('id')!r} needs a completed-sale price basis, sample provenance and a source URL")
     if ind.get("release_authorized") and ind.get("validation_status") != "ACCEPTED":
         errors.append("calibration.json: indicative price released without an ACCEPTED validation")
+    check_provisional_model(errors, cal.get("provisional_model"))
     if cal.get("status") == "INACTIVE":
         return
     report = cal.get("validation_report") or {}
@@ -171,12 +173,41 @@ def check_calibration(errors, calibration=None):
         errors.append("calibration.json: financial calibration is active without a FROZEN holdout")
 
 
+# Sources whose terms do not clear computational use: they may be cited as context only.
+UNCLEARED_COMPUTATION_SOURCES = ("sedo", "namebio", "internetx")
+
+
+def check_provisional_model(errors, pm):
+    """The provisional model has its own release status, never ACCEPTED, and a lawful upper-tail reference."""
+    if pm is None:
+        return
+    release = pm.get("release") or {}
+    if release.get("status") != "PROVISIONAL_MODEL":
+        errors.append("calibration.json: provisional model release status must be PROVISIONAL_MODEL (never ACCEPTED)")
+    ref = pm.get("scale_reference") or {}
+    if ref.get("role") != "upper_tail_reference":
+        errors.append("calibration.json: the provisional model's published reference must be declared an upper-tail reference")
+    if not str(ref.get("source_url", "")).startswith("https://") or "CC BY" not in str(ref.get("license", "")) or not ref.get("attribution"):
+        errors.append("calibration.json: the provisional model's reference needs an https source URL, an open licence and an attribution")
+    text = json.dumps(ref).lower()
+    for name in UNCLEARED_COMPUTATION_SOURCES:
+        if name in text:
+            errors.append(f"calibration.json: the provisional model's reference uses a source not cleared for computation ({name})")
+    rights = pm.get("rights") or {}
+    if release.get("provisional_release_authorized") and (rights.get("computation") is not True or rights.get("public_display") is not True or pm.get("synthetic")):
+        errors.append("calibration.json: provisional figures released without computational and display rights, or from synthetic data")
+
+
 def check_page(errors):
     page = re.sub(r"\s+", " ", VALUATION_PAGE.read_text(encoding="utf-8"))
     if PROVENANCE_DISCLOSURE not in page:
         errors.append("valuation.html: provenance disclosure missing")
     if "Price accuracy has not yet been independently validated" not in page:
         errors.append("valuation.html: price-accuracy limitation missing from Scope and limitations")
+    for retired in ("Why is no price shown for my domain?", "No price is stated unless validated evidence supports it",
+                    "no price is shown unless validated evidence supports it", "no market price is currently published by the engine"):
+        if retired in page:
+            errors.append(f"valuation.html: retired no-price claim contradicts the provisional price: {retired!r}")
     if '<script type="module" src="/js/dive/ui.js' not in page:
         errors.append("valuation.html: the page must load the V3 engine (js/dive/ui.js)")
 

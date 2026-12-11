@@ -21,6 +21,9 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBES = ["voice.com", "healthpilot.com", "münchen.de", "foo.github.io", "2048.io", "аррӏе.com"]
+# Probes that the provisional model does not price: foo.github.io is analysed as github.io (a
+# recognised commercial identity) and аррӏе.com is a Cyrillic look-alike of a Latin name.
+UNPRICED = {"foo.github.io", "аррӏе.com"}
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -124,7 +127,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
         expect(page.locator("#dv-comparables")).to_contain_text("No approved transaction evidence is available")
         context.close()
 
-    def test_analysis_renders_without_price_and_without_lookups(self):
+    def test_analysis_renders_provisional_price_and_no_lookups(self):
         for width in (390, 1280):
             with self.subTest(width=width):
                 context, page, external, errors = self.new_page(width)
@@ -134,7 +137,16 @@ class ValuationV3BrowserTest(unittest.TestCase):
                     expect(page.locator("#resultCard")).to_have_class("card result-card show")
                     self.assertEqual(page.locator("#errorMsg").text_content().strip(), "", name)
                     expect(page.locator("#dv-valuation")).to_contain_text("Experimental intelligence engine")
-                    expect(page.locator("#dv-valuation")).to_contain_text("Not estimated")
+                    # The validated wholesale and retail dimensions stay separate and unpriced.
+                    expect(page.locator("#dv-valuation")).to_contain_text("No validated estimate")
+                    if name in UNPRICED:
+                        expect(page.locator("#dv-valuation .dv-dim-provisional")).to_contain_text("Not priced")
+                        self.assertEqual(page.locator(".dv-ov-value", has_text="if it sells").count(), 0, name)
+                    else:
+                        expect(page.locator(".dv-ov-value").first).to_contain_text("if it sells")
+                        expect(page.locator("#dv-valuation .dv-dim-provisional")).to_contain_text("Provisional indicative sale price under stated assumptions")
+                        expect(page.locator("#dv-valuation .dv-dim-provisional")).to_contain_text("not a confidence interval")
+                        self.assertEqual(page.get_by_text("Not available yet").count(), 0, "no legacy no-price line beside a provisional price")
                     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
                     self.assertLessEqual(overflow, 0, f"horizontal overflow at {width}px for {name}")
                 self.assertEqual(external, [], "no external lookup may run before the visitor asks")
@@ -143,6 +155,28 @@ class ValuationV3BrowserTest(unittest.TestCase):
                 expect(page.locator("#errorMsg")).to_contain_text("empty label")
                 self.assertEqual(errors, [])
                 context.close()
+
+    def test_weak_string_shows_under_100(self):
+        context, page, _external, errors = self.new_page(390)
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "qzvxkt.com")
+        expect(page.locator(".dv-ov-value").first).to_have_text("< $100 if it sells")
+        self.assertEqual(page.locator(".dv-ov-value", has_text="About $").count(), 0)
+        self.assertEqual(errors, [])
+        context.close()
+
+    def test_provisional_switch_off_shows_no_figure(self):
+        context, page, _external, errors = self.new_page(1280)
+        cal = json.loads((ROOT / "data" / "dive" / "calibration.json").read_text(encoding="utf-8"))
+        cal["provisional_model"]["release"]["provisional_release_authorized"] = False
+        page.route(re.compile(r"/data/dive/calibration\.json(\?|$)"), lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(cal)))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "voice.com")
+        expect(page.locator(".dv-ov-value").first).to_contain_text("No price figure is stated")
+        self.assertEqual(page.locator(".dv-ov-value", has_text="if it sells").count(), 0)
+        self.assertEqual(page.locator("#dv-valuation .dv-dim-provisional").count(), 0)
+        self.assertEqual(errors, [])
+        context.close()
 
     def enable_synthetic_benchmark(self, page):
         # The real snapshot is private; the page reads a synthetic fixture with the switch forced on.
@@ -178,7 +212,11 @@ class ValuationV3BrowserTest(unittest.TestCase):
         expect(bench).to_contain_text("as the first word of a longer name")
         expect(bench).to_contain_text("fewer than 10 reported sales")
         self.assertEqual(bench.locator('a[href="https://example.org/"]').count(), 1)
-        expect(page.locator("#dv-valuation")).to_contain_text("Not estimated")
+        expect(page.locator("#dv-valuation")).to_contain_text("No validated estimate")
+        # The benchmark never feeds the provisional figure: the panel cites only its own reference.
+        prov = page.locator("#dv-valuation .dv-dim-provisional")
+        expect(prov).to_contain_text("URLV Domain Aggregate")
+        self.assertEqual(prov.locator('a[href="https://example.org/"]').count(), 0)
         self.assertEqual(external, [], "the benchmark is served from this site")
         self.assertEqual(errors, [])
         context.close()
