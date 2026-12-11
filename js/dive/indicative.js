@@ -168,8 +168,8 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   // Step 1: nearest comparable sales on the same extension, when enough eligible ones exist.
   const near = domain ? selectComparables(comparables, { domain, extension: identity.suffix, name_type: lexicalStatus, profile_level: profileLevel }, { purpose, side, basis }) : null;
   const history = domain ? saleHistory(sales, { domain, purpose }) : null;
-  const finish = est => (history ? { ...est, saleHistory: history, divergence: divergenceNote(est, history) } : est);
-  if (near) return finish(comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context }));
+  const finish = est => ({ ...est, ...(history ? { saleHistory: history, divergence: divergenceNote(est, history) } : {}), comparableReferences: (near || []).map(c => ({ domain: c.domain, price_usd: c.price_usd, event_date: c.event_date ?? null, source: c.source ?? null, source_url: c.source_url ?? null, displayOnly: true })) });
+  // Individual transaction prices are display-only; never use them to compute the estimate.
   const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side, purpose, basis });
   const setAside = (anchors || []).map(d => ({ id: d?.id ?? null, problem: anchorProblem(d) || eligibilityProblem(d, { purpose, side, basis }) })).filter(x => x.problem);
   if (!sel) {
