@@ -48,16 +48,16 @@ test('a withheld or unavailable estimate renders no price, sale or comparable', 
   }
 });
 
-test('released comparables show domain, price, date and linked source', () => {
+test('similar sales show domain, price, date, linked source and match reason, apart from the estimate', () => {
   const comp = i => ({ domain: `name${i}.com`, extension: 'com', name_type: 'compound', profile_level: 'moderate', price_usd: 1000 * (i + 1),
     event_date: `2024-0${i + 1}-01`, source: 'Example comparable source', source_url: 'https://example.org/comp',
     market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
   const est = { ...indicativeEstimate({ ...input, sales: [], comparables: [0, 1, 2, 3, 4].map(comp) }, [SYN], { purpose: 'test' }), released: true };
-  assert.equal(est.evidenceLevel.step, 1);
+  assert.equal(est.central, 3200, 'the figure comes from the reference, not from the similar sales');
   const html = renderIndicative({ retail: est, gate: 'gate text' });
-  assert.match(html, /Comparable completed sales/);
-  for (let i = 0; i < 5; i++) assert.ok(html.includes(`<strong>name${i}.com</strong> · ${1000 * (i + 1)} USD · 2024-0${i + 1}-01 · <a href="https://example.org/comp"`), `comparable ${i}`);
-  assert.ok(!html.includes('Historical sales of this exact domain'));
+  assert.match(html, /Similar completed sales \(shown for context, not used in the estimate\)/);
+  for (let i = 0; i < 5; i++) assert.ok(html.includes(`<strong>name${i}.com</strong> · ${1000 * (i + 1)} USD · 2024-0${i + 1}-01 · <a href="https://example.org/comp"`), `similar ${i}`);
+  assert.match(html, /matched on: same extension/);
 });
 
 test('a documented public sale cleared only for display is shown as history and never enters the computation', () => {

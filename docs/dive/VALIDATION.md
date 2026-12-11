@@ -240,13 +240,11 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   median of the 5 nearest training sales (structure, label length, extension and profile level;
   the distance is fixed in code). Each is compared with the plain median record by record. This
   measures methods; it does not select one. Choosing a method from it would need a separate,
-  untouched test. A fifth entry measures the progressive fallback: the five nearest eligible
-  comparable sales on the same extension first (only sales within a fixed distance count as close
-  comparables), then segment anchors from the most specific to
-  the broadest. It reports the share of names that receive a figure, the coverage of the stated
+  untouched test. A fifth entry measures the progressive fallback: segment anchors from the most specific to
+  the broadest (individual sales are display-only and never form a figure). It reports the share of names that receive a figure, the coverage of the stated
   range and the evidence step each figure came from.
-- Range: the stated range is where 80% of the reference sales fell (p10–p90 of a segment, or the
-  span of the nearest comparables). Its width comes from the evidence, not from the fallback step;
+- Range: the stated range is where 80% of the reference sales fell (p10–p90 of a published
+  aggregate distribution). Its width comes from the evidence, not from the fallback step;
   the profile only places the central value. Each figure reports its sample size, how far apart
   the range ends are and the measured error for its basis, or that it is not measured.
 - Model-based fallback and past sales: when no eligible sale or distribution exists, a configured
@@ -255,13 +253,17 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   Reported sales of the exact domain are listed apart from the estimate; the estimate is not set
   equal to them and a difference of more than a factor of 2 is explained. Neither has been
   validated, and no model basis or sale list is configured yet.
-- Paired coverage diagnostic: on the same grouped holdout, nearest comparables only, the
-  progressive fallback and the extension-wide median are compared. The diagnostic reports how
+- Individual sales are display-only: the exact domain's documented sales and similar sales are
+  shown with their source and match reason and are never inputs to the estimate. A public figure
+  uses only a statistic published by its source.
+- Paired coverage diagnostic: on the same grouped holdout, the progressive fallback and the
+  extension-wide median are compared (the retired comparables-only method is reported as giving
+  no figures). The diagnostic reports how
   many names receive a figure, and error, range coverage and range width on the cases all three
   share and, separately, on the cases the fallback adds. Controlled scenarios withhold
   same-structure sales or the name's linguistic data, and are reported apart from natural
-  scarcity. A fifth entry measures the progressive fallback (nearest comparable sales on the
-  same extension first, then segment anchors from the most specific to the broadest) and reports
+  scarcity. A fifth entry measures the progressive fallback (segment anchors from the most specific to the
+  broadest) and reports
   how many sales each step estimated and the share of held-out sales inside its range.
 - Per-record rows are written privately (owner-only file); only aggregates are printed.
 - The synthetic tests (`tests/dive/indicative-validation.test.mjs`) show that the harness measures,

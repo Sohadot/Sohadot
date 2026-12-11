@@ -33,7 +33,9 @@
 //     rights: { private_validation: bool, production_calibration: bool, public_display: bool },
 //     synthetic: boolean, price_basis: "completed_sale_gross" | "completed_sale_net",
 //     market_side: "retail" | "wholesale" | "mixed" (a source that does not separate the two),
-//     sample: { description, provenance } — how the sales behind the quantiles were collected,
+//     sample: { description, provenance, kind } — how the sales behind the quantiles were collected;
+//       a public (release) figure needs kind "published_aggregate" (a statistic published by its source),
+//       never a distribution DIVE built from individual sales,
 //     segment: { extension?: "com", extension_class?: "legacy_gtld", name_types?: [...] },
 //     n: number of sales behind the quantiles, quantiles: { p10, p25, p50, p75, p90 } (USD) }
 
@@ -97,6 +99,7 @@ export function eligibilityProblem(d, { purpose, basis, side }) {
   if (d.synthetic) return 'synthetic test data is never evidence';
   if (purpose === 'private_validation') return d.rights.private_validation === true ? null : 'no private-validation right';
   if (purpose === 'release') {
+    if (d.quantiles !== null && d.sample?.kind !== 'published_aggregate') return 'not a published aggregate statistic: distributions built from individual sales are not used to compute a public figure';
     if (d.rights.production_calibration !== true) return 'no calibration right';
     if (d.rights.public_display !== true) return 'no public-display right';
     if (!d.source_url) return 'no source URL';
@@ -129,10 +132,10 @@ export function selectAnchor(anchors, { extension, extensionClass, nameType, sid
   return null;
 }
 
-// Nearest comparable sales (first fallback step). Comparables are individual completed sales with
-// the same eligibility rules as anchors (purpose rights, basis, market side, no synthetic data
-// outside tests), on the same extension only. The distance is fixed: structure group, label
-// length, profile level. At least COMPARABLE_K comparables are needed.
+// Similar sales (display only). Individual completed sales on the same extension, ranked by a fixed
+// distance (structure group, label length, profile level). They are shown beside the estimate with
+// the reason they match and never used to compute it. selectComparables and comparableDistance
+// remain for the private diagnostic harness, which compares retired methods.
 export const COMPARABLE_K = 5;
 // A sale counts as a close comparable only within this distance: a different structure group
 // uses the whole allowance, so such a sale must also match in length and profile.
@@ -148,6 +151,27 @@ export function comparableDistance(a, b) {
 export function comparableProblem(c, { purpose, side, basis }) {
   if (!c || !(c.price_usd > 0) || !c.domain || !c.extension || !c.rights || typeof c.rights !== 'object') return 'not a usable comparable';
   return eligibilityProblem({ ...c, quantiles: null }, { purpose, side, basis });
+}
+// Similar sales are shown beside the estimate as facts, each with the reason it was matched. They
+// are never an input: no median, span or adjustment is computed from individual sale prices.
+// Showing one needs the display right for this purpose (displayProblem), not a calibration right.
+export function similarSales(comparables, target, { purpose }) {
+  const tl = labelOf(target.domain);
+  return (comparables || [])
+    .filter(c => c && c.price_usd > 0 && c.domain && c.extension === target.extension && labelOf(c.domain) !== tl
+      && !displayProblem({ ...c, amount: c.price_usd }, purpose) && comparableDistance(target, c) <= COMPARABLE_MAX_DISTANCE)
+    .sort((a, b) => comparableDistance(target, a) - comparableDistance(target, b) || a.domain.localeCompare(b.domain))
+    .slice(0, COMPARABLE_K)
+    .map(c => ({ domain: c.domain, price_usd: c.price_usd, currency: 'USD', event_date: c.event_date ?? null, source: c.source ?? null, source_url: c.source_url ?? null,
+      evidence: c.evidence ?? null, match: matchReason(target, c) }));
+}
+function matchReason(t, c) {
+  const parts = [`same extension (.${c.extension})`];
+  parts.push(STRUCTURE_GROUP[t.name_type] === STRUCTURE_GROUP[c.name_type] ? `same kind of name (${(STRUCTURE_GROUP[c.name_type] || 'other')})` : 'a different kind of name');
+  const dl = Math.abs(labelOf(t.domain).length - labelOf(c.domain).length);
+  parts.push(dl === 0 ? 'same length' : `${dl} character${dl > 1 ? 's' : ''} ${labelOf(c.domain).length > labelOf(t.domain).length ? 'longer' : 'shorter'}`);
+  if (c.profile_level) parts.push(c.profile_level === t.profile_level ? `same profile (${c.profile_level})` : `profile ${c.profile_level}`);
+  return parts.join('; ');
 }
 export function selectComparables(comparables, target, { purpose, side, basis }) {
   const ok = (comparables || []).filter(c => c.extension === target.extension && labelOf(c.domain) !== labelOf(target.domain) && !comparableProblem(c, { purpose, side, basis })
@@ -165,17 +189,18 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
     'Or approve an evidence package of completed sales with calibration rights for this extension and name type.',
     'Then test the position mapping on independent completed sales before release.',
   ];
-  // Step 1: nearest comparable sales on the same extension, when enough eligible ones exist.
-  const near = domain ? selectComparables(comparables, { domain, extension: identity.suffix, name_type: lexicalStatus, profile_level: profileLevel }, { purpose, side, basis }) : null;
+  // Individual sales never enter the computation. The exact name's documented sales and similar
+  // sales are attached for display only; the figure comes from aggregate statistics and the name's
+  // own characteristics.
   const history = domain ? saleHistory(sales, { domain, purpose }) : null;
-  const finish = est => (history ? { ...est, saleHistory: history, divergence: divergenceNote(est, history) } : est);
-  if (near) return finish(comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context }));
+  const similar = domain ? similarSales(comparables, { domain, extension: identity.suffix, name_type: lexicalStatus, profile_level: profileLevel }, { purpose }) : [];
+  const finish = est => ({ ...est, ...(history ? { saleHistory: history, divergence: divergenceNote(est, history) } : {}), ...(similar.length ? { similarSales: similar } : {}) });
   const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side, purpose, basis });
   const setAside = (anchors || []).map(d => ({ id: d?.id ?? null, problem: anchorProblem(d) || eligibilityProblem(d, { purpose, side, basis }) })).filter(x => x.problem);
   if (!sel) {
     const mb = selectModelBasis(modelBases, { extension: identity.suffix, extensionClass, side, purpose, basis });
     if (mb) return finish(modelEstimate(mb, { side, purpose, basis, profileLevel, dimensions, context }));
-    return finish({ state: 'no_anchor', blocker: 'No eligible comparable sales, reference distribution or model basis for this extension, market side and price basis (an open product gap, not a final outcome).', method: INDICATIVE_METHOD, side, purpose, basis, released: false, setAside,
+    return finish({ state: 'no_anchor', blocker: 'No eligible published reference distribution or model basis for this extension, market side and price basis (an open product gap, not a final outcome).', method: INDICATIVE_METHOD, side, purpose, basis, released: false, setAside,
       reason: `No price distribution eligible for this purpose, price basis and market side (${side}) exists for this extension or its class, so no figure is given rather than an unsupported one.`, remediation });
   }
   const d = sel.dataset;
@@ -219,35 +244,6 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   });
 }
 
-// Estimate from the nearest comparable sales: central value is their median, the range spans them.
-// No profile position is applied: the comparables are already chosen by structure and profile.
-function comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context }) {
-  const prices = near.map(c => c.price_usd).sort((a, b) => a - b);
-  const mixed = side === 'mixed';
-  return {
-    state: 'indicative', method: INDICATIVE_METHOD, side, purpose, basis,
-    central: roundSig(quantileOf(prices, 0.5)), low: roundSig(prices[0]), high: roundSig(prices[prices.length - 1]),
-    marketLabel: basis === 'completed_sale_reported' ? 'reported transaction amount reference: the amounts are as reported, without a stated gross or net basis' : mixed ? 'mixed reference: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'end-user retail reference' : 'wholesale reference',
-    released: false, releasable: purpose === 'release',
-    evidenceLevel: { step: 1, label: 'nearest comparable sales', scope: 'comparables chosen for this name', specific: true },
-    comparables: near.map(c => ({ domain: c.domain, price_usd: c.price_usd, event_date: c.event_date ?? null, source: c.source ?? null, source_url: c.source_url ?? null, distance: null })),
-    anchor: null, setAside: [],
-    contextSignals: contextSignals(context),
-    drivers: (dimensions || []).map(x => ({ characteristic: x.label, rating: x.rating, basis: x.basis })),
-    position: `${profileLevel} profile: median and span of the ${near.length} nearest eligible comparable sales on this extension`,
-    uncertainty: uncertaintyOf({ n: near.length, low: prices[0], high: prices[prices.length - 1], measured: null }),
-    assumptions: [
-      `Comparables are the ${near.length} eligible completed sales on this extension closest in structure, label length and assessed profile; the distance is fixed in advance, not tuned.`,
-      `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
-      'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
-    ],
-    limitations: [
-      'An indicative value from a small set of comparable sales; each sale reflects its own buyer, timing and channel, so a sale of this name can fall outside the span.',
-      'Asking prices, offers and third-party appraisals are not sales and are not used.',
-    ],
-    remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
-  };
-}
 // Uncertainty from the evidence itself: sample size, how far apart the range ends are, and the
 // measured holdout error where one exists. Never inferred from the fallback step alone.
 function uncertaintyOf({ n, low, high, measured }) {

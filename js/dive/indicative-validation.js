@@ -239,7 +239,7 @@ export function validateIndicative(records, { mode = 'private_validation', side 
 //   segment_profile_position: the estimator's central value (profile position in the anchor).
 //   nearest_comparables_k5: median of the 5 training sales closest in structure, label length,
 //     extension and profile level (distance fixed in indicative.js; at least 5 training sales).
-//   progressive_fallback: the estimator with comparables first (same extension, 5 nearest), then
+//   progressive_fallback: the estimator (individual sales are display-only and never form a figure), then
 //     segment anchors from the most specific to the broadest; its range coverage is also reported.
 export const COMPARE_METHODS = ['global_median', 'segment_median', 'segment_profile_position', 'nearest_comparables_k5', 'progressive_fallback'];
 export function compareMethods(records, { mode = 'private_validation', side = 'retail', basis = 'completed_sale_gross' } = {}) {
@@ -288,8 +288,9 @@ export function compareMethods(records, { mode = 'private_validation', side = 'r
 
 // Paired coverage diagnostic. On the same grouped holdout (a test record and its group never feed
 // any level), three ways of finding a monetary basis are compared:
-//   comparables_only: the 5 nearest eligible comparable sales on the extension, or no figure;
-//   progressive: the estimator (comparables, then segments from specific to broad);
+//   comparables_only: retired; individual sales are display-only and never form a figure, so it
+//     reports no estimates;
+//   progressive: the estimator (segments from specific to broad, then a model basis);
 //   extension_median: the extension-wide segment (median and p10–p90), when it has enough sales.
 // Controlled scenarios simulate missing evidence, separately from natural scarcity:
 //   natural; no_close_comparables (training sales of the same structure group are withheld);
@@ -321,7 +322,9 @@ export function coverageDiagnostic(records, { mode = 'private_validation', side 
       }
     }
     const n = usable.length;
-    const shared = res.progressive.map((_, i) => i).filter(i => res.comparables_only[i].est && res.progressive[i].est && res.extension_median[i].est);
+    // Individual sales no longer form a figure (comparables_only is kept to show that it yields
+    // none), so cases are paired across the estimator and the extension-wide reference only.
+    const shared = res.progressive.map((_, i) => i).filter(i => res.progressive[i].est && res.extension_median[i].est);
     const added = res.progressive.map((_, i) => i).filter(i => res.progressive[i].est && !res.comparables_only[i].est);
     const stats = (rows, idx) => {
       const xs = idx.map(i => rows[i]);
