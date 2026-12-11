@@ -110,6 +110,19 @@ test('an invented pronounceable name is not called a compound because of rare or
   assert.equal((await readingsOf('healthpilotx.com')).lexical.status, 'partial_compound');
 });
 
+test('an invented name is summarised as coined; industry links of embedded words are kept apart and not used', async () => {
+  const r = await readingsOf('arafitaho.com');
+  assert.match(r.summary, /^arafitaho\.com is a coined, pronounceable name with no fixed meaning \(embedded words: “ara”, “fit”\)\./);
+  assert.doesNotMatch(r.summary, /meaning points to/);
+  assert.deepEqual(r.semantic.industries, []);
+  assert.ok(r.semantic.embeddedIndustries.length > 0);
+  assert.ok(r.semantic.interpretations.some(t => t.includes('not a reading of the name')));
+  // A recognised word with an unknown remainder still states its industry.
+  const m = await readingsOf('mortgagezz.com');
+  assert.match(m.summary, /meaning points to Finance/);
+  assert.deepEqual(m.semantic.embeddedIndustries, []);
+});
+
 test('compounds keep their parts and a dictionary word is not split into its own parts', async () => {
   for (const [name, parts] of [['payotis.com', ['pay', 'otis']], ['goddessdo.com', ['goddess', 'do']], ['quietgarden.com', ['quiet', 'garden']]]) {
     const r = await readingsOf(name);

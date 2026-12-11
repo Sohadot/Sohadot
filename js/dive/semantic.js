@@ -127,6 +127,14 @@ export async function analyzeSemantic(identity, lexical, data) {
     add(regInd, lexical.form, `specialist ${lexical.register.register} vocabulary (${lexical.register.basis})`, 'related');
   }
   out.industries = [...links.values()].sort((a, b) => (a.strength === b.strength ? b.evidence.length - a.evidence.length : a.strength === 'direct' ? -1 : 1));
+  // In an invented name, words found inside the string are not evidence of what the name means
+  // ("fit" in "arafitaho"): their industry links are kept apart as embedded-word associations and
+  // never stated as the name's meaning or used downstream.
+  out.embeddedIndustries = [];
+  if (lexical.status === 'invented_pronounceable' || lexical.status === 'unpronounceable_string') {
+    out.embeddedIndustries = out.industries;
+    out.industries = [];
+  }
 
   // Commercial function from the head (last) word's main sense.
   const head = words[words.length - 1];
@@ -219,6 +227,9 @@ export async function analyzeSemantic(identity, lexical, data) {
   else fit = { level: 'mismatch', reason: `.${identity.suffix} is associated with ${extInd.map(i => lex.industryById.get(i)?.label).join(', ')}, while the name relates to ${out.industries.map(i => i.label).join(', ')}` };
   out.extensionFit = { ...fit, extensionClass: ext.class, className: tld.classes[ext.class] || 'Extension not profiled' };
 
+  if (out.embeddedIndustries.length) {
+    out.interpretations.push(`Words embedded in this invented name relate to ${out.embeddedIndustries.map(i => i.label).join(', ')}; this is not a reading of the name and is not used in the analysis.`);
+  }
   if (out.industries.length) {
     out.interpretations.push(`Relates to ${out.industries.map(i => `${i.label} (${i.evidence.map(e => e.via).join('; ')})`).join(', ')}.`);
   }

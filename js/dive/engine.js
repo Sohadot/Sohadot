@@ -107,7 +107,10 @@ export function strategicSummary(ctx) {
   const parts0 = lexical.segments.filter(s => s.kind !== 'connector');
   const shown = words.length === 1 && parts0.length === 1 && label.normalize('NFD').replace(/\p{M}/gu, '') === words[0].text ? [label] : parts0.map(s => s.text);
   const kindLabel = lexical.status.replace(/_/g, ' ');
-  const what = semantic.meanings.length
+  const embedded = lexical.status === 'invented_pronounceable' ? words.filter(w => w.text.length >= 3).map(w => `“${w.text}”`) : [];
+  const what = lexical.status === 'invented_pronounceable'
+    ? `${identity.registrable.unicode} is a coined, pronounceable name with no fixed meaning${embedded.length ? ` (embedded word${embedded.length > 1 ? 's' : ''}: ${embedded.join(', ')})` : ''}`
+    : semantic.meanings.length
     ? `${identity.registrable.unicode} reads as ${shown.map(t => `“${t}”`).join(' + ')}`
     : lexical.status === 'non_latin_idn'
       ? `${identity.registrable.unicode} is an internationalised name in ${identity.scripts.scripts.join(' and ')} script`
