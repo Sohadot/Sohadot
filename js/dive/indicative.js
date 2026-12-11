@@ -157,7 +157,7 @@ export function selectComparables(comparables, target, { purpose, side, basis })
 }
 
 // Profile level: the existing intrinsic level, which already counts each characteristic once.
-export function indicativeEstimate({ identity, lexicalStatus, extensionClass, profileLevel, dimensions, context = {}, domain = null, comparables = null }, anchors = [], { side = 'retail', purpose = 'release', basis = 'completed_sale_gross' } = {}) {
+export function indicativeEstimate({ identity, lexicalStatus, extensionClass, profileLevel, dimensions, context = {}, domain = null, comparables = null, modelBases = null, sales = null }, anchors = [], { side = 'retail', purpose = 'release', basis = 'completed_sale_gross' } = {}) {
   if (!PURPOSES.includes(purpose)) throw new Error(`unknown purpose ${purpose}`);
   if (!['retail', 'wholesale', 'mixed'].includes(side)) throw new Error(`unknown side ${side}`);
   const remediation = [
@@ -167,12 +167,16 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   ];
   // Step 1: nearest comparable sales on the same extension, when enough eligible ones exist.
   const near = domain ? selectComparables(comparables, { domain, extension: identity.suffix, name_type: lexicalStatus, profile_level: profileLevel }, { purpose, side, basis }) : null;
-  if (near) return comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context });
+  const history = domain ? saleHistory(sales, { domain, purpose, side, basis }) : null;
+  const finish = est => (history ? { ...est, saleHistory: history, divergence: divergenceNote(est, history) } : est);
+  if (near) return finish(comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context }));
   const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side, purpose, basis });
   const setAside = (anchors || []).map(d => ({ id: d?.id ?? null, problem: anchorProblem(d) || eligibilityProblem(d, { purpose, side, basis }) })).filter(x => x.problem);
   if (!sel) {
-    return { state: 'no_anchor', method: INDICATIVE_METHOD, side, purpose, basis, released: false, setAside,
-      reason: `No price distribution eligible for this purpose, price basis and market side (${side}) exists for this extension or its class, so no figure is given rather than an unsupported one.`, remediation };
+    const mb = selectModelBasis(modelBases, { extension: identity.suffix, extensionClass, side, purpose, basis });
+    if (mb) return finish(modelEstimate(mb, { side, purpose, basis, profileLevel, dimensions, context }));
+    return finish({ state: 'no_anchor', blocker: 'No eligible comparable sales, reference distribution or model basis for this extension, market side and price basis (an open product gap, not a final outcome).', method: INDICATIVE_METHOD, side, purpose, basis, released: false, setAside,
+      reason: `No price distribution eligible for this purpose, price basis and market side (${side}) exists for this extension or its class, so no figure is given rather than an unsupported one.`, remediation });
   }
   const d = sel.dataset;
   // The range is where 80% of the reference sales fell (p10–p90): its width comes from the
@@ -184,7 +188,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   const idx = ORDER.indexOf(profileLevel);
   const neighbour = l => (l ? roundSig(d.quantiles[POSITION[l].mid]) : null);
   const mixed = side === 'mixed';
-  return {
+  return finish({
     state: 'indicative', method: INDICATIVE_METHOD, side, purpose, basis,
     central: mid, low, high,
         marketLabel: basis === 'completed_sale_reported' ? 'reported transaction amount reference: the amounts are as reported, without a stated gross or net basis' : mixed ? 'mixed reference: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'end-user retail reference' : 'wholesale reference',
@@ -212,7 +216,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
       'Asking prices, offers and third-party appraisals are not sales and are not used.',
     ],
     remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
-  };
+  });
 }
 
 // Estimate from the nearest comparable sales: central value is their median, the range spans them.
@@ -252,6 +256,90 @@ function uncertaintyOf({ n, low, high, measured }) {
     statement: `Based on ${n} sales; the high end of the range is about ${low > 0 ? Math.round(high / low) : '?'} times the low end. ${measured ? `Measured holdout error: ${measured}.` : 'Accuracy for this basis has not been measured.'}` };
 }
 const quantileOf = (sorted, p) => { const h = (sorted.length - 1) * p, lo = Math.floor(h), hi = Math.ceil(h); return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo); };
+
+// Model-based fallback (last step, used only when no comparable or reference distribution is
+// eligible). A model basis is a cited published central statistic (a median sale price) for an
+// extension, an extension class or the whole market, plus a cited dispersion (the ratios of the
+// 10th and 90th percentiles to the median, from a named source or measured aggregate). Positions
+// between them assume a log-normal shape; that assumption is stated, not fitted. Nothing is
+// invented: without a configured, eligible basis no figure is produced and the gap is named.
+const Z = { p10: -1.2816, p25: -0.6745, p50: 0, p75: 0.6745, p90: 1.2816 };
+export function modelBasisProblem(b) {
+  if (!b || typeof b !== 'object') return 'not a model basis';
+  if (!(typeof b.median_usd === 'number' && b.median_usd > 0)) return 'published median missing';
+  const r = b.dispersion || {};
+  if (!(r.p10_ratio > 0 && r.p10_ratio < 1 && r.p90_ratio > 1)) return 'cited dispersion missing (p10 below and p90 above the median)';
+  if (!r.source) return 'dispersion source missing';
+  if (!b.source || !b.period) return 'source or period missing';
+  if (!COMPLETED_BASES.has(b.price_basis)) return 'price basis is not a completed sale';
+  if (!['retail', 'wholesale', 'mixed'].includes(b.market_side)) return 'market side missing';
+  if (!b.rights || typeof b.rights !== 'object') return 'purpose-specific rights missing';
+  const sc = b.scope || {};
+  if (!sc.extension && !sc.extension_class && sc.market !== true) return 'scope missing';
+  return null;
+}
+export function selectModelBasis(bases, { extension, extensionClass, side, purpose, basis }) {
+  const ok = (bases || []).filter(b => !modelBasisProblem(b) && !eligibilityProblem({ ...b, quantiles: null }, { purpose, side, basis }));
+  for (const [label, test] of [['extension', b => b.scope.extension === extension], ['extension class', b => !b.scope.extension && b.scope.extension_class === extensionClass], ['whole market', b => b.scope.market === true]]) {
+    const found = ok.filter(test);
+    if (found.length) return { basis: found[0], label };
+  }
+  return null;
+}
+function modelEstimate(sel, { side, purpose, basis, profileLevel, dimensions, context }) {
+  const b = sel.basis, r = b.dispersion;
+  const sigma = Math.log(r.p90_ratio / r.p10_ratio) / (2 * Z.p90);
+  const centre = Math.log(b.median_usd) + (Math.log(r.p90_ratio) + Math.log(r.p10_ratio)) / 2;
+  const at = q => Math.exp(centre + Z[q] * sigma);
+  const pos = POSITION[profileLevel] || POSITION.modest;
+  const low = b.median_usd * r.p10_ratio, high = b.median_usd * r.p90_ratio;
+  return {
+    state: 'indicative', method: INDICATIVE_METHOD, side, purpose, basis,
+    central: roundSig(at(pos.mid)), low: roundSig(low), high: roundSig(high),
+    marketLabel: 'model-based indicative estimate: no comparable sales or reference distribution was found for this name; computed from a published statistic under stated assumptions and not checked against market transactions',
+    released: false, releasable: purpose === 'release',
+    evidenceLevel: { step: 'model', label: `model from a published ${sel.label} statistic`, scope: 'model-based, assumption-driven', specific: false },
+    anchor: { id: b.id, source: b.source, source_url: b.source_url || null, period: b.period, statistic: 'median', median_usd: b.median_usd, dispersion: r, scope: b.scope, rights: b.rights },
+    setAside: [], contextSignals: contextSignals(context),
+    drivers: (dimensions || []).map(x => ({ characteristic: x.label, rating: x.rating, basis: x.basis })),
+    position: `${profileLevel} profile: central value at the ${pos.mid.slice(1)}th percentile of a modelled distribution around the published median`,
+    uncertainty: uncertaintyOf({ n: b.n ?? null, low, high, measured: null }),
+    sensitivity: { oneLevelLower: ORDER[ORDER.indexOf(profileLevel) - 1] ? roundSig(at(POSITION[ORDER[ORDER.indexOf(profileLevel) - 1]].mid)) : null,
+      oneLevelHigher: ORDER[ORDER.indexOf(profileLevel) + 1] ? roundSig(at(POSITION[ORDER[ORDER.indexOf(profileLevel) + 1]].mid)) : null },
+    assumptions: [
+      `Monetary basis: the published median of ${b.source} (${b.period}) for ${sel.label === 'whole market' ? 'the whole market' : `this ${sel.label}`}, and the spread cited from ${r.source}.`,
+      'Assumption: prices around that median follow a log-normal shape; the profile places the name at a percentile of it. Neither assumption has been checked against sales of names like this one.',
+      `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
+      'This is a general model, not a valuation specific to this name, a predicted sale or a favourable-sale price.',
+    ],
+    limitations: ['Not checked against market transactions: the figure can be far from any actual sale of this name.', 'Asking prices, offers and third-party appraisals are not sales and are not used.'],
+    remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
+  };
+}
+
+// Reported sales of the exact domain, and of the same label on other extensions, shown apart from
+// the estimate with their own amount, currency, date and source. An exact-domain sale is a direct
+// reference; the estimate is not set equal to it, and a large difference is explained.
+export function saleHistory(sales, { domain, purpose, side, basis }) {
+  const label = labelOf(domain), ext = String(domain).toLowerCase().split('.').slice(1).join('.');
+  const ok = (sales || []).filter(x => x && x.domain && x.amount !== undefined && x.rights && typeof x.rights === 'object'
+    && !eligibilityProblem({ ...x, quantiles: null, market_side: x.market_side ?? side, price_basis: x.price_basis ?? basis }, { purpose, side, basis }));
+  const view = x => ({ domain: x.domain, amount: x.amount, currency: x.currency ?? 'as reported', date: x.date ?? null, date_precision: x.date_precision ?? null,
+    venue: x.venue ?? 'not stated', source: x.source ?? null, source_url: x.source_url ?? null, evidence: x.evidence ?? null });
+  const byDate = (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''));
+  const exact = ok.filter(x => String(x.domain).toLowerCase() === String(domain).toLowerCase()).sort(byDate).map(view);
+  const other = ok.filter(x => labelOf(x.domain) === label && String(x.domain).toLowerCase().split('.').slice(1).join('.') !== ext).sort(byDate).map(view);
+  return { exactDomain: exact, sameLabelOtherExtensions: other,
+    note: 'Reported past sales, shown as reported. A sale of the same label on another extension is a different asset and does not set this name\'s figure.' };
+}
+function divergenceNote(est, history) {
+  const usd = history.exactDomain.find(x => typeof x.amount === 'number' && x.amount > 0 && /usd/i.test(String(x.currency)));
+  if (!usd || est.state !== 'indicative') return null;
+  const ratio = est.central / usd.amount;
+  const year = String(usd.date ?? '').slice(0, 4) || 'an unstated date';
+  if (ratio >= 0.5 && ratio <= 2) return `This name was reported sold for ${usd.amount} USD in ${year}; the estimate is within a factor of 2 of that sale.`;
+  return `This name was reported sold for ${usd.amount} USD in ${year}; the estimate is about ${ratio > 1 ? Math.round(ratio) : Math.round(1 / ratio)} times ${ratio > 1 ? 'higher' : 'lower'}. Prices change with time, the market and the conditions of each sale; the estimate is not set equal to the past price, and the past sale is shown as reported.`;
+}
 
 // Contextual signals, reported with what they could plausibly indicate. None is applied.
 export function contextSignals({ registrationAgeYears = null, otherExtensionsRegistered = null, otherExtensionsChecked = null, developmentStage = null } = {}) {

@@ -104,11 +104,13 @@ export function profileDimensions(identity, lexical, semantic) {
 // the estimate was computed for the "release" purpose (only release-eligible anchors).
 export function indicativeView(est, cfg) {
   const gateOpen = !!cfg?.release_authorized && cfg?.validation_status === 'ACCEPTED';
-  if (est.state !== 'indicative') return { ...est, released: false };
-  if (gateOpen && est.purpose === 'release') return { ...est, released: true };
-  // Comparable sales carry prices, so they are removed with the figure.
-  const { central, low, high, sensitivity, comparables, ...rest } = est;
-  return { ...rest, state: 'withheld', released: false,
+  if (gateOpen && est.purpose === 'release' && est.state === 'indicative') return { ...est, released: true };
+  // Comparable sales, past sales of the name and the model basis carry prices, so they are removed
+  // with the figure.
+  const { central, low, high, sensitivity, comparables, saleHistory, divergence, anchor, ...rest } = est;
+  const safeAnchor = anchor ? { id: anchor.id, source: anchor.source, period: anchor.period, n: anchor.n, segment: anchor.segment, fallbackLevel: anchor.fallbackLevel } : anchor;
+  if (est.state !== 'indicative') return { ...rest, ...(anchor === undefined ? {} : { anchor: safeAnchor }), released: false };
+  return { ...rest, anchor: safeAnchor, state: 'withheld', released: false,
     reason: est.purpose === 'release' ? 'An eligible anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'Computed for private use only.' };
 }
 
@@ -149,7 +151,7 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
         developmentStage: development?.stage || null,
       };
       const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions, context,
-        domain: identity.registrable?.ascii || null, comparables: cfg.comparables || [] };
+        domain: identity.registrable?.ascii || null, comparables: cfg.comparables || [], modelBases: cfg.model_bases || [], sales: cfg.exact_sales || [] };
       return { method: cfg.method_version, gate: cfg.release_gate,
         retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail', purpose: 'release' }), cfg),
         wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale', purpose: 'release' }), cfg),

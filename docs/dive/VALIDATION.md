@@ -249,6 +249,12 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   span of the nearest comparables). Its width comes from the evidence, not from the fallback step;
   the profile only places the central value. Each figure reports its sample size, how far apart
   the range ends are and the measured error for its basis, or that it is not measured.
+- Model-based fallback and past sales: when no eligible sale or distribution exists, a configured
+  model basis (a cited published median and a cited p10/p90 spread for the extension, its class or
+  the whole market) can give a model-based figure, labelled as not checked against transactions.
+  Reported sales of the exact domain are listed apart from the estimate; the estimate is not set
+  equal to them and a difference of more than a factor of 2 is explained. Neither has been
+  validated, and no model basis or sale list is configured yet.
 - Paired coverage diagnostic: on the same grouped holdout, nearest comparables only, the
   progressive fallback and the extension-wide median are compared. The diagnostic reports how
   many names receive a figure, and error, range coverage and range width on the cases all three

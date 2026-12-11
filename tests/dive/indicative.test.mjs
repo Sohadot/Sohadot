@@ -180,3 +180,48 @@ test('distant sales are not presented as close comparables', () => {
   const r = indicativeEstimate({ ...base({ domain: 'target.com' }), comparables: [0, 1, 2, 3, 4, 5].map(far) }, [SYN()], T);
   assert.notEqual(r.evidenceLevel.step, 1); assert.equal(r.evidenceLevel.specific, false);
 });
+
+const MODEL = (over = {}) => ({ id: 'synthetic-model', source: 'synthetic published statistic', period: '2025', synthetic: true,
+  median_usd: 2000, dispersion: { p10_ratio: 0.2, p90_ratio: 6, source: 'synthetic spread' }, price_basis: 'completed_sale_gross',
+  market_side: 'retail', scope: { market: true }, rights: {}, ...over });
+
+test('model-based fallback: only without any eligible sales or distribution, labelled, assumptions and sensitivity stated', () => {
+  const m = indicativeEstimate({ ...base({ domain: 'target.com' }), modelBases: [MODEL()] }, [], T);
+  assert.equal(m.state, 'indicative'); assert.equal(m.evidenceLevel.step, 'model'); assert.equal(m.evidenceLevel.specific, false);
+  assert.match(m.marketLabel, /^model-based indicative estimate/); assert.match(m.marketLabel, /not checked against market transactions/);
+  assert.equal(m.low, 400); assert.equal(m.high, 12000);
+  assert.ok(m.low <= m.central && m.central <= m.high);
+  assert.ok(m.sensitivity.oneLevelLower < m.central && m.central < m.sensitivity.oneLevelHigher);
+  assert.ok(m.assumptions.some(a => /log-normal/.test(a)));
+  // Any eligible distribution takes precedence over the model.
+  assert.notEqual(indicativeEstimate({ ...base({ domain: 'target.com' }), modelBases: [MODEL()] }, [SYN()], T).evidenceLevel.step, 'model');
+  // The most specific model scope wins; incomplete bases are refused, never filled in.
+  const ext = indicativeEstimate({ ...base({ domain: 'target.com' }), modelBases: [MODEL(), MODEL({ id: 'com', scope: { extension: 'com' }, median_usd: 5000 })] }, [], T);
+  assert.equal(ext.anchor.id, 'com');
+  for (const bad of [MODEL({ median_usd: 0 }), MODEL({ dispersion: { p10_ratio: 0.2, p90_ratio: 6 } }), MODEL({ scope: {} }), MODEL({ synthetic: false })]) {
+    const r = indicativeEstimate({ ...base({ domain: 'target.com' }), modelBases: [bad] }, [], T);
+    assert.equal(r.state, 'no_anchor'); assert.match(r.blocker, /open product gap/);
+  }
+});
+
+test('exact-domain sales are shown apart from the estimate; other extensions are labelled as different assets; divergence is explained', () => {
+  const sale = (domain, amount, date, over = {}) => ({ domain, amount, currency: 'USD', date, source: 'synthetic', market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {}, ...over });
+  const est = indicativeEstimate({ ...base({ domain: 'target.com' }), sales: [sale('target.com', 400, '2012-05-01'), sale('target.com', 900, '2019-01-01'), sale('target.net', 50, '2020'), sale('other.com', 7, '2021')] }, [SYN()], T);
+  assert.deepEqual(est.saleHistory.exactDomain.map(x => x.amount), [900, 400]);
+  assert.deepEqual(est.saleHistory.sameLabelOtherExtensions.map(x => x.domain), ['target.net']);
+  assert.match(est.saleHistory.note, /different asset/);
+  assert.equal(est.central, 3200, 'the estimate is not set equal to the past sale');
+  assert.match(est.divergence, /900 USD in 2019/); assert.match(est.divergence, /about 4 times higher/);
+  // Ineligible sale records are not shown.
+  assert.equal(indicativeEstimate({ ...base({ domain: 'target.com' }), sales: [sale('target.com', 400, '2012', { synthetic: false })] }, [SYN()], T).saleHistory.exactDomain.length, 0);
+});
+
+test('a withheld view keeps no price: figure, comparables, sale history, divergence and model basis are removed', () => {
+  const sale = { domain: 'target.com', amount: 8765, currency: 'USD', date: '2019', market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} };
+  for (const est of [indicativeEstimate({ ...base({ domain: 'target.com' }), modelBases: [MODEL({ median_usd: 4321 })], sales: [sale] }, [], T),
+                     indicativeEstimate({ ...base({ domain: 'target.com' }), sales: [sale] }, [], T)]) {
+    const view = indicativeView(est, { release_authorized: false, validation_status: 'NOT_STARTED' });
+    const text = JSON.stringify(view);
+    assert.ok(!text.includes('8765') && !text.includes('4321'), text.slice(0, 200));
+  }
+});
