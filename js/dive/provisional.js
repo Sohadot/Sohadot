@@ -123,9 +123,18 @@ export function weakStringClass(wc, { label, lexical, dims, premium }) {
   const status = lexical?.status;
   if (!wc.name_types.includes(status)) return null;
   if (label.length < wc.min_length) return null;
-  if (lexical?.pronounceability?.level === 'pronounceable') return null;
   const ch = lexical?.characters || {};
   if (ch.allDigits || ch.hyphens) return null;
+  // Positive evidence of incoherence is required; missing reading data never qualifies a name.
+  //   letter strings: the structural test found the string unpronounceable;
+  //   letter–digit strings: every run of letters is at most two letters or has no vowel, so the
+  //   letters cannot form a word or syllable (qz7vx, 8xkcdq, a1b2c3), unlike abc12 or web3.
+  if (status === 'unpronounceable_string' && lexical?.pronounceability?.level !== 'unpronounceable') return null;
+  if (status === 'alphanumeric') {
+    const runs = label.toLowerCase().match(/[a-z]+/g) || [];
+    if (!runs.length || !/\d/.test(label)) return null;
+    if (!runs.every(r => r.length <= 2 || !/[aeiouy]/.test(r))) return null;
+  }
   const segs = lexical?.segments || [];
   if (segs.some(w => w.kind === 'word' && (w.text.length >= 3 || w.geo || w.multilingual || w.given || w.surname || w.translation))) return null;
   if ((lexical?.recognised || []).length) return null;
@@ -150,6 +159,10 @@ export function provisionalEstimate(input, model, { purpose = 'release' } = {}) 
   if (rp) return { ...base, state: 'not_eligible', reason: rp, modelVersion: model.model_version };
   const { identity, lexical } = input;
   if (!identity || identity.status === 'reserved') return { ...base, state: 'not_applicable', reason: 'Reserved names cannot be registered or sold.', modelVersion: model.model_version };
+  if (identity.scripts?.confusable) {
+    return { ...base, state: 'abstained', modelVersion: model.model_version,
+      reason: 'Not priced: the name uses characters from another script that look like Latin letters (a possible homograph). Look-alike names are associated with phishing and impersonation, so no price is given.' };
+  }
   if (input.recognisedMark || lexical?.status === 'recognised_mark') {
     return { ...base, state: 'abstained', modelVersion: model.model_version,
       reason: 'Not priced: the name matches a recognised commercial identity. Its value depends on the rights holder and on trademark constraints, which a general model cannot price.' };

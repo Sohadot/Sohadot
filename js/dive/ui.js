@@ -435,8 +435,8 @@ export function renderProvisional(p) {
       ${renderSimilarSales(p.similarSales)}
       <details class="dv-prov-detail"><summary>How this estimate was formed</summary>
         ${p.scale ? `<p class="dv-src">${esc(p.scale.statement)}</p>` : ''}
-        <p class="dv-src">Scale reference: ${u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(ref.source)}</a>` : esc(ref.source)} · ${esc(ref.period)} · ${esc(ref.statistic)} · ${esc(ref.license)}${ref.release_tag ? ` · release ${esc(ref.release_tag)}` : ''}. Used in this scenario as an upper-tail reference only.</p>
-        <p class="dv-src">${esc(ref.attribution)}</p>
+        <p class="dv-src">Scale reference (verified page): ${u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${esc(ref.source)}</a>` : esc(ref.source)} · ${esc(ref.period)} · ${esc(ref.statistic)} · ${esc(ref.license)}${ref.release_tag ? ` · release ${esc(ref.release_tag)}` : ''}. Used in this scenario as an upper-tail reference only.</p>
+        <p class="dv-src">Licence attribution (as required by the source): ${esc(ref.attribution)}</p>
         ${list(p.factors, f => `<strong>${esc(f.label)}</strong>: ${esc(f.rating)} × ${esc(f.multiplier)} <span class="dv-src">${esc(f.basis || '')}</span>`)}
         <p class="dv-src">${esc(p.sensitivity.statement)}${p.sensitivity.factors.map(s => ` ${esc(s.characteristic)} one level lower / higher: ${esc(s.oneLevelLower === null ? 'not applicable' : usd(s.oneLevelLower))} / ${esc(s.oneLevelHigher === null ? 'not applicable' : usd(s.oneLevelHigher))}.`).join('')}</p>
         <p class="dv-src">The model range is a spread of assumed outcomes for names with these characteristics; the scale scenarios show other assumptions. Neither is an observed percentile or a confidence interval.</p>

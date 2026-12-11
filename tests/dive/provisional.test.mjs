@@ -358,3 +358,26 @@ test('the page no longer carries retired no-price claims', () => {
   for (const retired of ['Why is no price shown for my domain?', 'No price is stated unless validated evidence supports it', 'no market price is currently published by the engine']) assert.ok(!page.includes(retired), retired);
   assert.match(page, /What does the price figure mean\?/);
 });
+
+test('look-alike (homograph) names are not priced', async () => {
+  const p = await run('аррӏе.com');
+  assert.equal(p.state, 'abstained');
+  assert.match(p.reason, /homograph/);
+  assert.equal(p.central, undefined);
+});
+
+test('the weak class needs positive evidence of incoherence, not missing data', async () => {
+  const { weakStringClass } = await import('../../js/dive/provisional.js');
+  const wc = MODEL.weak_class;
+  const dims = { commercial: { rating: 'open' } };
+  // Incomplete metadata: no pronounceability reading at all.
+  assert.equal(weakStringClass(wc, { label: 'qzvxkt', lexical: { status: 'unpronounceable_string', segments: [], characters: {} }, dims }), null);
+  assert.equal(weakStringClass(wc, { label: 'qzvxkt', lexical: { status: 'unpronounceable_string', pronounceability: { level: 'difficult' }, segments: [], characters: {} }, dims }), null);
+  assert.ok(weakStringClass(wc, { label: 'qzvxkt', lexical: { status: 'unpronounceable_string', pronounceability: { level: 'unpronounceable' }, segments: [], characters: {} }, dims }));
+  // Letter–digit strings: letters that can form a syllable are not proof of incoherence.
+  for (const label of ['abc12', 'web3x', 'hbm4lab', 'covid19']) assert.equal(weakStringClass(wc, { label, lexical: { status: 'alphanumeric', segments: [], characters: { digits: true } }, dims }), null, label);
+  for (const label of ['qz7vx', '8xkcdq', 'a1b2c3d4e5']) assert.ok(weakStringClass(wc, { label, lexical: { status: 'alphanumeric', segments: [], characters: { digits: true } }, dims }), label);
+  // Engine path for names absent from the dictionary.
+  for (const n of ['b2bcrm.com', '5gantenna.com', 'abc12.com', 'hbm4lab.com']) assert.notEqual((await run(n)).priceClass, 'weak_string', n);
+  for (const n of ['qz7vx.com', '8xkcdq.com']) assert.equal((await run(n)).priceClass, 'weak_string', n);
+});
