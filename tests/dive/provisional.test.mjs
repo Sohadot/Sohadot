@@ -355,7 +355,11 @@ test('likelihood statements are worded as unvalidated assumptions', () => {
 
 test('the page no longer carries retired no-price claims', () => {
   const page = fs.readFileSync(path.join(ROOT, 'valuation.html'), 'utf8');
-  for (const retired of ['Why is no price shown for my domain?', 'No price is stated unless validated evidence supports it', 'no market price is currently published by the engine']) assert.ok(!page.includes(retired), retired);
+  for (const retired of ['Why is no price shown for my domain?', 'No price is stated unless validated evidence supports it', 'no market price is currently published by the engine',
+    'so the tool shows no individual sales', 'a price appears only when validated, relevant evidence supports it', 'Until then every price dimension reports that evidence is insufficient']) assert.ok(!page.includes(retired), retired);
+  // Validated prices and the provisional estimate are distinguished; display of a documented sale is separate from computation.
+  assert.match(page, /A validated market price appears only when validated, relevant evidence supports it; until then the figure shown is a separately labelled provisional indicative sale price/);
+  assert.match(page, /Showing a sale needs a public-display right only; no individual sale, of this name or any other, is used to compute any figure\./);
   assert.match(page, /What does the price figure mean\?/);
 });
 

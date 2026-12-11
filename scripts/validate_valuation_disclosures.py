@@ -205,7 +205,10 @@ def check_page(errors):
     if "Price accuracy has not yet been independently validated" not in page:
         errors.append("valuation.html: price-accuracy limitation missing from Scope and limitations")
     for retired in ("Why is no price shown for my domain?", "No price is stated unless validated evidence supports it",
-                    "no price is shown unless validated evidence supports it", "no market price is currently published by the engine"):
+                    "no price is shown unless validated evidence supports it", "no market price is currently published by the engine",
+                    "so the tool shows no individual sales", "a price appears only when validated, relevant evidence supports it",
+                    "Until then every price dimension reports that evidence is insufficient",
+                    "never a substitute figure.</td>"):
         if retired in page:
             errors.append(f"valuation.html: retired no-price claim contradicts the provisional price: {retired!r}")
     if '<script type="module" src="/js/dive/ui.js' not in page:
