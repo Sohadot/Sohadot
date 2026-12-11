@@ -16,6 +16,7 @@ import { analyzeCrossTld, discoverRegistrations } from './crosstld.js';
 import { loadEvidence } from './evidence.js';
 import { findComparables } from './comparables.js';
 import { analyzeMarket } from './market.js';
+import { analyzeBenchmark } from './benchmark.js';
 import { activationState } from './calibration.js';
 import { multidimensionalValuation } from './valuation.js';
 import { analyzeLiquidity } from './liquidity.js';
@@ -49,7 +50,9 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
       const semantic = await analyzeSemantic(identity, structural, data);
       const comparables = await findComparables({ identity, lexical: structural, semantic }, evidence, data, lexicon, { now, profileCache });
       const market = analyzeMarket(evidence, { identity }, comparables, aggregates);
-      const base = { ok: true, version: DIVE_VERSION, dataVersions: engine.dataVersions, generatedAt: now.toISOString(), identity, lexical, semantic, comparables, market, evidence: { state: evidence.state, counts: evidence.counts, meta: evidence.meta }, registration: { state: 'not_requested' }, crossTld: null, usage: null };
+      // Reported-sales benchmark: shown beside the analysis, never read by the valuation.
+      const benchmark = await analyzeBenchmark(identity, lexical, data).catch(() => ({ state: 'unavailable' }));
+      const base = { ok: true, version: DIVE_VERSION, dataVersions: engine.dataVersions, generatedAt: now.toISOString(), identity, lexical, semantic, comparables, market, benchmark, evidence: { state: evidence.state, counts: evidence.counts, meta: evidence.meta }, registration: { state: 'not_requested' }, crossTld: null, usage: null };
       return assemble(base, engine);
     },
 

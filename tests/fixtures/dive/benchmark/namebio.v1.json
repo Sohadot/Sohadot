@@ -1,0 +1,58 @@
+{
+ "schema": "dive-benchmark/1",
+ "synthetic": true,
+ "source": "Synthetic test fixture",
+ "source_url": "https://example.org/",
+ "terms_url": "https://example.org/terms",
+ "attribution": "Synthetic test data in the NameBio snapshot format; not NameBio figures.",
+ "license_basis": "Synthetic; no third-party data.",
+ "retrieved_at": "2026-01-01T00:00:00Z",
+ "use": "benchmark_only",
+ "min_sales": 10,
+ "scope": {
+  "keywords": "Synthetic.",
+  "extensions": "Synthetic."
+ },
+ "fields": "n, avg_usd, max_usd",
+ "limitations": [
+  "Synthetic limitation used by tests."
+ ],
+ "extensions": {
+  "com": {
+   "all_time_retail": {
+    "n": 1000,
+    "avg_usd": 1000,
+    "max_usd": 90000
+   },
+   "all_time_wholesale": {
+    "n": 2000,
+    "avg_usd": 300,
+    "max_usd": 20000
+   },
+   "past_year_mixed": {
+    "n": 9,
+    "avg_usd": 800,
+    "max_usd": 5000
+   }
+  },
+  "ai": {
+   "all_time_retail": {
+    "n": 50,
+    "avg_usd": 2000,
+    "max_usd": 30000
+   }
+  },
+  "uk": {
+   "all_time_retail": {
+    "n": 40,
+    "avg_usd": 700,
+    "max_usd": 9000
+   }
+  }
+ },
+ "keyword_shards": [
+  "c",
+  "h"
+ ],
+ "keyword_count": 2
+}

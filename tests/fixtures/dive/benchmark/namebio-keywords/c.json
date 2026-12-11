@@ -1,0 +1,19 @@
+{
+ "cloud": {
+  "exact": {
+   "n": 20,
+   "avg_usd": 5000,
+   "max_usd": 40000
+  },
+  "start": {
+   "n": 30,
+   "avg_usd": 1500,
+   "max_usd": 12000
+  },
+  "middle": {
+   "n": 4,
+   "avg_usd": 900,
+   "max_usd": 2000
+  }
+ }
+}

@@ -215,3 +215,17 @@ class SalesPackagesNotPublished(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NameBioBenchmarkBoundary(unittest.TestCase):
+    """The NameBio snapshot's redistribution rights are not established: it stays private."""
+
+    def test_snapshot_is_not_tracked_and_switch_is_off(self):
+        tracked = subprocess.run(["git", "ls-files", "data/dive/benchmarks"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(tracked, [])
+        cfg = json.loads((ROOT / "data" / "dive" / "config.json").read_text(encoding="utf-8"))
+        self.assertIs(cfg.get("benchmarks_published"), False)
+        manifest = json.loads((ROOT / "deploy" / "pages-manifest.json").read_text(encoding="utf-8"))
+        self.assertFalse([p for p in manifest["runtime_data"] if p.startswith("data/dive/benchmarks/")])
+        self.assertIn("data/dive/benchmarks/**", manifest["exclude"])
+
