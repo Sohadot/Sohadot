@@ -19,8 +19,14 @@ const FUNCTION_OF_LEXNAME = {
   'noun.relation': 'relation', 'noun.shape': 'shape', 'noun.motive': 'motive', 'noun.Tops': 'general concept',
 };
 
-const LANGUAGE = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese' };
-const translationText = tr => tr.map(t => `${LANGUAGE[t.lang] || t.lang} for "${t.english}"`).join('; ');
+const LANGUAGE = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', ar: 'Arabic' };
+// Senses are grouped by language: a transliterated spelling with several senses reads
+// 'Arabic (Latin spelling) for "hope" or "work"'.
+const translationText = tr => {
+  const byLang = new Map();
+  for (const t of tr) { if (!byLang.has(t.lang)) byLang.set(t.lang, { t, senses: [] }); byLang.get(t.lang).senses.push(`"${t.english}"`); }
+  return [...byLang.values()].map(({ t, senses }) => `${LANGUAGE[t.lang] || t.lang}${t.transliterated ? ' (Latin spelling)' : ''} for ${senses.join(' or ')}`).join('; ');
+};
 
 export async function analyzeSemantic(identity, lexical, data) {
   const lex = await data.lexicon();
