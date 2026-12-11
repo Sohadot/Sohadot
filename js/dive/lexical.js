@@ -167,7 +167,9 @@ export class Lexicon {
       return {
         word, lemma: form, wordnet: null, common: false, extended: false, multilingual: true, inflected: true,
         given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0, translation: tr,
-        sources: [`form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`,
+        sources: [tr?.some(t => t.transliterated) && !this.multi.words.has(form)
+          ? `spelling variant of the transliterated word "${form}", low confidence`
+          : `form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`,
           ...(tr ? [`${this.lex.translationSource} (${tr.map(t => `${t.lang}: "${t.english}"`).join(', ')})`] : [])],
       };
     }
@@ -426,8 +428,18 @@ export async function analyzeLexical(identity, data, lexicon = null) {
       const splitsOff = alt => { let k = 0, extra = false; for (const x of alt.segments) { k += x.text.length; if (!topCuts.has(k)) extra = true; } return extra
         && [...topCuts].every(c => { let m = 0; return alt.segments.some(x => (m += x.text.length) === c); })
         && alt.segments.some(x => !top.segments.some(t => t.text === x.text) && !x.info?.wordnet && !lex.functionWords?.has(x.text)); };
+      // A dictionary word read as its own parts ("sunflower" → "sun" + "flower") is the same word,
+      // not a competing reading, when its dictionary definition names its head part: the split adds
+      // no meaning. A split that reads differently ("therapist" → "the" + "rapist") stays listed.
+      const sameWord = alt => {
+        if (top.segments.length !== 1 || !top.segments[0].info?.wordnet || alt.segments.length !== 2) return false;
+        const head = alt.segments[1].text;
+        if (head.length < 3) return false;
+        const re = new RegExp(`\\b${head}(s|es)?\\b`);
+        return top.segments[0].info.wordnet.s.some(x => re.test(String(x[3] || '').toLowerCase()));
+      };
       for (const alt of segs.slice(1)) {
-        if (splitsOff(alt)) continue;
+        if (splitsOff(alt) || sameWord(alt)) continue;
         const fullyKnown = alt.segments.every(s => s.info);
         if (fullyKnown && Math.abs(alt.cost - top.cost) <= 0.7 && alt.segments.length > 0) {
           alternatives.push(alt.segments.map(s => s.text));
@@ -471,6 +483,12 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   });
   const isSingle = result.segments.length === 1 && knownWords.length === 1;
   const knownLetters = knownWords.reduce((n, s) => n + s.text.length, 0);
+  // Words that carry evidence of an intended reading: common words, words in use, translations,
+  // places and names. Rare or specialist dictionary entries found inside an otherwise unknown
+  // string ("ara", a constellation, in "arafitaho") are more likely coincidences of spelling, so
+  // they do not make a name a partial compound on their own.
+  const strongWords = knownWords.filter(w => w.common || w.frequency > 0 || w.translation || w.geo || w.given || w.surname || w.multilingual);
+  const strongLetters = strongWords.reduce((n, s) => n + s.text.length, 0);
   unknown = result.segments.filter(s => s.kind === 'unknown');
   const acronym = lex.acronyms.get(form);
   const famous = lex.famousMarks.has(form) || lex.knownIdentities.has(form);
@@ -491,7 +509,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     const allNames = knownWords.every(s => s.given || s.surname);
     const anyGeo = knownWords.some(s => s.geo);
     result.status = allNames ? 'personal_name' : anyGeo ? 'geographic_compound' : 'compound';
-  } else if (knownWords.length >= 1 && unknown.length >= 1 && knownLetters * 2 >= form.replace(/[^a-z]/g, '').length && knownWords.some(w => w.text.length >= 3)) {
+  } else if (knownWords.length >= 1 && unknown.length >= 1 && strongLetters * 2 >= form.replace(/[^a-z]/g, '').length && strongWords.some(w => w.text.length >= 3)) {
     result.status = 'partial_compound';
   } else if (knownWords.length >= 1 && unknown.length >= 1) {
     result.status = result.pronounceability.level === 'pronounceable' ? 'invented_pronounceable' : 'unpronounceable_string';
@@ -639,7 +657,10 @@ function languageReadings(result, identity, lex) {
     if (seen.has(s.text)) continue;
     seen.add(s.text);
     const english = !s.whole && !s.translation && (s.wordnet || s.common);
-    const arabic = translit.has(s.text) ? group(translit.get(s.text)) : [];
+    // A low-confidence spelling variant ("momtaze" for "momtaz") is reported under the listed spelling.
+    const variantOf = !translit.has(s.text) && s.lemma && s.lemma !== s.text && translit.has(s.lemma)
+      && (s.translation || []).some(t => t.transliterated) ? s.lemma : null;
+    const arabic = translit.has(s.text) ? group(translit.get(s.text)) : variantOf ? group(translit.get(variantOf)) : [];
     const plainOther = (s.translationAvailable || []).filter(t => !t.transliterated);
     const other = [...(english && plainOther.length ? group(plainOther) : []), ...(english ? arabic : [])];
     if (other.length) {
@@ -653,13 +674,15 @@ function languageReadings(result, identity, lex) {
       const local = extLangs.includes(g.lang) ? [g] : [];
       // Read as Arabic when a sourced spelling became the reading; otherwise reported only.
       const reportOnly = !(s.translation || []).some(t => t.transliterated && t.lang === g.lang);
-      out.push({ part: s.text, kind: several ? 'transliteration_ambiguous' : 'transliteration', other: [g], extensionLanguages: local.map(x => x.lang), reportOnly });
+      out.push({ part: s.text, kind: several ? 'transliteration_ambiguous' : 'transliteration', other: [g], extensionLanguages: local.map(x => x.lang), reportOnly, ...(variantOf ? { variantOf } : {}) });
       const split = s.whole ? ` The structural reading (${result.segments.map(x => `"${x.text}"`).join(' + ')}) is kept for the analysis.` : '';
       const also = reportOnly ? 'also ' : '';
+      const variant = variantOf ? ' The variant (an added final letter) is read with low confidence.' : '';
+      const what = variantOf ? `${also}a variant of "${variantOf}", ` : also;
       result.interpretations.push((several
-        ? `"${s.text}" is ${also}a Latin spelling of Arabic that can stand for different Arabic words: ${either(quoted(g.senses))}. No single sense is chosen.`
-        : `"${s.text}" is ${also}a Latin spelling of the Arabic word for "${g.senses[0]}". Arabic has no single Latin spelling, so the same word can be written in other ways.`)
-        + `${reportOnly ? `${split} This reading is reported only and does not change the analysis.` : ''}${context(local)}`);
+        ? `"${s.text}" is ${what}a Latin spelling of Arabic that can stand for different Arabic words: ${either(quoted(g.senses))}. No single sense is chosen.`
+        : `"${s.text}" is ${what}a Latin spelling of the Arabic word for "${g.senses[0]}". Arabic has no single Latin spelling, so the same word can be written in other ways.`)
+        + `${variant}${reportOnly ? `${split} This reading is reported only and does not change the analysis.` : ''}${context(local)}`);
     }
   }
   result.languageReadings = out;

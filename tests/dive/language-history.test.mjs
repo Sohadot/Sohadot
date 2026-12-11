@@ -74,6 +74,61 @@ test('an English word that is also an Arabic spelling keeps the English reading'
   assert.ok(r.lexical.interpretations.some(t => t.includes('also Arabic (Latin spelling) for "peace"') && t.includes('On .ma, whose country uses Arabic, the Arabic reading is plausible')));
 });
 
+// Regression cases for segmentation (illustrative names, not domain-specific rules): Arabic
+// transliteration and its variants, compounds, ambiguity, and invented names.
+test('an Arabic transliteration and its common variants are read as one word, not English fragments', async () => {
+  for (const label of ['mumtaz', 'momtaz']) {
+    const r = await readingsOf(`${label}.com`);
+    assert.deepEqual(r.lexical.segments.map(x => x.text), [label], label);
+    assert.equal(r.lexical.status, 'multilingual_word', label);
+    const lr = r.lexical.languageReadings.find(x => x.part === label);
+    assert.deepEqual(lr.other[0].senses, ['excellent'], label);
+    assert.equal(lr.variantOf, undefined, label);
+  }
+  // An added final letter is a general low-confidence variant rule, not an entry of its own.
+  const v = await readingsOf('momtaze.com');
+  assert.deepEqual(v.lexical.segments.map(x => x.text), ['momtaze']);
+  assert.equal(v.lexical.status, 'multilingual_word');
+  const lr = v.lexical.languageReadings.find(x => x.part === 'momtaze');
+  assert.equal(lr.variantOf, 'momtaz');
+  assert.deepEqual(lr.other[0].senses, ['excellent']);
+  assert.ok(v.lexical.interpretations.some(t => t.includes('a variant of "momtaz"') && t.includes('low confidence')));
+  const { readJson } = await import('./helpers.mjs');
+  assert.equal(readJson('data/dive/lexicon.json').translations.languages.ar.momtaze, undefined, 'no hardcoded entry for the variant');
+  // A transliteration inside a compound keeps both parts.
+  assert.deepEqual((await readingsOf('momtazcars.com')).lexical.segments.map(x => x.text), ['momtaz', 'cars']);
+});
+
+test('an invented pronounceable name is not called a compound because of rare or specialist fragments', async () => {
+  for (const name of ['arafitaho.com', 'zolavexa.com', 'kitorami.com']) {
+    const r = await readingsOf(name);
+    assert.equal(r.lexical.status, 'invented_pronounceable', name);
+    assert.ok(r.lexical.interpretations.some(t => t.startsWith('Mostly an invented string; embedded word(s):')), name);
+  }
+  // A common word with an unknown remainder is still a partial compound.
+  assert.equal((await readingsOf('mortgagezz.com')).lexical.status, 'partial_compound');
+  assert.equal((await readingsOf('healthpilotx.com')).lexical.status, 'partial_compound');
+});
+
+test('compounds keep their parts and a dictionary word is not split into its own parts', async () => {
+  for (const [name, parts] of [['payotis.com', ['pay', 'otis']], ['goddessdo.com', ['goddess', 'do']], ['quietgarden.com', ['quiet', 'garden']]]) {
+    const r = await readingsOf(name);
+    assert.equal(r.lexical.status, 'compound', name);
+    assert.deepEqual(r.lexical.segments.map(x => x.text), parts, name);
+  }
+  const sun = await readingsOf('sunflower.com');
+  assert.equal(sun.lexical.status, 'dictionary_word');
+  assert.deepEqual(sun.lexical.ambiguity.readings, ['sunflower'], 'the closed compound is the same word, not a second reading');
+  assert.equal((await readingsOf('lantern.com')).lexical.status, 'dictionary_word');
+  assert.equal((await readingsOf('qzvxkt.com')).lexical.status, 'unpronounceable_string');
+});
+
+test('a split that reads differently stays listed as ambiguity', async () => {
+  const r = await readingsOf('penisland.com');
+  assert.equal(r.lexical.ambiguity.ambiguous, true);
+  assert.deepEqual(r.lexical.ambiguity.readings, ['pen island', 'penis land']);
+});
+
 test('a word with no other-language reading reports none', async () => {
   assert.deepEqual((await readingsOf('chat.com')).lexical.languageReadings, []);
 });
