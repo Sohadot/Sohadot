@@ -1865,7 +1865,7 @@
   ]
  },
  "translations": {
-  "note": "Curated equivalents of common commercial words in French, Spanish, German, Italian and Portuguese, written without diacritics. A translation is used only for a word that is not recognised as English; it gives an English equivalent, not a full dictionary definition.",
+  "note": "Curated equivalents of common commercial words in French, Spanish, German, Italian and Portuguese, written without diacritics, and a report-only list of common Arabic words in Latin spelling. A French, Spanish, German, Italian or Portuguese equivalent is used as the reading only for a word that is not recognised as English; for an English word it is reported as another-language reading beside the English one. cctld_languages lists the main languages of a country-code extension's country; it is a contextual signal about the extension's audience, not language identification, and changes no reading or score.",
   "source": "DIVE curated glossary",
   "languages": {
    "de": {
@@ -2393,7 +2393,253 @@
     "vida": "life",
     "vinho": "wine",
     "voo": "flight"
+   },
+   "ar": {
+    "salam": "peace",
+    "salaam": "peace",
+    "nour": "light",
+    "noor": "light",
+    "nur": "light",
+    "dar": "house",
+    "bahr": "sea",
+    "shams": "sun",
+    "qamar": "moon",
+    "kamar": "moon",
+    "baraka": "blessing",
+    "barakah": "blessing",
+    "hayat": "life",
+    "hayah": "life",
+    "kitab": "book",
+    "souk": "market",
+    "souq": "market",
+    "suq": "market",
+    "sabah": "morning",
+    "ilm": "knowledge",
+    "hilal": "crescent",
+    "amal": [
+     "hope",
+     "work"
+    ],
+    "jamal": [
+     "beauty",
+     "camel"
+    ],
+    "alam": [
+     "world",
+     "flag",
+     "pain"
+    ],
+    "bab": [
+     "door",
+     "gate"
+    ],
+    "mumtaz": "excellent",
+    "momtaz": "excellent"
    }
+  },
+  "transliterated_languages": [
+   "ar"
+  ],
+  "cctld_languages": {
+   "fr": [
+    "fr"
+   ],
+   "be": [
+    "fr",
+    "nl",
+    "de"
+   ],
+   "ch": [
+    "de",
+    "fr",
+    "it"
+   ],
+   "lu": [
+    "fr",
+    "de"
+   ],
+   "mc": [
+    "fr"
+   ],
+   "es": [
+    "es"
+   ],
+   "mx": [
+    "es"
+   ],
+   "ar": [
+    "es"
+   ],
+   "cl": [
+    "es"
+   ],
+   "co": [
+    "es"
+   ],
+   "pe": [
+    "es"
+   ],
+   "de": [
+    "de"
+   ],
+   "at": [
+    "de"
+   ],
+   "it": [
+    "it"
+   ],
+   "pt": [
+    "pt"
+   ],
+   "br": [
+    "pt"
+   ],
+   "ma": [
+    "ar",
+    "fr"
+   ],
+   "dz": [
+    "ar",
+    "fr"
+   ],
+   "tn": [
+    "ar",
+    "fr"
+   ],
+   "eg": [
+    "ar"
+   ],
+   "sa": [
+    "ar"
+   ],
+   "ae": [
+    "ar"
+   ],
+   "qa": [
+    "ar"
+   ],
+   "kw": [
+    "ar"
+   ],
+   "om": [
+    "ar"
+   ],
+   "bh": [
+    "ar"
+   ],
+   "jo": [
+    "ar"
+   ],
+   "lb": [
+    "ar",
+    "fr"
+   ],
+   "ly": [
+    "ar"
+   ],
+   "iq": [
+    "ar"
+   ],
+   "sy": [
+    "ar"
+   ],
+   "ps": [
+    "ar"
+   ],
+   "ye": [
+    "ar"
+   ],
+   "sd": [
+    "ar"
+   ]
+  },
+  "transliteration_note": "Arabic in Latin spelling (languages.ar). Provenance: curated by SOHADOT from common Modern Standard Arabic vocabulary; each sense is the ordinary dictionary sense of the word, not taken from any portfolio, brand or sale. Inclusion rules: (1) common nouns of general vocabulary only, no personal names, brands, places or owner-specific meanings; (2) a spelling is listed only if it is a widespread Latin spelling of that word, and each common variant (salam, salaam; nour, noor, nur; mumtaz, momtaz) is listed separately; (3) an entry lists several senses only when different Arabic words share that Latin spelling (amal: hope or work), and the engine then lists every sense and chooses none; (4) ASCII letters only. Limitations: Latin spellings drop the letters and vowel lengths that distinguish Arabic words, so a spelling can match a word the writer did not mean; dialects (for example Maghrebi or Egyptian Arabic) spell and use words differently; the list is short and not reviewed by a second linguist. Verification: every sense was checked on 2026-12-11 against the Arabic entry of its Arabic-script headword on English Wiktionary (CC BY-SA 4.0), listed per spelling in transliteration_sources; four listed spellings (salaam, shams, kamar, momtaz) are common Latin spellings that differ from Wiktionary's romanization (aa for a long vowel, sh for š, k for q, o for u). Use: a verified spelling that is not an English word is read as that Arabic word, so the name is not forced into an English split (salam is one word, not \"sa\" + \"lam\"); an English word keeps its English reading and the Arabic reading is reported beside it. A spelling with several senses lists them all and chooses none. A spelling without a source would be report-only. A spelling that adds a final silent letter to a listed spelling (momtaze for momtaz) is read as a low-confidence variant of that spelling by the general variant rule, never as a separate entry.",
+  "transliteration_sources": {
+   "salam": [
+    "https://en.wiktionary.org/wiki/%D8%B3%D9%84%D8%A7%D9%85#Arabic"
+   ],
+   "salaam": [
+    "https://en.wiktionary.org/wiki/%D8%B3%D9%84%D8%A7%D9%85#Arabic"
+   ],
+   "nour": [
+    "https://en.wiktionary.org/wiki/%D9%86%D9%88%D8%B1#Arabic"
+   ],
+   "noor": [
+    "https://en.wiktionary.org/wiki/%D9%86%D9%88%D8%B1#Arabic"
+   ],
+   "nur": [
+    "https://en.wiktionary.org/wiki/%D9%86%D9%88%D8%B1#Arabic"
+   ],
+   "dar": [
+    "https://en.wiktionary.org/wiki/%D8%AF%D8%A7%D8%B1#Arabic"
+   ],
+   "bahr": [
+    "https://en.wiktionary.org/wiki/%D8%A8%D8%AD%D8%B1#Arabic"
+   ],
+   "shams": [
+    "https://en.wiktionary.org/wiki/%D8%B4%D9%85%D8%B3#Arabic"
+   ],
+   "qamar": [
+    "https://en.wiktionary.org/wiki/%D9%82%D9%85%D8%B1#Arabic"
+   ],
+   "kamar": [
+    "https://en.wiktionary.org/wiki/%D9%82%D9%85%D8%B1#Arabic"
+   ],
+   "baraka": [
+    "https://en.wiktionary.org/wiki/%D8%A8%D8%B1%D9%83%D8%A9#Arabic"
+   ],
+   "barakah": [
+    "https://en.wiktionary.org/wiki/%D8%A8%D8%B1%D9%83%D8%A9#Arabic"
+   ],
+   "hayat": [
+    "https://en.wiktionary.org/wiki/%D8%AD%D9%8A%D8%A7%D8%A9#Arabic"
+   ],
+   "hayah": [
+    "https://en.wiktionary.org/wiki/%D8%AD%D9%8A%D8%A7%D8%A9#Arabic"
+   ],
+   "kitab": [
+    "https://en.wiktionary.org/wiki/%D9%83%D8%AA%D8%A7%D8%A8#Arabic"
+   ],
+   "souk": [
+    "https://en.wiktionary.org/wiki/%D8%B3%D9%88%D9%82#Arabic"
+   ],
+   "souq": [
+    "https://en.wiktionary.org/wiki/%D8%B3%D9%88%D9%82#Arabic"
+   ],
+   "suq": [
+    "https://en.wiktionary.org/wiki/%D8%B3%D9%88%D9%82#Arabic"
+   ],
+   "sabah": [
+    "https://en.wiktionary.org/wiki/%D8%B5%D8%A8%D8%A7%D8%AD#Arabic"
+   ],
+   "ilm": [
+    "https://en.wiktionary.org/wiki/%D8%B9%D9%84%D9%85#Arabic"
+   ],
+   "hilal": [
+    "https://en.wiktionary.org/wiki/%D9%87%D9%84%D8%A7%D9%84#Arabic"
+   ],
+   "amal": [
+    "https://en.wiktionary.org/wiki/%D8%A3%D9%85%D9%84#Arabic",
+    "https://en.wiktionary.org/wiki/%D8%B9%D9%85%D9%84#Arabic"
+   ],
+   "jamal": [
+    "https://en.wiktionary.org/wiki/%D8%AC%D9%85%D8%A7%D9%84#Arabic",
+    "https://en.wiktionary.org/wiki/%D8%AC%D9%85%D9%84#Arabic"
+   ],
+   "alam": [
+    "https://en.wiktionary.org/wiki/%D8%A3%D9%84%D9%85#Arabic",
+    "https://en.wiktionary.org/wiki/%D8%B9%D8%A7%D9%84%D9%85#Arabic",
+    "https://en.wiktionary.org/wiki/%D8%B9%D9%84%D9%85#Arabic"
+   ],
+   "bab": [
+    "https://en.wiktionary.org/wiki/%D8%A8%D8%A7%D8%A8#Arabic"
+   ],
+   "mumtaz": [
+    "https://en.wiktionary.org/wiki/%D9%85%D9%85%D8%AA%D8%A7%D8%B2#Arabic"
+   ],
+   "momtaz": [
+    "https://en.wiktionary.org/wiki/%D9%85%D9%85%D8%AA%D8%A7%D8%B2#Arabic"
+   ]
   }
  },
  "function_words": {
