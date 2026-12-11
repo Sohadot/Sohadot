@@ -167,7 +167,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   ];
   // Step 1: nearest comparable sales on the same extension, when enough eligible ones exist.
   const near = domain ? selectComparables(comparables, { domain, extension: identity.suffix, name_type: lexicalStatus, profile_level: profileLevel }, { purpose, side, basis }) : null;
-  const history = domain ? saleHistory(sales, { domain, purpose, side, basis }) : null;
+  const history = domain ? saleHistory(sales, { domain, purpose }) : null;
   const finish = est => (history ? { ...est, saleHistory: history, divergence: divergenceNote(est, history) } : est);
   if (near) return finish(comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context }));
   const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side, purpose, basis });
@@ -332,14 +332,33 @@ export function canonicalDomain(d) {
   return s.replace(/\.+$/, '') || null;
 }
 
-export function saleHistory(sales, { domain, purpose, side, basis }) {
+// Whether a documented past sale may be SHOWN for this purpose. Display is a separate right from
+// computation: a public sale needs a public-display right and a source link, not a calibration
+// right, and showing it never puts it into any calculation. Market side and price basis are not
+// conditions of display and are never filled in from the scenario: an unknown one stays unknown.
+// Internal records (test fixtures, private-validation records) never reach a public view.
+export function displayProblem(x, purpose) {
+  if (!x || !x.domain || x.amount === undefined || !x.rights || typeof x.rights !== 'object') return 'incomplete record';
+  if (x.test_fact || x.republication) return 'test facts and republications are never shown as sales';
+  if (purpose === 'test') return x.synthetic ? null : 'only synthetic fixtures are used in tests';
+  if (x.synthetic) return 'synthetic test data is never shown';
+  if (purpose === 'private_validation') return x.rights.private_validation === true ? null : 'no private-validation right';
+  if (purpose === 'release') {
+    if (x.rights.public_display !== true) return 'no public-display right';
+    if (!x.source_url) return 'no source URL';
+    return null;
+  }
+  return `unknown purpose ${purpose}`;
+}
+
+export function saleHistory(sales, { domain, purpose }) {
   const canon = canonicalDomain(domain);
   if (!canon) return { exactDomain: [], sameLabelOtherExtensions: [], repeatSales: false, note: 'No valid name to match past sales against.' };
   const label = labelOf(canon), ext = canon.split('.').slice(1).join('.');
-  const ok = (sales || []).filter(x => x && x.domain && x.amount !== undefined && x.rights && typeof x.rights === 'object'
-    && !eligibilityProblem({ ...x, quantiles: null, market_side: x.market_side ?? side, price_basis: x.price_basis ?? basis }, { purpose, side, basis }));
-  const view = x => ({ domain: x.domain, amount: x.amount, currency: x.currency ?? 'as reported', date: x.date ?? null, date_precision: x.date_precision ?? null,
-    venue: x.venue ?? 'not stated', source: x.source ?? null, source_url: x.source_url ?? null, evidence: x.evidence ?? null });
+  const ok = (sales || []).filter(x => !displayProblem(x, purpose));
+  const view = x => ({ domain: x.domain, amount: x.amount, currency: x.currency ?? 'not stated', date: x.date ?? null, date_precision: x.date_precision ?? null,
+    venue: x.venue ?? 'not stated', market_side: x.market_side ?? 'not stated', price_basis: x.price_basis ?? 'not stated',
+    source: x.source ?? null, source_url: x.source_url ?? null, evidence: x.evidence ?? null });
   const byDate = (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''));
   const keyed = ok.map(x => ({ x, c: canonicalDomain(x.domain) })).filter(k => k.c);
   const exact = keyed.filter(k => k.c === canon).map(k => k.x).sort(byDate).map(view);
@@ -348,7 +367,8 @@ export function saleHistory(sales, { domain, purpose, side, basis }) {
   // is inferred from them (amounts can differ in currency, basis, venue and terms).
   const repeatSales = exact.length > 1;
   return { exactDomain: exact, sameLabelOtherExtensions: other, repeatSales,
-    note: 'Reported past sales, shown as reported. A sale of the same label on another extension is a different asset and does not set this name\'s figure.'
+    displayOnly: true,
+    note: 'Reported past sales, shown as reported; they are facts about this name and are not used to compute the estimate. A sale of the same label on another extension is a different asset and does not set this name\'s figure.'
       + (repeatSales ? ' This name has several reported sales; they are listed newest first, each as reported, and no trend is inferred from them.' : '') };
 }
 function divergenceNote(est, history) {

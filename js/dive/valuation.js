@@ -109,8 +109,12 @@ export function indicativeView(est, cfg) {
   // with the figure.
   const { central, low, high, sensitivity, comparables, saleHistory, divergence, anchor, ...rest } = est;
   const safeAnchor = anchor ? { id: anchor.id, source: anchor.source, period: anchor.period, n: anchor.n, segment: anchor.segment, fallbackLevel: anchor.fallbackLevel } : anchor;
-  if (est.state !== 'indicative') return { ...rest, ...(anchor === undefined ? {} : { anchor: safeAnchor }), released: false };
-  return { ...rest, anchor: safeAnchor, state: 'withheld', released: false,
+  // A documented past sale cleared for public display stays visible as a fact about the name even
+  // when no estimate is released: display rights are separate from calibration rights. Only the
+  // public (release) path keeps it; test and private records never reach a view.
+  const facts = est.purpose === 'release' && (saleHistory?.exactDomain?.length || saleHistory?.sameLabelOtherExtensions?.length) ? { saleHistory } : {};
+  if (est.state !== 'indicative') return { ...rest, ...facts, ...(anchor === undefined ? {} : { anchor: safeAnchor }), released: false };
+  return { ...rest, ...facts, anchor: safeAnchor, state: 'withheld', released: false,
     reason: est.purpose === 'release' ? 'An eligible anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'Computed for private use only.' };
 }
 
