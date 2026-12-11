@@ -88,3 +88,22 @@ test('a documented public sale cleared only for display is shown as history and 
   const priv = indicativeView(indicativeEstimate(inp, [], { purpose: 'private_validation' }), { release_authorized: false });
   assert.equal(priv.saleHistory, undefined);
 });
+
+test('the published configuration shows the documented connect.com purchase as a fact, with no estimate', async () => {
+  const { engine, NOW } = await import('./helpers.mjs');
+  const e = await engine();
+  const r = (await e.analyze('connect.com', { now: NOW })).valuation.indicative;
+  assert.equal(r.retail.released, false);
+  assert.equal(r.retail.central, undefined, 'the fact sets no estimate');
+  const row = r.retail.saleHistory.exactDomain[0];
+  assert.deepEqual([row.domain, row.amount, row.currency, row.date, row.date_precision, row.venue], ['connect.com', 10000000, 'USD', '2022-04', 'month', 'not stated']);
+  assert.match(row.source_url, /^https:\/\/www\.sec\.gov\/Archives\/edgar\//);
+  const html = renderIndicative(r);
+  assert.ok(html.includes('<strong>connect.com</strong> · 10000000 USD · 2022-04 · month · not stated'));
+  assert.match(html, /not used to compute the estimate/);
+  assert.doesNotMatch(html, /About \$/);
+  // Another extension sees it only as a different asset; an unrelated name sees nothing.
+  const net = (await e.analyze('connect.net', { now: NOW })).valuation.indicative.retail.saleHistory;
+  assert.deepEqual(net.exactDomain, []); assert.deepEqual(net.sameLabelOtherExtensions.map(x => x.domain), ['connect.com']);
+  assert.equal((await e.analyze('lantern.com', { now: NOW })).valuation.indicative.retail.saleHistory, undefined);
+});
