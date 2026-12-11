@@ -12,7 +12,7 @@ import { Lexicon, analyzeLexical, scoringView } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
 import { analyzeCommercial } from './commercial.js';
 import { lookupRegistration, RequestLimiter, registrationHistory, archiveEarliest } from './registration.js';
-import { analyzeCrossTld } from './crosstld.js';
+import { analyzeCrossTld, discoverRegistrations } from './crosstld.js';
 import { loadEvidence } from './evidence.js';
 import { findComparables } from './comparables.js';
 import { analyzeMarket } from './market.js';
@@ -68,6 +68,15 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
       }
       if (next.registration?.state === 'registered' && next.registration.parkingIndicator) next.usage = { state: 'parked', source: 'RDAP nameservers' };
       return assemble(next, engine);
+    },
+
+    // Exact-label registration discovery on every extension in the inventory, independent of the
+    // name's meaning. It uses its own limiter: more parallel requests across different registries,
+    // the same spacing per registry server, and less spacing for the public DNS resolver.
+    async discover(report, { fetchImpl = globalThis.fetch, multiLabel = true, signal = null, onProgress = null, now = new Date(), limiterOverride = null } = {}) {
+      if (!report.ok) return null;
+      const discoveryLimiter = limiterOverride || new RequestLimiter({ maxConcurrent: 8, minGapMs: 700, hostGapMs: { 'cloudflare-dns.com': 120 } });
+      return discoverRegistrations(report.identity, data, { fetchImpl, limiter: discoveryLimiter, multiLabel, signal, onProgress, now });
     },
   };
   return engine;
