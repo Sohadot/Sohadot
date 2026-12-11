@@ -130,10 +130,15 @@ export function compileLexicon(raw, brands = null) {
   const functionWords = new Map(Object.entries(raw.function_words?.words || {}).map(([w, [gloss, langs, role]]) => [w, { gloss, langs, role: role || 'det' }]));
   // Translation index: foreign headword -> [{ lang, english }], several languages may share a word.
   const translations = new Map();
+  // A transliterated entry (Arabic in Latin letters) can list several senses: one Latin spelling
+  // can stand for different words of the source language.
+  const transliterated = new Set(raw.translations?.transliterated_languages || []);
   for (const [lang, words] of Object.entries(raw.translations?.languages || {})) {
-    for (const [word, english] of Object.entries(words)) {
+    for (const [word, value] of Object.entries(words)) {
       if (!translations.has(word)) translations.set(word, []);
-      translations.get(word).push({ lang, english });
+      for (const english of Array.isArray(value) ? value : [value]) {
+        translations.get(word).push(transliterated.has(lang) ? { lang, english, transliterated: true } : { lang, english });
+      }
     }
   }
   return {
@@ -141,6 +146,7 @@ export function compileLexicon(raw, brands = null) {
     raw,
     translations,
     translationSource: raw.translations?.source || null,
+    cctldLanguages: new Map(Object.entries(raw.translations?.cctld_languages || {})),
     industries,
     industryById: new Map(industries.map(i => [i.id, i])),
     keywordIndex,

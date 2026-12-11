@@ -1865,7 +1865,7 @@
   ]
  },
  "translations": {
-  "note": "Curated equivalents of common commercial words in French, Spanish, German, Italian and Portuguese, written without diacritics. A translation is used only for a word that is not recognised as English; it gives an English equivalent, not a full dictionary definition.",
+  "note": "Curated equivalents of common commercial words in French, Spanish, German, Italian and Portuguese, written without diacritics, and of common Arabic words in Latin transliteration. A translation is used as the reading only for a word that is not recognised as English; for an English word it is reported as another-language reading beside the English one. Arabic has no single Latin spelling, so common spellings are listed separately, and one Latin spelling can stand for different Arabic words (\"amal\": hope or work); such an entry lists every sense and the engine chooses none. cctld_languages lists the main languages of a country-code extension's country, used only to say which reading the extension's audience may take.",
   "source": "DIVE curated glossary",
   "languages": {
    "de": {
@@ -2393,7 +2393,163 @@
     "vida": "life",
     "vinho": "wine",
     "voo": "flight"
+   },
+   "ar": {
+    "salam": "peace",
+    "salaam": "peace",
+    "nour": "light",
+    "noor": "light",
+    "nur": "light",
+    "dar": "house",
+    "bahr": "sea",
+    "shams": "sun",
+    "qamar": "moon",
+    "kamar": "moon",
+    "baraka": "blessing",
+    "barakah": "blessing",
+    "hayat": "life",
+    "hayah": "life",
+    "kitab": "book",
+    "souk": "market",
+    "souq": "market",
+    "suq": "market",
+    "sabah": "morning",
+    "ilm": "knowledge",
+    "hilal": "crescent",
+    "amal": [
+     "hope",
+     "work"
+    ],
+    "jamal": [
+     "beauty",
+     "camel"
+    ],
+    "alam": [
+     "world",
+     "flag",
+     "pain"
+    ],
+    "bab": [
+     "door",
+     "gate"
+    ]
    }
+  },
+  "transliterated_languages": [
+   "ar"
+  ],
+  "cctld_languages": {
+   "fr": [
+    "fr"
+   ],
+   "be": [
+    "fr",
+    "nl",
+    "de"
+   ],
+   "ch": [
+    "de",
+    "fr",
+    "it"
+   ],
+   "lu": [
+    "fr",
+    "de"
+   ],
+   "mc": [
+    "fr"
+   ],
+   "es": [
+    "es"
+   ],
+   "mx": [
+    "es"
+   ],
+   "ar": [
+    "es"
+   ],
+   "cl": [
+    "es"
+   ],
+   "co": [
+    "es"
+   ],
+   "pe": [
+    "es"
+   ],
+   "de": [
+    "de"
+   ],
+   "at": [
+    "de"
+   ],
+   "it": [
+    "it"
+   ],
+   "pt": [
+    "pt"
+   ],
+   "br": [
+    "pt"
+   ],
+   "ma": [
+    "ar",
+    "fr"
+   ],
+   "dz": [
+    "ar",
+    "fr"
+   ],
+   "tn": [
+    "ar",
+    "fr"
+   ],
+   "eg": [
+    "ar"
+   ],
+   "sa": [
+    "ar"
+   ],
+   "ae": [
+    "ar"
+   ],
+   "qa": [
+    "ar"
+   ],
+   "kw": [
+    "ar"
+   ],
+   "om": [
+    "ar"
+   ],
+   "bh": [
+    "ar"
+   ],
+   "jo": [
+    "ar"
+   ],
+   "lb": [
+    "ar",
+    "fr"
+   ],
+   "ly": [
+    "ar"
+   ],
+   "iq": [
+    "ar"
+   ],
+   "sy": [
+    "ar"
+   ],
+   "ps": [
+    "ar"
+   ],
+   "ye": [
+    "ar"
+   ],
+   "sd": [
+    "ar"
+   ]
   }
  },
  "function_words": {

@@ -376,7 +376,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   const form = identity.lexicalForm;
   const result = {
     form, characters: characterProfile(identity.lexicalForm || identity.labelUnicode),
-    status: null, segments: [], alternatives: [], ambiguity: { ambiguous: false, readings: [] },
+    status: null, segments: [], alternatives: [], ambiguity: { ambiguous: false, readings: [] }, languageReadings: [],
     register: { register: null, basis: null, topics: [] }, rarity: null,
     pronounceability: null, recognised: [], facts: [], interpretations: [], limitations: [],
   };
@@ -597,11 +597,56 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   }
   if (result.ambiguity.resolvedBy) result.interpretations.push(`Most likely read as "${uniq[0]}"; ${uniq.slice(1).map(r => `"${r}"`).join(' or ')} ${uniq.length > 2 ? 'are' : 'is'} possible but ranked lower because no phrase pattern supports ${uniq.length > 2 ? 'them' : 'it'}.`);
   else if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
-  result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words without language identification.');
+  languageReadings(result, identity, lex);
+  result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words and a short list of common Arabic words in Latin spelling, without language identification.');
   return result;
 }
 
-const LANG_NAME = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', de: 'German' };
+const LANG_NAME = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', de: 'German', ar: 'Arabic', nl: 'Dutch' };
+// Readings in other languages, reported beside the chosen reading and never replacing it:
+// an English word that is also a word in another language ("pain": French for "bread"), and a
+// Latin spelling of an Arabic word that can stand for different Arabic words ("amal": hope or work).
+// The extension's country languages say which reading its audience may take; they change nothing else.
+function languageReadings(result, identity, lex) {
+  const suffix = String(identity?.suffix || '').toLowerCase();
+  const extLangs = lex.cctldLanguages?.get(suffix.split('.').pop()) || [];
+  const group = tr => {
+    const m = new Map();
+    for (const t of tr) { if (!m.has(t.lang)) m.set(t.lang, []); if (!m.get(t.lang).includes(t.english)) m.get(t.lang).push(t.english); }
+    return [...m].map(([lang, senses]) => ({ lang, senses, transliterated: tr.some(t => t.lang === lang && t.transliterated) }));
+  };
+  const quoted = xs => xs.map(x => `"${x}"`);
+  const either = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0];
+  const both = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0];
+  const langName = g => `${LANG_NAME[g.lang] || g.lang}${g.transliterated ? ' (Latin spelling)' : ''}`;
+  // Languages with the same senses are named together: 'Spanish, Italian and Portuguese for "house"'.
+  const say = groups => {
+    const bySense = new Map();
+    for (const g of groups) { const k = g.senses.join('|'); if (!bySense.has(k)) bySense.set(k, []); bySense.get(k).push(g); }
+    return both([...bySense.values()].map(gs => `${both(gs.map(langName))} for ${either(quoted(gs[0].senses))}`));
+  };
+  const out = [];
+  for (const s of result.segments) {
+    const english = !s.translation && (s.wordnet || s.common);
+    if (english && s.translationAvailable?.length) {
+      const other = group(s.translationAvailable);
+      const local = other.filter(g => extLangs.includes(g.lang));
+      out.push({ part: s.text, kind: 'cross_language', chosen: 'en', other, extensionLanguages: local.map(g => g.lang) });
+      result.interpretations.push(`"${s.text}" is read as English; it is also ${say(other)}. Which reading a buyer takes depends on the audience.${local.length ? ` On .${suffix}, whose country uses ${both(local.map(g => LANG_NAME[g.lang] || g.lang))}, the ${either(local.map(g => LANG_NAME[g.lang] || g.lang))} reading is at least as likely.` : ''}`);
+    }
+    if (s.translation?.length) {
+      for (const g of group(s.translation).filter(x => x.transliterated)) {
+        const several = g.senses.length > 1;
+        out.push({ part: s.text, kind: several ? 'transliteration_ambiguous' : 'transliteration', other: [g], extensionLanguages: extLangs.includes(g.lang) ? [g.lang] : [] });
+        result.interpretations.push(several
+          ? `"${s.text}" is a Latin spelling of Arabic that can stand for different Arabic words: ${either(quoted(g.senses))}. No single sense is chosen.`
+          : `"${s.text}" is a Latin spelling of the Arabic word for "${g.senses[0]}". Arabic has no single Latin spelling, so the same word can be written in other ways.`);
+      }
+    }
+  }
+  result.languageReadings = out;
+}
+
 const isElementSense = sense => sense?.lexname === 'noun.substance' && /\belement\b/.test(sense.gloss || '');
 const CHEM_GLOSS = /\b(chemical|compound|element|atom|molecule|acid|oxide|electrically charged|metallic)/;
 const isChemical = w => w.senses.some(x => x.lexname === 'noun.substance' && (x.topics || []).includes('chemistry'))
