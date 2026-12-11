@@ -87,6 +87,23 @@ export function signTestOneSided(wins, n) {
   return Math.min(1, p / 2 ** n);
 }
 
+const yearOf = r => Number(String(r.event_date).slice(0, 4));
+
+// Holdout groups: records joined by the same name (case-insensitive) or the same source
+// disclosure (source_id) fall in one group, so no group sits on both sides of a split.
+export function holdoutGroups(records) {
+  const parent = records.map((_, i) => i);
+  const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const seen = new Map();
+  records.forEach((r, i) => {
+    for (const key of [`d:${String(r.domain).toLowerCase()}`, r.source_id ? `s:${r.source_id}` : null]) {
+      if (!key) continue;
+      if (seen.has(key)) parent[find(i)] = find(seen.get(key)); else seen.set(key, i);
+    }
+  });
+  return new Map(records.map((r, i) => [r, find(i)]));
+}
+
 const err = (est, actual) => Math.abs(Math.log10(est / actual));
 const median = xs => quantile(xs.slice().sort((a, b) => a - b), 0.5);
 const inputOf = r => ({ identity: { suffix: r.extension }, lexicalStatus: r.name_type, extensionClass: r.extension_class, profileLevel: r.profile_level, dimensions: [] });
@@ -96,9 +113,9 @@ function score(train, test, opts) {
   const anchors = buildAnchors(train, opts);
   return test.map(r => {
     const est = indicativeEstimate(inputOf(r), anchors, { side: opts.side, purpose: opts.purpose, basis: opts.basis });
-    if (est.state !== 'indicative') return { domain: r.domain, abstained: true };
+    if (est.state !== 'indicative') return { record: r, domain: r.domain, abstained: true };
     const seg = anchors.find(a => a.id === est.anchor.id);
-    return { domain: r.domain, abstained: false, actual: r.price_usd, central: est.central, low: est.low, high: est.high,
+    return { record: r, domain: r.domain, abstained: false, actual: r.price_usd, central: est.central, low: est.low, high: est.high,
       inRange: r.price_usd >= est.low && r.price_usd <= est.high, error: err(est.central, r.price_usd),
       baselineError: err(seg.quantiles.p50, r.price_usd), segment: est.anchor.segment, fallbackLevel: est.anchor.fallbackLevel };
   });
@@ -141,39 +158,45 @@ export function validateIndicative(records, { mode = 'private_validation', side 
   const usable = [];
   for (const r of records || []) { const p = recordProblem(r, { mode }); if (p) refused.push({ domain: r?.domain ?? null, problem: p }); else usable.push(r); }
   const opts = { mode, side, basis, purpose };
-  let rows;
-  if (split.kind === 'time') {
-    const year = r => Number(String(r.event_date).slice(0, 4));
-    rows = score(usable.filter(r => year(r) < split.cutoffYear), usable.filter(r => year(r) >= split.cutoffYear), opts);
-  } else if (split.kind === 'leave_one_out') {
-    rows = usable.flatMap((r, i) => score(usable.filter((_, j) => j !== i), [r], opts));
-  } else throw new Error(`unknown split ${split.kind}`);
-  // Sensitivity: largest change of any central value when one sale is removed from all training sets.
+  const groupOf = holdoutGroups(usable);
+  const runSplit = recs => {
+    const g = holdoutGroups(recs);
+    if (split.kind === 'time') {
+      // A group with any sale in or after the cutoff year is held out whole.
+      const late = new Set(recs.filter(r => yearOf(r) >= split.cutoffYear).map(r => g.get(r)));
+      return score(recs.filter(r => !late.has(g.get(r))), recs.filter(r => late.has(g.get(r))), opts);
+    }
+    if (split.kind === 'leave_one_out') {
+      // Leave one group out: every sale of the same name or the same disclosure leaves together.
+      const ids = [...new Set(recs.map(r => g.get(r)))];
+      return ids.flatMap(id => score(recs.filter(r => g.get(r) !== id), recs.filter(r => g.get(r) === id), opts));
+    }
+    throw new Error(`unknown split ${split.kind}`);
+  };
+  const rows = runSplit(usable);
+  // Sensitivity: largest change of any central value when one sale is removed from the data.
   let maxShift = null;
   if (usable.length >= 2 && usable.length <= 400) {
-    const baseRows = new Map(rows.filter(x => !x.abstained).map(x => [x.domain, x.central]));
+    const base = new Map(rows.filter(x => !x.abstained).map(x => [x.record, x.central]));
     for (let k = 0; k < usable.length; k++) {
-      const drop = usable.filter((_, j) => j !== k);
-      const again = split.kind === 'time'
-        ? score(drop.filter(r => Number(String(r.event_date).slice(0, 4)) < split.cutoffYear), drop.filter(r => Number(String(r.event_date).slice(0, 4)) >= split.cutoffYear), opts)
-        : drop.flatMap((r, i) => score(drop.filter((_, j) => j !== i), [r], opts));
-      for (const x of again) {
-        if (x.abstained || !baseRows.has(x.domain)) continue;
-        const s = err(x.central, baseRows.get(x.domain));
+      for (const x of runSplit(usable.filter((_, j) => j !== k))) {
+        if (x.abstained || !base.has(x.record)) continue;
+        const s = err(x.central, base.get(x.record));
         if (maxShift === null || s > maxShift) maxShift = s;
       }
     }
   }
+  const groups = new Set(usable.map(r => groupOf.get(r))).size;
   return {
     method: VALIDATION_METHOD, mode, side, basis, split, minAnchorSales: MIN_ANCHOR_SALES, minHoldout: MIN_HOLDOUT,
-    records: { supplied: (records || []).length, usable: usable.length, refused: refused.length },
+    records: { supplied: (records || []).length, usable: usable.length, refused: refused.length, holdoutGroups: groups },
     refusedReasons: Object.entries(refused.reduce((m, x) => ((m[x.problem] = (m[x.problem] || 0) + 1), m), {})).map(([problem, count]) => ({ problem, count })),
     summary: summarise(rows),
     sensitivity: { maxCentralShiftLog10WhenOneSaleRemoved: maxShift === null ? null : +maxShift.toFixed(3) },
-    rows, // per-record detail: private, never published
+    rows: rows.map(({ record, ...x }) => x), // per-record detail: private, never published
     notes: [
       'Anchors are segment quantiles of training sales; no coefficient is fitted.',
-      'A held-out sale never informs its own estimate.',
+      'A held-out sale never informs its own estimate; repeated sales of a name and sales from the same disclosure are held out together.',
       mode === 'test' ? 'Test mode: synthetic records; the result says nothing about market accuracy.' : 'Private validation: per-record rows stay private; only the summary may be reported.',
     ],
   };

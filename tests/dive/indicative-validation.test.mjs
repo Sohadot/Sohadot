@@ -2,7 +2,7 @@
 // market accuracy; it shows the harness measures, refuses and abstains as specified.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateIndicative, buildAnchors, quantile, recordProblem, MIN_HOLDOUT, MIN_ANCHOR_SALES } from '../../js/dive/indicative-validation.js';
+import { validateIndicative, buildAnchors, quantile, recordProblem, holdoutGroups, MIN_HOLDOUT, MIN_ANCHOR_SALES } from '../../js/dive/indicative-validation.js';
 
 const LEVELS = ['limited', 'modest', 'moderate', 'strong'];
 // Deterministic pseudo-random numbers (no Math.random), so results are reproducible.
@@ -76,4 +76,23 @@ test('sign test', async () => {
   assert.equal(signTestOneSided(0, 0), 1);
   assert.ok(Math.abs(signTestOneSided(10, 10) - 1 / 1024) < 1e-12);
   assert.ok(Math.abs(signTestOneSided(5, 10) - 638 / 1024) < 1e-12);
+});
+
+test('repeated sales of a name and sales from one disclosure are held out together', () => {
+  const recs = synthetic(40, { informative: true });
+  recs[1] = { ...recs[1], domain: 'EXAMPLE0.test' };          // same name as record 0, different case
+  recs[2] = { ...recs[2], source_id: 'filing-a' };
+  recs[3] = { ...recs[3], source_id: 'filing-a' };            // same disclosure as record 2
+  const g = holdoutGroups(recs);
+  assert.equal(g.get(recs[0]), g.get(recs[1]));
+  assert.equal(g.get(recs[2]), g.get(recs[3]));
+  assert.notEqual(g.get(recs[0]), g.get(recs[2]));
+  const v = validateIndicative(recs, { mode: 'test' });
+  assert.equal(v.records.holdoutGroups, 38);
+  // A repeated name held out with its twin: the twin's price cannot inform the estimate.
+  const twin = synthetic(40, { informative: true });
+  twin[1] = { ...twin[0], domain: 'example0.test', price_usd: twin[0].price_usd };
+  const time = validateIndicative(twin.map((r, i) => (i === 1 ? { ...r, event_date: '2030-01-01' } : r)),
+    { mode: 'test', split: { kind: 'time', cutoffYear: 2021 } });
+  assert.ok(time.rows.some(x => x.domain === 'example0.test'), 'the earlier sale of a held-out name is held out too');
 });

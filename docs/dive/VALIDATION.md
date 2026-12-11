@@ -211,7 +211,9 @@ indicative estimate (`indicative.js`, unchanged) on completed sales it has not s
   for a visitor.
 - Anchors are segment quantiles (p10–p90) of training sales only, with at least 10 sales per
   segment. No coefficient is fitted, and a held-out sale never informs its own estimate.
-- Splits: leave-one-out, and a time split (training before a cutoff year, holdout from it).
+- Splits: leave-one-group-out, and a time split (training before a cutoff year, holdout from it).
+  Repeated sales of a name and sales from the same disclosure form one group and always fall
+  on the same side; in the time split a group with any sale from the cutoff year is held out whole.
 - Reported:
   - coverage of the stated range;
   - median and mean absolute log10 error of the central value (0.30 is a factor of 2);
