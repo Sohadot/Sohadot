@@ -80,6 +80,8 @@ export async function analyzeSemantic(identity, lexical, data) {
     if (w.nameLed) continue; // a word read mainly as a proper name ("otis") does not place the name in an industry
     let direct = false;
     for (const key of new Set([w.text, w.lemma])) {
+      // Letters read as a chemical symbol do not also carry their abbreviation's industry ("ar").
+      if (w.acronymSetAside && key === w.text) continue;
       for (const id of lex.keywordIndex.get(key) || []) { add(id, w.text, `"${key}" is an industry term`, 'direct'); direct = true; }
     }
     // A word that is itself the name of a WordNet subject field ("medicine", "law", "music")

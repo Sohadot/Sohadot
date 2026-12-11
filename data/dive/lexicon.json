@@ -219,7 +219,9 @@
     "learning",
     "cognitive",
     "automation",
-    "autonomous"
+    "autonomous",
+    "agi",
+    "asi"
    ],
    "buyers": [
     "AI product companies",
@@ -284,6 +286,26 @@
    ]
   },
   {
+   "id": "immersive",
+   "label": "AR, VR & immersive technology",
+   "topics": [],
+   "keywords": [
+    "ar",
+    "vr",
+    "xr",
+    "metaverse",
+    "immersive",
+    "hologram",
+    "holographic"
+   ],
+   "buyers": [
+    "AR/VR hardware and software makers",
+    "immersive-experience and 3D studios",
+    "smart-glasses and optics companies",
+    "training and simulation providers"
+   ]
+  },
+  {
    "id": "finance",
    "label": "Finance & payments",
    "topics": [
@@ -333,7 +355,9 @@
     "broker",
     "ledger",
     "card",
-    "cards"
+    "cards",
+    "ccy",
+    "vcc"
    ],
    "buyers": [
     "fintech start-ups",
@@ -496,7 +520,8 @@
     "charge",
     "charging",
     "nuclear",
-    "renewable"
+    "renewable",
+    "pv"
    ],
    "buyers": [
     "energy companies",
@@ -588,7 +613,8 @@
     "freight",
     "cargo",
     "fleet",
-    "warehouse"
+    "warehouse",
+    "ot"
    ],
    "buyers": [
     "manufacturers",
@@ -1180,7 +1206,14 @@
    "ehr": "electronic health record",
    "emr": "electronic medical record",
    "bim": "building information modelling",
-   "plm": "product lifecycle management"
+   "plm": "product lifecycle management",
+   "pv": "photovoltaic",
+   "ot": "operational technology",
+   "ccy": "currency (forex abbreviation)",
+   "cta": "call to action or commodity trading advisor",
+   "agi": "artificial general intelligence",
+   "asi": "artificial superintelligence",
+   "vcc": "virtual credit card"
   }
  },
  "famous_marks": {

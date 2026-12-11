@@ -697,6 +697,25 @@ function applyPhraseContext(result, lex) {
       result.context.push({ part: s.text, reading: `place abbreviation (${abbrev})`, basis: 'a chemical-symbol reading needs a chemical context', setAside: s.setAside.reading });
       return;
     }
+    // A short listed abbreviation inside a longer name ("ar" in artopsight, "ai" in aitools) is
+    // read as that abbreviation when its dictionary sense is uncommon (argon's symbol, an army
+    // agency). The dictionary sense stays visible as the set-aside alternative. A chemical
+    // symbol keeps its element reading when another part of the name is chemical ("ar gas").
+    // Place abbreviations ("la", "uk") are left to the place rules below.
+    if (s.acronym && s.text.length <= 3 && s.senses.length && !s.common && !s.functionWord && !lex.geoAbbreviations?.has(s.text) && !/^[A-Z]/.test(s.acronym)) {
+      // A one-to-three letter substance sense is a chemical symbol ("ar": argon).
+      const symbol = isElementSense(s.senses[0]) || isChemical(s) || s.senses[0]?.lexname === 'noun.substance';
+      const elementInContext = symbol && words.some(w => w !== s && isChemical(w));
+      if (elementInContext) {
+        s.acronymSetAside = { reading: `"${s.text.toUpperCase()}": ${s.acronym}`, reason: 'another part of the name is chemical, so the element reading is kept' };
+        result.context.push({ part: s.text, reading: 'chemical element symbol', basis: 'another part of the name is chemical', setAside: s.acronymSetAside.reading });
+        s.acronym = null;
+      } else {
+        setAside(s, `read instead as the abbreviation ${s.text.toUpperCase()} (${s.acronym}); the dictionary sense is uncommon${symbol ? ' and no other part of the name is chemical' : ''}`);
+        result.context.push({ part: s.text, reading: `abbreviation ${s.text.toUpperCase()} (${s.acronym})`, basis: 'a listed abbreviation inside a longer name; the alternative reading is kept', setAside: s.setAside.reading });
+      }
+      return;
+    }
     const abbr = lex.geoAbbreviations?.get(s.text);
     if (abbr && !s.geo) {
       s.geo = `abbreviation for ${abbr}`;
