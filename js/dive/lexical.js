@@ -603,10 +603,13 @@ export async function analyzeLexical(identity, data, lexicon = null) {
 }
 
 const LANG_NAME = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', de: 'German', ar: 'Arabic', nl: 'Dutch' };
-// Readings in other languages, reported beside the chosen reading and never replacing it:
-// an English word that is also a word in another language ("pain": French for "bread"), and a
-// Latin spelling of an Arabic word that can stand for different Arabic words ("amal": hope or work).
-// The extension's country languages say which reading its audience may take; they change nothing else.
+// Readings in other languages, reported beside the chosen reading and never replacing it or
+// feeding any score: an English word that is also a word in another language ("pain": French
+// for "bread"), and a Latin spelling of an Arabic word, which can stand for different Arabic words
+// ("amal": hope or work). Arabic spellings come from a report-only list: the structural reading
+// (segments, meanings, scores) is the one the engine would give without it. A country-code
+// extension whose country uses the language is a contextual signal about its audience, not
+// language identification.
 function languageReadings(result, identity, lex) {
   const suffix = String(identity?.suffix || '').toLowerCase();
   const extLangs = lex.cctldLanguages?.get(suffix.split('.').pop()) || [];
@@ -625,23 +628,38 @@ function languageReadings(result, identity, lex) {
     for (const g of groups) { const k = g.senses.join('|'); if (!bySense.has(k)) bySense.set(k, []); bySense.get(k).push(g); }
     return both([...bySense.values()].map(gs => `${both(gs.map(langName))} for ${either(quoted(gs[0].senses))}`));
   };
+  const plain = gs => gs.map(g => LANG_NAME[g.lang] || g.lang);
+  const context = local => (local.length ? ` On .${suffix}, whose country uses ${both(plain(local))}, the ${either(plain(local))} reading is plausible for the extension's audience; this is a contextual signal, not language identification.` : '');
+  const translit = lex.transliterations || new Map();
   const out = [];
-  for (const s of result.segments) {
-    const english = !s.translation && (s.wordnet || s.common);
-    if (english && s.translationAvailable?.length) {
-      const other = group(s.translationAvailable);
+  const seen = new Set();
+  // A whole name that is one Arabic spelling, even where the structural reading splits it.
+  const parts = result.segments.length > 1 && translit.has(result.form) ? [{ text: result.form, whole: true }] : [];
+  for (const s of [...parts, ...result.segments]) {
+    if (seen.has(s.text)) continue;
+    seen.add(s.text);
+    const english = !s.whole && !s.translation && (s.wordnet || s.common);
+    const arabic = translit.has(s.text) ? group(translit.get(s.text)) : [];
+    const plainOther = (s.translationAvailable || []).filter(t => !t.transliterated);
+    const other = [...(english && plainOther.length ? group(plainOther) : []), ...(english ? arabic : [])];
+    if (other.length) {
       const local = other.filter(g => extLangs.includes(g.lang));
       out.push({ part: s.text, kind: 'cross_language', chosen: 'en', other, extensionLanguages: local.map(g => g.lang) });
-      result.interpretations.push(`"${s.text}" is read as English; it is also ${say(other)}. Which reading a buyer takes depends on the audience.${local.length ? ` On .${suffix}, whose country uses ${both(local.map(g => LANG_NAME[g.lang] || g.lang))}, the ${either(local.map(g => LANG_NAME[g.lang] || g.lang))} reading is at least as likely.` : ''}`);
+      result.interpretations.push(`"${s.text}" is read as English; it is also ${say(other)}. Which reading a buyer takes depends on the audience.${context(local)}`);
+      continue;
     }
-    if (s.translation?.length) {
-      for (const g of group(s.translation).filter(x => x.transliterated)) {
-        const several = g.senses.length > 1;
-        out.push({ part: s.text, kind: several ? 'transliteration_ambiguous' : 'transliteration', other: [g], extensionLanguages: extLangs.includes(g.lang) ? [g.lang] : [] });
-        result.interpretations.push(several
-          ? `"${s.text}" is a Latin spelling of Arabic that can stand for different Arabic words: ${either(quoted(g.senses))}. No single sense is chosen.`
-          : `"${s.text}" is a Latin spelling of the Arabic word for "${g.senses[0]}". Arabic has no single Latin spelling, so the same word can be written in other ways.`);
-      }
+    for (const g of arabic) {
+      const several = g.senses.length > 1;
+      const local = extLangs.includes(g.lang) ? [g] : [];
+      // Read as Arabic when a sourced spelling became the reading; otherwise reported only.
+      const reportOnly = !(s.translation || []).some(t => t.transliterated && t.lang === g.lang);
+      out.push({ part: s.text, kind: several ? 'transliteration_ambiguous' : 'transliteration', other: [g], extensionLanguages: local.map(x => x.lang), reportOnly });
+      const split = s.whole ? ` The structural reading (${result.segments.map(x => `"${x.text}"`).join(' + ')}) is kept for the analysis.` : '';
+      const also = reportOnly ? 'also ' : '';
+      result.interpretations.push((several
+        ? `"${s.text}" is ${also}a Latin spelling of Arabic that can stand for different Arabic words: ${either(quoted(g.senses))}. No single sense is chosen.`
+        : `"${s.text}" is ${also}a Latin spelling of the Arabic word for "${g.senses[0]}". Arabic has no single Latin spelling, so the same word can be written in other ways.`)
+        + `${reportOnly ? `${split} This reading is reported only and does not change the analysis.` : ''}${context(local)}`);
     }
   }
   result.languageReadings = out;

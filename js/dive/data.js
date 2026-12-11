@@ -130,14 +130,22 @@ export function compileLexicon(raw, brands = null) {
   const functionWords = new Map(Object.entries(raw.function_words?.words || {}).map(([w, [gloss, langs, role]]) => [w, { gloss, langs, role: role || 'det' }]));
   // Translation index: foreign headword -> [{ lang, english }], several languages may share a word.
   const translations = new Map();
-  // A transliterated entry (Arabic in Latin letters) can list several senses: one Latin spelling
-  // can stand for different words of the source language.
+  // Transliterated languages (Arabic in Latin letters) are kept in their own map for reporting.
+  // A spelling with a recorded dictionary source is also a translation, so a word that is not
+  // English is read as that word instead of being split into English fragments; a spelling
+  // without a source is report-only. One Latin spelling can stand for different words of the
+  // source language, so an entry can list several senses.
   const transliterated = new Set(raw.translations?.transliterated_languages || []);
+  const sources = raw.translations?.transliteration_sources || {};
+  const transliterations = new Map();
+  const push = (map, word, entry) => { if (!map.has(word)) map.set(word, []); map.get(word).push(entry); };
   for (const [lang, words] of Object.entries(raw.translations?.languages || {})) {
     for (const [word, value] of Object.entries(words)) {
-      if (!translations.has(word)) translations.set(word, []);
       for (const english of Array.isArray(value) ? value : [value]) {
-        translations.get(word).push(transliterated.has(lang) ? { lang, english, transliterated: true } : { lang, english });
+        if (!transliterated.has(lang)) { push(translations, word, { lang, english }); continue; }
+        const entry = { lang, english, transliterated: true, sources: sources[word] || [] };
+        push(transliterations, word, entry);
+        if (entry.sources.length) push(translations, word, entry);
       }
     }
   }
@@ -146,6 +154,7 @@ export function compileLexicon(raw, brands = null) {
     raw,
     translations,
     translationSource: raw.translations?.source || null,
+    transliterations,
     cctldLanguages: new Map(Object.entries(raw.translations?.cctld_languages || {})),
     industries,
     industryById: new Map(industries.map(i => [i.id, i])),

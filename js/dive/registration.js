@@ -86,7 +86,7 @@ const LIFECYCLE = [
 
 export function lifecycleOf(status, expires, now = new Date()) {
   for (const [stage, test, meaning, limit] of LIFECYCLE) if (test(status)) return { stage, meaning, limit, basis: 'RDAP status codes' };
-  if (expires && new Date(expires) < now) return { stage: 'past_expiry', meaning: 'The published expiry date has passed. An expired name has not dropped: most registries keep it through a renewal grace period and then a redemption period, during which the registrant can still renew or restore it, before deleting it.', limit: 'Registries often publish the expiry date late; the name may already be renewed.', basis: 'RDAP expiration event' };
+  if (expires && new Date(expires) < now) return { stage: 'past_expiry', meaning: 'The published expiry date has passed, but the registry still holds a record, so the name has not dropped. What follows expiry depends on the registry: many keep the name through a renewal grace period and a redemption period before deleting it, and some country-code registries follow other rules.', limit: 'Registries often publish the expiry date late; the name may already be renewed.', basis: 'RDAP expiration event' };
   const days = expires ? Math.floor((new Date(expires) - now) / 864e5) : null;
   const locked = status.some(x => x.includes('transfer prohibited'));
   return {
@@ -321,19 +321,21 @@ export function registrationHistory(registration, ownHistory = [], archive = nul
     }
   }
   // Drop versus expiry. A name drops only when the registry deletes it; an expiry date, a grace
-  // period, redemption or a pending deletion is not a drop. A deletion is documented only by a
-  // registry re-registration event; earlier evidence before the current record indicates one
-  // (or a reset creation date) without documenting it.
+  // period, redemption or a pending deletion is not a drop, and while the registry still returns
+  // a record the name has not dropped. A deletion is documented only by a registry re-registration
+  // event. Dates alone never establish one: earlier use or a sale before the current creation date
+  // makes a deletion possible, but a registry can also reset creation dates (some country-code
+  // registries do on transfer or migration), so it is reported as possible, not as a drop.
   const stage = registration?.lifecycle?.stage;
   if (registration?.reregistered) {
     out.drop = { state: 'documented', basis: 'RDAP reregistration event' };
     out.interpretations.push(`The name dropped before ${registration.reregistered.slice(0, 10)}: the registry records that it was deleted and registered again on that date.`);
   } else if (out.relation === 'evidence_predates_current_registration') {
-    out.drop = { state: 'indicated', basis: 'earlier evidence predates the current registration record' };
-    out.interpretations.push('Earlier evidence predates the current registration record, which indicates that the name was deleted and registered again, or that the registry reset its creation date. No registry record of a deletion is available here, so a drop is indicated, not documented.');
+    out.drop = { state: 'possible', basis: 'earlier evidence predates the current registration record; no registry record of a deletion' };
+    out.interpretations.push('Earlier evidence predates the current registration record. This is consistent with a deletion and new registration, but also with a registry that reset its creation date; no registry record of a deletion is available here, so a drop is possible, not established.');
   } else if (['past_expiry', 'grace', 'redemption', 'pending_delete'].includes(stage)) {
-    out.drop = { state: 'not_dropped', basis: 'RDAP status codes and expiration event' };
-    out.interpretations.push('The name is past its expiry date or in the deletion cycle, but it has not dropped: it drops only when the registry deletes it, and it can still be renewed or restored until then.');
+    out.drop = { state: 'not_dropped', basis: 'the registry still returns a record (RDAP status codes and expiration event)' };
+    out.interpretations.push('The name is past its expiry date or in a deletion stage, but the registry still holds a record, so it has not dropped. It drops only when the registry deletes it; until then it may still be renewed or restored, on terms that differ by registry.');
   } else if (registration?.state === 'registered') {
     out.drop = { state: 'none_documented', basis: 'RDAP' };
     out.gaps.push('No deletion of this name is documented here; a registry record describes only the current registration, so an earlier drop cannot be ruled out.');

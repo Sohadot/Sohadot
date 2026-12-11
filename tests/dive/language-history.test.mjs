@@ -22,7 +22,7 @@ test('an English word that is also a word in another language reports both readi
 test("a country extension's language is named only when it matches", async () => {
   const fr = await readingsOf('pain.fr');
   assert.deepEqual(fr.lexical.languageReadings[0].extensionLanguages, ['fr']);
-  assert.ok(fr.lexical.interpretations.some(t => t.includes('On .fr, whose country uses French, the French reading is at least as likely')));
+  assert.ok(fr.lexical.interpretations.some(t => t.includes("On .fr, whose country uses French, the French reading is plausible for the extension's audience")));
   const it = await readingsOf('casa.it');
   assert.ok(it.lexical.interpretations.some(t => t.includes('Spanish, Italian and Portuguese for "house"') && t.includes('On .it')));
 });
@@ -34,30 +34,44 @@ test('the extension language changes no score or valuation', async () => {
   assert.deepEqual(a.semantic.meanings, b.semantic.meanings);
 });
 
-test('a Latin spelling of an Arabic word is read as Arabic, with spelling variation noted', async () => {
+test('a sourced Latin spelling of an Arabic word that is not English is read as that word, not split into English fragments', async () => {
   for (const [name, sense] of [['salam.com', 'peace'], ['nour.com', 'light'], ['noor.com', 'light']]) {
     const r = await readingsOf(name);
-    assert.equal(r.lexical.segments.length, 1, name);
-    assert.equal(r.lexical.languageReadings[0].kind, 'transliteration', name);
+    const label = name.split('.')[0];
+    assert.deepEqual(r.lexical.segments.map(x => x.text), [label], name);
+    const lr = r.lexical.languageReadings.find(x => x.part === label);
+    assert.equal(lr.kind, 'transliteration', name);
+    assert.equal(lr.reportOnly, false, name);
+    assert.deepEqual(lr.other[0].senses, [sense], name);
     assert.equal(r.semantic.meanings[0].gloss, `Arabic (Latin spelling) for "${sense}"`, name);
-    assert.ok(r.lexical.interpretations.some(t => t.includes('no single Latin spelling')), name);
+    assert.ok(r.lexical.interpretations.some(t => t.includes('no single Latin spelling') && !t.includes('reported only')), name);
+  }
+});
+
+test('every Arabic spelling carries a dictionary source', async () => {
+  const { readJson } = await import('./helpers.mjs');
+  const tr = readJson('data/dive/lexicon.json').translations;
+  for (const word of Object.keys(tr.languages.ar)) {
+    const src = tr.transliteration_sources[word] || [];
+    assert.ok(src.length && src.every(u => u.startsWith('https://en.wiktionary.org/wiki/')), word);
   }
 });
 
 test('a Latin spelling that stands for different Arabic words lists every sense and chooses none', async () => {
   const r = await readingsOf('alam.com');
-  assert.equal(r.lexical.languageReadings[0].kind, 'transliteration_ambiguous');
-  assert.deepEqual(r.lexical.languageReadings[0].other[0].senses, ['world', 'flag', 'pain']);
-  assert.equal(r.semantic.meanings[0].gloss, 'Arabic (Latin spelling) for "world" or "flag" or "pain"');
+  const lr = r.lexical.languageReadings.find(x => x.part === 'alam');
+  assert.equal(lr.kind, 'transliteration_ambiguous');
+  assert.deepEqual(lr.other[0].senses, ['world', 'flag', 'pain']);
   assert.ok(r.lexical.interpretations.some(t => t.includes('"world", "flag" or "pain". No single sense is chosen.')));
   const ma = await readingsOf('amal.ma');
   assert.deepEqual(ma.lexical.languageReadings[0].extensionLanguages, ['ar']);
+  assert.ok(ma.lexical.interpretations.some(t => t.includes('contextual signal, not language identification')));
 });
 
 test('an English word that is also an Arabic spelling keeps the English reading', async () => {
   const r = await readingsOf('salaam.ma');
   assert.equal(r.lexical.languageReadings[0].kind, 'cross_language');
-  assert.ok(r.lexical.interpretations.some(t => t.includes('also Arabic (Latin spelling) for "peace"') && t.includes('On .ma, whose country uses Arabic, the Arabic reading')));
+  assert.ok(r.lexical.interpretations.some(t => t.includes('also Arabic (Latin spelling) for "peace"') && t.includes('On .ma, whose country uses Arabic, the Arabic reading is plausible')));
 });
 
 test('a word with no other-language reading reports none', async () => {
@@ -69,7 +83,7 @@ const reg = (over = {}) => ({ state: 'registered', created: '2015-03-01T00:00:00
 test('expiry is not a drop', () => {
   const life = lifecycleOf([], '2026-11-01T00:00:00Z', NOW);
   assert.equal(life.stage, 'past_expiry');
-  assert.match(life.meaning, /has not dropped/);
+  assert.match(life.meaning, /still holds a record, so the name has not dropped/);
   for (const status of [['auto renew period'], ['redemption period'], ['pending delete']]) {
     const h = registrationHistory(reg({ lifecycle: lifecycleOf(status, '2026-11-01T00:00:00Z', NOW) }));
     assert.equal(h.drop.state, 'not_dropped', status[0]);
@@ -83,11 +97,12 @@ test('a registry re-registration event documents a drop', () => {
   assert.ok(h.interpretations.some(t => t.startsWith('The name dropped before 2015-03-01')));
 });
 
-test('earlier evidence before the current record indicates a drop without documenting it', () => {
+test('earlier evidence before the current record makes a drop possible, never established by dates alone', () => {
   const h = registrationHistory(reg(), [], { state: 'found', date: '2004-06-01', url: null, source: 'Internet Archive Wayback Machine' });
   assert.equal(h.relation, 'evidence_predates_current_registration');
-  assert.equal(h.drop.state, 'indicated');
-  assert.ok(h.interpretations.some(t => t.includes('a drop is indicated, not documented')));
+  assert.equal(h.drop.state, 'possible');
+  assert.ok(h.interpretations.some(t => t.includes('reset its creation date') && t.includes('a drop is possible, not established')));
+  assert.ok(!h.interpretations.some(t => /\bdropped\b/.test(t)));
   assert.equal(h.firstRegistration.established, false);
 });
 
@@ -96,4 +111,25 @@ test('an active registration with no earlier evidence documents no drop and rule
   assert.equal(h.drop.state, 'none_documented');
   assert.ok(h.gaps.some(t => t.includes('an earlier drop cannot be ruled out')));
   assert.equal(registrationHistory(null).drop.state, 'unknown');
+});
+
+test('the Arabic list changes only the names it reads; English words and other names are unchanged', async () => {
+  const { createEngine } = await import('../../js/dive/engine.js');
+  const { fetchJson } = await import('./helpers.mjs');
+  const without = await createEngine(async rel => {
+    const body = await fetchJson(rel);
+    if (rel !== 'data/dive/lexicon.json') return body;
+    const { ar, ...languages } = body.translations.languages;
+    return { ...body, translations: { ...body.translations, languages } };
+  }, { includeUnpublished: true });
+  const view = r => JSON.stringify({ segments: r.lexical.segments.map(s => s.text), status: r.lexical.status, meanings: r.semantic.meanings,
+    industries: r.semantic.industries, valuation: r.valuation, liquidity: r.liquidity, risk: r.risk, commercial: r.commercial });
+  // English words with an Arabic reading, and unrelated names, are analysed exactly as before.
+  for (const name of ['salaam.ma', 'pain.fr', 'casa.it', 'chat.com', 'lantern.com', 'mycloudhosting.ai', 'example.co.uk']) {
+    assert.equal(view(await readingsOf(name)), view(await without.analyze(name, { now: NOW })), name);
+  }
+  // A sourced Arabic word that is not English is read as one word instead of an English split.
+  const before = await without.analyze('salam.com', { now: NOW });
+  assert.deepEqual(before.lexical.segments.map(s => s.text), ['sa', 'lam']);
+  assert.deepEqual((await readingsOf('salam.com')).lexical.segments.map(s => s.text), ['salam']);
 });
