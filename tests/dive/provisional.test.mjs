@@ -54,16 +54,18 @@ test('deterministic coverage: every valid, non-brand name gets a released figure
     assert.equal(p.estimateType, 'provisional_model');
     assert.equal(p.releaseStatus, 'PROVISIONAL_MODEL');
     assert.equal(p.validated, false);
-    assert.ok(p.low > 0 && p.low <= p.central && p.central <= p.high, `${n}: ${p.low} ${p.central} ${p.high}`);
+    if (p.priceClass === 'weak_string') assert.equal(p.upperBound, 100, n);
+    else assert.ok(p.low > 0 && p.low <= p.central && p.central <= p.high, `${n}: ${p.low} ${p.central} ${p.high}`);
     assert.ok(p.likelihoodOfSale.level, n);
     const again = await run(n);
-    assert.deepEqual([again.central, again.low, again.high], [p.central, p.low, p.high], `${n} is deterministic`);
+    assert.deepEqual([again.central, again.low, again.high, again.priceClass], [p.central, p.low, p.high, p.priceClass], `${n} is deterministic`);
   }
 });
 
 test('weak, ordinary and premium names are ordered; random strings stay low', async () => {
   const [weak, coined, word, premium] = await Promise.all(['qzvxkt.com', 'arafitaho.com', 'lantern.com', 'loans.com'].map(run));
-  assert.ok(weak.central < coined.central && coined.central < word.central && word.central < premium.central);
+  assert.equal(weak.priceClass, 'weak_string');
+  assert.ok(weak.upperBound <= coined.central && coined.central < word.central && word.central < premium.central);
   assert.equal(weak.likelihoodOfSale.level, 'low');
   assert.equal(premium.likelihoodOfSale.level, 'higher');
 });
@@ -86,8 +88,8 @@ test('extensions: .com is the reference, other extensions are lower, a fitting e
 test('premium names are not capped and the range widens with position', async () => {
   const two = await run('xy.com');
   assert.ok(two.central >= 100000, `two-character .com: ${two.central}`);
-  const weak = await run('qzvxkt.com');
-  assert.ok(two.high / two.low > weak.high / weak.low);
+  const ordinary = await run('arafitaho.com');
+  assert.ok(two.high / two.low > ordinary.high / ordinary.low);
   // Scaling the premium multiplier scales the figure: no ceiling anywhere.
   const big = clone(MODEL); big.factors.premium_signals[0].multiplier *= 100;
   const x = provisionalEstimate(synth({ label: 'xy', status: 'letter_string', segments: [] }), MODEL);
@@ -171,8 +173,12 @@ test('sensitivity: the scale grid brackets the central value and each factor mov
 test('rendering: prominent figure, conditional wording, attribution, separate history; no uncleared sources or private links', async () => {
   const p = await run('connect.com');
   const html = renderProvisional(p);
-  assert.match(provisionalLine(p), /^About \$[\d,]+ \(range \$[\d,]+ – \$[\d,]+\) if it sells$/);
-  assert.match(html, /Provisional model estimate/);
+  assert.match(provisionalLine(p), /^About \$[\d,]+ if it sells \(model range \$[\d,]+ – \$[\d,]+\)$/);
+  assert.match(html, /Provisional indicative sale price/);
+  assert.match(html, /Provisional indicative sale price under stated assumptions \(model conditional-lognormal\/0\.1-provisional\)/);
+  assert.match(html, /Neither is an observed percentile or a confidence interval/);
+  assert.match(html, /Scale scenarios \(assumptions, not a confidence interval\)/);
+  assert.match(html, /unvalidated qualitative signal/);
   assert.match(html, /Historical sales of this exact domain/);
   assert.match(html, /URLV Domain Aggregate, TTM Nov 2026\. url\.ventures\. https:\/\/domainaggregate\.com\/updates\/2026-11\. CC BY 4\.0\./);
   assert.match(html, /upper-tail reference only/);
@@ -181,4 +187,103 @@ test('rendering: prominent figure, conditional wording, attribution, separate hi
   const g = renderProvisional(await run('google.com'));
   assert.match(g, /recognised commercial identity/);
   assert.doesNotMatch(g, /\$\d/);
+});
+
+// Founder addendum: weak-string class, preserved positive signals, scale invariance of the class.
+const WEAK = ['qzvxkt.com', 'qzvxk.com', 'bcdfgh.com', 'mnbvcxzl.com', 'qwrtpl.net', 'a1b2c3d4e5.info'];
+const NOT_WEAK = {
+  'kitorami.com': 'coined, pronounceable', 'arafitaho.com': 'coined, pronounceable', 'momtaz.com': 'transliterated Arabic word',
+  'momtaze.com': 'spelling variant of a transliterated word', 'salam.ma': 'multilingual word', 'ozark.com': 'place name',
+  'nvda.com': 'short letter code (acronym or identifier)', 'xkcd.com': 'short letter code', 'evmax.com': 'semantic compound (EV + Max)',
+  'xy.com': 'structural scarcity', '888.com': 'short number', '12345678.com': 'number', 'texasroofing.com': 'sector compound',
+};
+
+test('weak-string class: incoherent strings show under $100 in every scale scenario', async () => {
+  for (const n of WEAK) {
+    const p = await run(n);
+    assert.equal(p.priceClass, 'weak_string', n);
+    assert.equal(p.released, true);
+    assert.equal(p.central, null);
+    assert.equal(provisionalLine(p), '< $100 if it sells', n);
+    assert.ok(p.classification.reasons.length >= 3);
+    assert.match(p.classification.basis, /Founder-directed provisional policy threshold, not empirically calibrated/);
+    assert.equal(p.sensitivity.scale.scenarios.length, 9);
+    assert.ok(p.sensitivity.scale.scenarios.every(x => x.display === '< $100'), n);
+    assert.equal(p.likelihoodOfSale.level, 'low');
+    const html = renderProvisional(p);
+    assert.match(html, /&lt; \$100 if it sells/);
+    assert.doesNotMatch(html, /About \$/);
+  }
+});
+
+test('unknown meaning is not negative evidence: names with positive signals stay out of the weak class', async () => {
+  for (const [n, why] of Object.entries(NOT_WEAK)) {
+    const p = await run(n);
+    assert.notEqual(p.priceClass, 'weak_string', `${n} (${why})`);
+    assert.ok(p.central >= 100, `${n} (${why}): ${p.central}`);
+  }
+});
+
+test('length alone does not lift a random string; a transliterated name ranks above it', async () => {
+  const [five, six, eight, arabic] = await Promise.all(['qzvxk.com', 'qzvxkt.com', 'mnbvcxzl.com', 'momtaz.com'].map(run));
+  for (const w of [five, six, eight]) assert.equal(w.priceClass, 'weak_string');
+  assert.ok(arabic.central > five.upperBound);
+});
+
+test('the weak class is independent of the scale; changing the scale scales every other name equally and never reorders', async () => {
+  const e = await engine();
+  const names = ['qzvxkt.com', 'arafitaho.com', 'texasroofing.com', 'lantern.com', 'loans.com', 'xy.com', 'lantern.xyz', 'momtaz.com'];
+  const base = await Promise.all(names.map(n => e.analyze(n, { now: NOW }).then(r => r.valuation.provisional)));
+  const saved = clone(e.calibration.provisional_model);
+  try {
+    for (const factor of [0.25, 4]) {
+      e.calibration.provisional_model.scale_reference.published_median_usd = saved.scale_reference.published_median_usd * factor;
+      const scaled = await Promise.all(names.map(n => e.analyze(n, { now: NOW }).then(r => r.valuation.provisional)));
+      scaled.forEach((p, i) => {
+        assert.equal(p.priceClass, base[i].priceClass, names[i]);
+        if (p.priceClass === 'weak_string') assert.equal(provisionalLine(p), '< $100 if it sells');
+        else assert.ok(Math.abs(p.central / base[i].central / factor - 1) < 0.1, `${names[i]} x${factor}: ${base[i].central} -> ${p.central}`);
+      });
+      const order = arr => arr.map((p, i) => [p.central ?? 0, names[i]]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      assert.deepEqual(order(scaled), order(base), `order under x${factor}`);
+    }
+  } finally { e.calibration.provisional_model = saved; }
+});
+
+test('a clear commercial name ranks above its hyphenated form and above a mismatched extension', async () => {
+  const [clean, hyphen] = await Promise.all(['texasroofing.com', 'texas-roofing.com'].map(run));
+  assert.ok(clean.central > hyphen.central, `${clean.central} vs ${hyphen.central}`);
+  const fit = provisionalEstimate(synth({ comm: 'high', ext: 'high', suffix: 'energy', cls: 'new_gtld' }), MODEL);
+  const misfit = provisionalEstimate(synth({ comm: 'high', ext: 'low', suffix: 'energy', cls: 'new_gtld' }), MODEL);
+  assert.ok(fit.central > misfit.central);
+});
+
+test('the same name on two extensions differs only by the stated extension factors', async () => {
+  const [com, net] = await Promise.all(['texasroofing.com', 'texasroofing.net'].map(run));
+  const f = (p, id) => p.factors.find(x => x.id === id);
+  assert.equal(f(com, 'extension_market').multiplier, 1);
+  assert.equal(f(net, 'extension_market').multiplier, 0.25);
+  assert.match(f(net, 'extension_market').basis, /relative to \.com/);
+  const ratio = (com.positionMultiplier / net.positionMultiplier);
+  const expected = (f(com, 'extension_market').multiplier * f(com, 'extension_fit').multiplier) / (f(net, 'extension_market').multiplier * f(net, 'extension_fit').multiplier);
+  assert.ok(Math.abs(ratio / expected - 1) < 0.01, `${ratio} vs ${expected}`);
+});
+
+test('the documented derivation reproduces the configured reference', () => {
+  const d = MODEL.scale_assumption.derivation.join(' ');
+  assert.match(d, /11,599 \/ 18\.915 = 613\.2/);
+  assert.ok(Math.abs(referenceMedian(MODEL.scale_reference.published_median_usd, MODEL.scale_assumption.reported_share, MODEL.scale_assumption.log_spread) - 613.2) < 0.1);
+});
+
+test('the provisional gate is separate from ACCEPTED and from sale-display rights', async () => {
+  assert.equal(CAL.indicative.release_authorized, false);
+  assert.equal(CAL.indicative.validation_status, 'NOT_STARTED');
+  const e = await engine();
+  const saved = clone(e.calibration.indicative.exact_sales);
+  try {
+    e.calibration.indicative.exact_sales = saved.map(x => ({ ...x, rights: { ...x.rights, public_display: false } }));
+    const p = (await e.analyze('connect.com', { now: NOW })).valuation.provisional;
+    assert.equal(p.released, true, 'the price does not depend on a sale display right');
+    assert.equal(p.saleHistory, undefined, 'a sale without a display right is not shown');
+  } finally { e.calibration.indicative.exact_sales = saved; }
 });

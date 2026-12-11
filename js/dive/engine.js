@@ -128,7 +128,8 @@ export function strategicSummary(ctx) {
   const retail = valuation.dimensions.find(d => d.id === 'retail');
   const pv = valuation.provisional;
   parts.push(retail.state === 'estimated' ? `Validated retail range: ${retail.summary}.`
-    : pv?.released ? `Provisional model estimate: about $${pv.central.toLocaleString('en-US')} (range $${pv.low.toLocaleString('en-US')} – $${pv.high.toLocaleString('en-US')}) if it sells, from stated assumptions; not validated against sales. Likelihood of sale: ${pv.likelihoodOfSale.level}.`
+    : pv?.released && pv.priceClass === 'weak_string' ? `Provisional indicative sale price under stated assumptions: under $${pv.upperBound} if it sells (weak-string class); not validated against sales. Likelihood of sale (unvalidated): ${pv.likelihoodOfSale.level}.`
+    : pv?.released ? `Provisional indicative sale price under stated assumptions: about $${pv.central.toLocaleString('en-US')} if it sells (model range $${pv.low.toLocaleString('en-US')} – $${pv.high.toLocaleString('en-US')}); not validated against sales. Likelihood of sale (unvalidated): ${pv.likelihoodOfSale.level}.`
       : pv?.state === 'abstained' ? 'No price figure is stated: the name matches a recognised commercial identity, which a general model does not price.'
         : 'No price figure is stated: validated comparable evidence is not yet sufficient.');
   if (comparables.state === 'context_only' || comparables.state === 'relevant_not_calibration_eligible') parts.push('Related transactions are shown as market context.');

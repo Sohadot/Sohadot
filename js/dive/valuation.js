@@ -188,7 +188,7 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
 // Why the provisional figure differs from a documented past sale of the same name, when it does.
 function provisionalDivergence(view, history) {
   const usd = history.exactDomain.find(x => typeof x.amount === 'number' && x.amount > 0 && /usd/i.test(String(x.currency)));
-  if (!usd || !view.released) return null;
+  if (!usd || !view.released || !(view.central > 0)) return null;
   const ratio = view.central / usd.amount;
   const year = String(usd.date ?? '').slice(0, 4) || 'an unstated date';
   if (ratio >= 0.5 && ratio <= 2) return `This name was reported sold for ${usd.amount.toLocaleString('en-US')} USD in ${year}; the provisional estimate is within a factor of 2 of that sale.`;

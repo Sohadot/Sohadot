@@ -88,7 +88,15 @@
      1.5,
      1.8
     ]
-   }
+   },
+   "derivation": [
+    "Assume completed aftermarket sale prices X are log-normal: ln X ~ Normal(mu, s^2), with ordinary-market median m = exp(mu).",
+    "Assume publicly reported sales are the top fraction q of completed sales by price: the sales above the (1 - q) quantile.",
+    "Within that top fraction, half lie above its median, so the published median of reported sales M is the (1 - q/2) quantile of all completed sales: M = m * exp(s * z(1 - q/2)), where z is the standard normal quantile function.",
+    "Therefore m = M / exp(s * z(1 - q/2)).",
+    "With M = 11,599, q = 0.05 and s = 1.5: z(0.975) = 1.95996; s * z = 2.93994; exp(2.93994) = 18.915; m = 11,599 / 18.915 = 613.2, shown rounded as about USD 610.",
+    "q and s are assumptions, not measurements. The scenario grid q in {0.02, 0.05, 0.15} and s in {1.2, 1.5, 1.8} gives m from about USD 176 to USD 2,062. Changing m scales every non-weak name by the same factor and never reorders names."
+   ]
   },
   "factors": {
    "basis": "Assumed multipliers (versioned design assumptions, not calibrated coefficients). Each rated characteristic is counted once.",
@@ -221,6 +229,18 @@
    "public_display": true,
    "basis": "The reference is published under CC BY 4.0, which permits use with attribution."
   },
-  "synthetic": false
+  "synthetic": false,
+  "weak_class": {
+   "id": "weak_string",
+   "display_upper_usd": 100,
+   "name_types": [
+    "unpronounceable_string",
+    "alphanumeric"
+   ],
+   "min_length": 5,
+   "requires": "An unpronounceable letter string or a letter–digit string of at least five characters, with no recognised word of three or more letters, no acronym, no link to an industry, no geographic, multilingual or personal-name reading and no premium (scarcity) signal.",
+   "basis": "Founder-directed provisional policy threshold, not empirically calibrated. Names in this class are shown as under USD 100 in every scale scenario. Absence from a dictionary or an unknown meaning alone never places a name in this class: coined pronounceable names, multilingual and transliterated names, places, acronyms, short scarce strings and word compounds keep their own signals."
+  },
+  "model_label": "Provisional indicative sale price under stated assumptions"
  }
 }

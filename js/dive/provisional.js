@@ -114,6 +114,30 @@ function premiumSignal(signals, { label, status, words, characters }) {
 
 const ORDER = ['low', 'medium', 'high'];
 
+// The weak-string class: a demonstrably incoherent string with none of the positive signals a
+// buyer could look for. Every condition is required; an unknown meaning alone never qualifies.
+// Returns the reasons it qualifies, or null.
+export function weakStringClass(wc, { label, lexical, dims, premium }) {
+  if (!wc) return null;
+  const status = lexical?.status;
+  if (!wc.name_types.includes(status)) return null;
+  if (label.length < wc.min_length) return null;
+  if (lexical?.pronounceability?.level === 'pronounceable') return null;
+  const ch = lexical?.characters || {};
+  if (ch.allDigits || ch.hyphens) return null;
+  const segs = lexical?.segments || [];
+  if (segs.some(w => w.kind === 'word' && (w.text.length >= 3 || w.geo || w.multilingual || w.given || w.surname || w.translation))) return null;
+  if ((lexical?.recognised || []).length) return null;
+  if (dims.commercial && dims.commercial.rating !== 'open') return null;
+  if (premium) return null;
+  return [
+    status === 'alphanumeric' ? 'a letter–digit string with no recognised word' : 'a letter string that is hard to read or say, with no recognised word',
+    'no acronym, place, personal name or multilingual reading',
+    'no link to an industry',
+    `${label.length} characters: not a short, scarce form`,
+  ];
+}
+
 // The conditional price indication for one name.
 //   input: { identity, lexical (scoring view), dimensions (valuation.profileDimensions), domain,
 //            sales (exact_sales; display only), comparables (display only) }
@@ -162,6 +186,27 @@ export function provisionalEstimate(input, model, { purpose = 'release' } = {}) 
   const words = (lexical?.segments || []).filter(s => s.kind === 'word');
   const prem = premiumSignal(f.premium_signals, { label, status: lexical?.status, words, characters: lexical?.characters });
   if (prem) { applied.push({ id: 'premium', label: 'Premium signal', rating: prem.id, multiplier: prem.multiplier, basis: prem.description }); mult *= prem.multiplier; }
+  const weak = weakStringClass(model.weak_class, { label, lexical, dims, premium: prem });
+  if (weak) {
+    const wc = model.weak_class, bound = wc.display_upper_usd;
+    const lowest = model.likelihood_labels[model.likelihood_labels.length - 1];
+    const g = model.scale_assumption.sensitivity_grid;
+    return {
+      ...base, state: 'provisional', modelVersion: model.model_version, method: model.method, priceClass: wc.id,
+      central: null, low: null, high: null, upperBound: bound, currency: 'USD',
+      label: `${model.model_label || 'Provisional model estimate'} (model ${model.model_version}); not validated against sales`,
+      conditional: `Under $${bound} if it sells: the name is in the weak-string class, shown as under $${bound} in every scale scenario.`,
+      classification: { id: wc.id, reasons: weak, basis: wc.basis },
+      likelihoodOfSale: { level: lowest.level, statement: lowest.statement, note: 'An unvalidated qualitative signal from the same characteristics; not a probability.' },
+      factors: applied, positionMultiplier: +mult.toFixed(3), missingSignals: missing,
+      scale: null,
+      sensitivity: { scale: { scenarios: g.reported_share.flatMap(q => g.log_spread.map(sp => ({ reportedShare: q, logSpread: sp, display: `< $${bound}` }))) },
+        factors: [], statement: `Scale scenarios (assumptions, not a confidence interval): under $${bound} in every scenario, because the class is set by the name's characteristics, not by the scale.` },
+      reference: { source: model.scale_reference.source, source_url: model.scale_reference.source_url, period: model.scale_reference.period, license: model.scale_reference.license, attribution: model.scale_reference.attribution, statistic: model.scale_reference.statistic, role: model.scale_reference.role, n: model.scale_reference.n ?? null },
+      assumptions: [wc.basis, ...(model.assumptions || [])],
+      limitations: model.limitations || [],
+    };
+  }
 
   const a = model.scale_assumption, ref = model.scale_reference;
   const refMedian = referenceMedian(ref.published_median_usd, a.reported_share, a.log_spread);
@@ -183,14 +228,15 @@ export function provisionalEstimate(input, model, { purpose = 'release' } = {}) 
   return {
     ...base, state: 'provisional', modelVersion: model.model_version, method: model.method,
     central: roundSig(centralRaw), low: roundSig(low), high: roundSig(high), currency: 'USD',
-    label: 'Provisional model estimate: a conditional sale-price indication under stated assumptions, not validated against sales',
+    priceClass: 'modelled',
+    label: `${model.model_label || 'Provisional model estimate'} (model ${model.model_version}); not validated against sales`,
     conditional: 'If the name sells, about this price under the model\'s assumptions. It does not say whether or when it will sell.',
-    likelihoodOfSale: { level: likelihood.level, statement: likelihood.statement, note: 'A qualitative label from the same characteristics; not a probability and not validated.' },
+    likelihoodOfSale: { level: likelihood.level, statement: likelihood.statement, note: 'An unvalidated qualitative signal from the same characteristics; not a probability.' },
     factors: applied, positionMultiplier: +mult.toFixed(3), missingSignals: missing,
     scale: { referenceMedianUsd: roundSig(refMedian), publishedMedianUsd: ref.published_median_usd, reportedShare: a.reported_share, logSpread: a.log_spread,
       statement: `Assumed ordinary-market reference: about $${roundSig(refMedian).toLocaleString('en-US')} for a name with neutral characteristics on .com, derived from the published median of reported sales ($${ref.published_median_usd.toLocaleString('en-US')}) under the assumption that reported sales are the top ${Math.round(a.reported_share * 100)}% of completed sales with a log spread of ${a.log_spread}.` },
     sensitivity: { scale: { lowestCentral: Math.min(...centrals), highestCentral: Math.max(...centrals), grid }, factors: factorSensitivity,
-      statement: `Under the other scale assumptions in the grid the central value would range from $${Math.min(...centrals).toLocaleString('en-US')} to $${Math.max(...centrals).toLocaleString('en-US')}.` },
+      statement: `Scale scenarios (assumptions, not a confidence interval): under the other scale assumptions in the grid the central value would range from $${Math.min(...centrals).toLocaleString('en-US')} to $${Math.max(...centrals).toLocaleString('en-US')}.` },
     reference: { source: ref.source, source_url: ref.source_url, period: ref.period, license: ref.license, attribution: ref.attribution, statistic: ref.statistic, role: ref.role, n: ref.n ?? null },
     assumptions: model.assumptions || [],
     limitations: model.limitations || [],
