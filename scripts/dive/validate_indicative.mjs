@@ -3,7 +3,8 @@
 //
 // Reads <private>/research/valuation-evidence/indicative-validation/approved.v1.json, a list of
 // records that the evidence reviewer has approved (rights.private_validation === true), each with
-// domain, price_usd, event_date, market_side, price_basis. The engine adds extension, extension
+// domain, price_usd, event_date, market_side, price_basis (gross, net or reported), and optionally
+// evidence_strength (corroborated or self_reported) and source_id (the disclosure). The engine adds extension, extension
 // class, name type and profile level, exactly as it would for a visitor. The full report with
 // per-record rows is written to the private directory; only aggregate figures are printed.
 // Without approved records it reports NOT RUN and exits 0.
@@ -32,16 +33,19 @@ for (const r of records) {
   enriched.push({ ...r, extension: a.identity.suffix, extension_class: a.semantic.extensionFit.extensionClass,
     name_type: a.lexical.structuralStatus || a.lexical.status, profile_level: a.valuation.dimensions.find(d => d.id === 'intrinsic').detail.level });
 }
-const sides = [...new Set(enriched.map(r => r.market_side))];
+// One run per market side and price basis: the reported basis uses every completed sale; gross and
+// net runs use only sales of that basis, and run only when such sales exist.
 const out = {};
-for (const side of sides) {
-  out[side] = {
-    leaveOneOut: validateIndicative(enriched, { side, split: { kind: 'leave_one_out' } }),
-  };
-  const years = enriched.filter(r => r.market_side === side).map(r => Number(String(r.event_date).slice(0, 4))).sort((a, b) => a - b);
-  if (years.length >= 4) {
-    const cutoffYear = years[Math.floor(years.length * 0.7)];
-    out[side].time = validateIndicative(enriched, { side, split: { kind: 'time', cutoffYear } });
+for (const side of [...new Set(enriched.map(r => r.market_side))]) {
+  const bases = ['completed_sale_reported', ...['completed_sale_gross', 'completed_sale_net'].filter(b => enriched.some(r => r.market_side === side && r.price_basis === b))];
+  for (const basis of bases) {
+    const key = `${side} / ${basis}`;
+    out[key] = { leaveOneGroupOut: validateIndicative(enriched, { side, basis, split: { kind: 'leave_one_out' } }) };
+    const years = enriched.filter(r => r.market_side === side).map(r => Number(String(r.event_date).slice(0, 4))).sort((a, b) => a - b);
+    if (years.length >= 4) {
+      const cutoffYear = years[Math.floor(years.length * 0.7)];
+      out[key].time = validateIndicative(enriched, { side, basis, split: { kind: 'time', cutoffYear } });
+    }
   }
 }
 const target = path.join(base, 'research/valuation-evidence/indicative-validation/report.private.json');
@@ -50,6 +54,8 @@ writeOwnerOnly(target, JSON.stringify({ generatedAt: new Date().toISOString(), o
 for (const [side, v] of Object.entries(out)) {
   for (const [kind, rep] of Object.entries(v)) {
     console.log(`${side} / ${kind}: usable ${rep.records.usable}, refused ${rep.records.refused}; ${JSON.stringify(rep.summary)}; sensitivity ${JSON.stringify(rep.sensitivity)}`);
+    console.log(`  by segment: ${JSON.stringify(rep.bySegment)}`);
+    console.log(`  by evidence strength: ${JSON.stringify(rep.byEvidenceStrength)}`);
   }
 }
 console.log(`Per-record detail written privately to ${path.relative(base, target)} (not printed).`);

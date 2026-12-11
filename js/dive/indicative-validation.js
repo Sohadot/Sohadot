@@ -13,7 +13,7 @@
 // refused, synthetic records are accepted only in test mode, and below a minimum number of
 // held-out estimates the error is reported as not measurable, never as zero.
 
-import { indicativeEstimate, PURPOSES } from './indicative.js';
+import { indicativeEstimate, PURPOSES, COMPLETED_BASES } from './indicative.js';
 
 export const VALIDATION_METHOD = 'segment-anchor-holdout/1';
 export const MIN_ANCHOR_SALES = 10; // sales needed to publish quantiles for a segment
@@ -41,7 +41,8 @@ export function recordProblem(r, { mode }) {
   if (!(typeof r.price_usd === 'number' && r.price_usd > 0)) return 'no positive USD price';
   if (!/^\d{4}/.test(String(r.event_date || ''))) return 'no sale year';
   if (!['retail', 'wholesale', 'mixed'].includes(r.market_side)) return 'market side missing';
-  if (r.price_basis !== 'completed_sale_gross' && r.price_basis !== 'completed_sale_net') return 'not a completed sale';
+  if (!COMPLETED_BASES.has(r.price_basis)) return 'not a completed sale';
+  if (r.evidence_strength !== undefined && !EVIDENCE_STRENGTHS.includes(r.evidence_strength)) return 'unknown evidence strength';
   if (mode === 'test') return r.synthetic === true ? null : 'only synthetic records are used in test mode';
   if (r.synthetic) return 'synthetic records are never evidence';
   if (r.rights?.private_validation !== true) return 'no validation right recorded by the evidence reviewer';
@@ -57,7 +58,7 @@ export function buildAnchors(train, { mode, side, basis }) {
     const g = groups.get(key); g.prices.push(r.price_usd); g.years.push(Number(String(r.event_date).slice(0, 4)));
   };
   for (const r of train) {
-    if (r.market_side !== side || r.price_basis !== basis) continue;
+    if (r.market_side !== side || !basisMatches(r.price_basis, basis)) continue;
     const grp = STRUCTURE_GROUP[r.name_type];
     const types = Object.keys(STRUCTURE_GROUP).filter(t => STRUCTURE_GROUP[t] === grp);
     add(`e:${r.extension}|g:${grp}`, { extension: r.extension, name_types: types }, r);
@@ -113,12 +114,33 @@ function score(train, test, opts) {
   const anchors = buildAnchors(train, opts);
   return test.map(r => {
     const est = indicativeEstimate(inputOf(r), anchors, { side: opts.side, purpose: opts.purpose, basis: opts.basis });
-    if (est.state !== 'indicative') return { record: r, domain: r.domain, abstained: true };
+    if (est.state !== 'indicative') return { record: r, domain: r.domain, abstained: true, segment: null, strength: r.evidence_strength || 'unstated' };
     const seg = anchors.find(a => a.id === est.anchor.id);
     return { record: r, domain: r.domain, abstained: false, actual: r.price_usd, central: est.central, low: est.low, high: est.high,
       inRange: r.price_usd >= est.low && r.price_usd <= est.high, error: err(est.central, r.price_usd),
-      baselineError: err(seg.quantiles.p50, r.price_usd), segment: est.anchor.segment, fallbackLevel: est.anchor.fallbackLevel };
+      baselineError: err(seg.quantiles.p50, r.price_usd), segment: est.anchor.segment, anchorKey: est.anchor.id.replace('holdout-anchor:', ''), fallbackLevel: est.anchor.fallbackLevel, strength: r.evidence_strength || 'unstated' };
   });
+}
+
+// A gross or net run uses only that basis; a reported-basis run uses every completed sale.
+export const basisMatches = (recordBasis, basis) => basis === 'completed_sale_reported' ? COMPLETED_BASES.has(recordBasis) : recordBasis === basis;
+
+// Evidence strength of a sale record: a sale corroborated by an independent source (registry,
+// marketplace report or regulatory filing), or one reported only by a party to it.
+export const EVIDENCE_STRENGTHS = ['corroborated', 'self_reported'];
+
+// Summary per group (segment used, or evidence strength), so unmeasured groups are named.
+function summariseBy(rows, keyOf) {
+  const by = new Map();
+  for (const x of rows) { const k = keyOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+  return [...by].map(([key, rs]) => {
+    const done = rs.filter(x => !x.abstained);
+    const e = done.map(x => x.error).sort((a, b) => a - b);
+    return { key, heldOut: rs.length, estimated: done.length,
+      ...(done.length >= MIN_HOLDOUT
+        ? { measurable: true, medianAbsLog10Error: +quantile(e, 0.5).toFixed(3), coverage: +(done.filter(x => x.inRange).length / done.length).toFixed(3) }
+        : { measurable: false, reason: 'fewer than the minimum held-out estimates; not measured, not zero' }) };
+  }).sort((a, b) => b.heldOut - a.heldOut);
 }
 
 function summarise(rows) {
@@ -155,8 +177,11 @@ export function validateIndicative(records, { mode = 'private_validation', side 
   const purpose = mode === 'test' ? 'test' : 'private_validation';
   if (!PURPOSES.includes(purpose)) throw new Error('unknown purpose');
   const refused = [];
-  const usable = [];
+  let usable = [];
   for (const r of records || []) { const p = recordProblem(r, { mode }); if (p) refused.push({ domain: r?.domain ?? null, problem: p }); else usable.push(r); }
+  // Only sales of this run's market side and price basis are held out or used for anchors.
+  const outside = usable.filter(r => r.market_side !== side || !basisMatches(r.price_basis, basis)).length;
+  usable = usable.filter(r => r.market_side === side && basisMatches(r.price_basis, basis));
   const opts = { mode, side, basis, purpose };
   const groupOf = holdoutGroups(usable);
   const runSplit = recs => {
@@ -189,9 +214,11 @@ export function validateIndicative(records, { mode = 'private_validation', side 
   const groups = new Set(usable.map(r => groupOf.get(r))).size;
   return {
     method: VALIDATION_METHOD, mode, side, basis, split, minAnchorSales: MIN_ANCHOR_SALES, minHoldout: MIN_HOLDOUT,
-    records: { supplied: (records || []).length, usable: usable.length, refused: refused.length, holdoutGroups: groups },
+    records: { supplied: (records || []).length, usable: usable.length, refused: refused.length, outsideThisRun: outside, holdoutGroups: groups },
     refusedReasons: Object.entries(refused.reduce((m, x) => ((m[x.problem] = (m[x.problem] || 0) + 1), m), {})).map(([problem, count]) => ({ problem, count })),
     summary: summarise(rows),
+    bySegment: summariseBy(rows, x => (x.abstained ? 'no anchor (abstained)' : x.anchorKey)),
+    byEvidenceStrength: summariseBy(rows, x => x.strength),
     sensitivity: { maxCentralShiftLog10WhenOneSaleRemoved: maxShift === null ? null : +maxShift.toFixed(3) },
     rows: rows.map(({ record, ...x }) => x), // per-record detail: private, never published
     notes: [

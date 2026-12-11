@@ -201,7 +201,7 @@ calibration, and the public validation report is not changed by this run.
 ## Holdout validation of the indicative estimate
 
 `js/dive/indicative-validation.js` and `scripts/dive/validate_indicative.mjs` measure the
-indicative estimate (`indicative.js`, unchanged) on completed sales it has not seen.
+indicative estimate (`indicative.js`) on completed sales it has not seen.
 
 - Input: completed sales approved for validation by the evidence reviewer
   (`rights.private_validation: true`), kept outside the repository at
@@ -223,7 +223,15 @@ indicative estimate (`indicative.js`, unchanged) on completed sales it has not s
 - Profile test: the profile position is compared with the plain segment median, record by record.
   It counts as supported only when an exact one-sided sign test gives p < 0.05 and the mean error
   improves by at least 10%. Otherwise the mapping is reported as not supported by the evidence.
-- Below 10 held-out estimates the error is reported as not measured, never as zero.
+- Price basis: each run uses one market side and one basis. Gross and net runs use only sales of
+  that basis. A reported-basis run (`completed_sale_reported`) uses every completed sale,
+  including those whose source does not say gross or net, and says that the amounts may mix both.
+  Published anchors still require a stated gross or net basis.
+- Breakdowns: results are also reported per segment used and per evidence strength
+  (`corroborated` or `self_reported`), so unmeasured segments are named and a reporting bias
+  between self-reported and corroborated sales can be seen.
+- Below 10 held-out estimates the error is reported as not measured, never as zero; this applies
+  to every breakdown as well.
 - Per-record rows are written privately (owner-only file); only aggregates are printed.
 - The synthetic tests (`tests/dive/indicative-validation.test.mjs`) show that the harness measures,
   refuses and abstains as specified. They say nothing about market accuracy.

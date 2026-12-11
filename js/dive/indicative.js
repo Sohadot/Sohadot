@@ -63,7 +63,9 @@ export function roundSig(x, sig = 2) {
   return Math.round(x / p) * p;
 }
 
-export const COMPLETED_BASES = new Set(['completed_sale_gross', 'completed_sale_net']);
+// completed_sale_reported: a completed sale whose amount is given as reported, without stating
+// gross or net. A reported-basis distribution may mix gross and net amounts and says so.
+export const COMPLETED_BASES = new Set(['completed_sale_gross', 'completed_sale_net', 'completed_sale_reported']);
 
 // Why an anchor cannot be used, or null. A median alone is not a distribution: no range or
 // position can be read from it, so such a report is set aside, not stretched into one.
@@ -164,7 +166,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
     assumptions: [
       'Unvalidated assumption: the name\'s profile is assumed to place it in the matching part of the price distribution of comparable names. This mapping has not been tested on independent sales and is not an approved valuation method.',
       ...(mixed ? ['This is a mixed-market figure: the source does not separate investor (wholesale) from end-user (retail) prices, so it is not a wholesale or retail estimate.'] : []),
-      `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : 'gross completed-sale price'}.`,
+      `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
       sel.level ? `No anchor exists for the exact segment; the broader segment "${sel.label}" is used and the range is widened.` : `Anchor segment: ${sel.label}.`,
       'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
     ],
