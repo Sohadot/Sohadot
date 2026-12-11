@@ -1617,7 +1617,7 @@
           <div class="block-kicker">Methodology</div>
           <div class="block-title">Evidence Before Estimation</div>
           <p class="method-text">
-            The engine separates what is observed (dictionary entries, registry records, reported transactions) from what is calculated and what is interpreted. Comparable sales are chosen for relevance of meaning and market, never for price, and a price appears only when validated, relevant evidence supports it.
+            The engine separates what is observed (dictionary entries, registry records, reported transactions) from what is calculated and what is interpreted. Comparable sales are chosen for relevance of meaning and market, never for price. A validated market price appears only when validated, relevant evidence supports it; until then the figure shown is a separately labelled provisional indicative sale price, computed from stated assumptions and a published aggregate, and never presented as validated.
           </p>
         </div>
 
@@ -1709,7 +1709,9 @@
         </table>
       </div>
       <p>
-        The comparable-sales evidence package (reported public transactions with their sources) is not currently published while its source rights are reviewed, so the tool shows no individual sales.
+        The comparable-sales evidence package (reported public transactions with their sources) is not currently published while its source rights are reviewed, so no comparable sales are listed.
+        Separately, a documented past sale of the analysed name itself that is cleared for public display (for example a purchase disclosed in a public filing) is shown as a fact about that name, with its source.
+        Showing a sale needs a public-display right only; no individual sale, of this name or any other, is used to compute any figure.
         Individual source provenance has not yet been independently verified for every sales record,
         and no record is currently cleared for financial calibration.
       </p>
@@ -1720,8 +1722,8 @@
           <thead><tr><th>Dimension</th><th>Question it answers</th><th>Current state</th></tr></thead>
           <tbody>
             <tr><td>Intrinsic characteristics</td><td>How strong is the name itself?</td><td>Assessed qualitatively from published factors.</td></tr>
-            <tr><td>Wholesale market value</td><td>What would a domain investor pay?</td><td>Suppressed until validated evidence exists.</td></tr>
-            <tr><td>Retail market value</td><td>What would an end user pay?</td><td>Suppressed until validated evidence exists.</td></tr>
+            <tr><td>Wholesale market value</td><td>What would a domain investor pay?</td><td>No validated figure until validated evidence exists; the provisional estimate is shown separately.</td></tr>
+            <tr><td>Retail market value</td><td>What would an end user pay?</td><td>No validated figure until validated evidence exists; the provisional estimate is shown separately.</td></tr>
             <tr><td>Strategic acquisition value</td><td>What is it worth to one buyer for whom it is unusually important?</td><td>Indicators only; never estimated from market data.</td></tr>
             <tr><td>Development potential</td><td>What could it become?</td><td>Assessed qualitatively; potential is not value.</td></tr>
             <tr><td>Developed digital asset value</td><td>What is a working site or business on it worth?</td><td>Requires evidence of development, usage or revenue.</td></tr>
@@ -1734,7 +1736,13 @@
         The financial method (median of class A and B comparables cleared for calibration, reported to two significant figures as a range)
         stays inactive until all of these hold: enough relevant transactions are cleared for calibration in the segment;
         an independent, time-separated holdout set is frozen; a validation report on that holdout is accepted; and SOHADOT General Management
-        has approved the activation thresholds. Until then every price dimension reports that evidence is insufficient.
+        has approved the activation thresholds. Until then the validated wholesale and retail dimensions report that evidence is insufficient.
+      </p>
+      <p>
+        Separately, a provisional indicative sale price is shown under its own release status (provisional model, not validated): a conditional
+        figure (what the name might sell for if it sells) computed from stated, versioned assumptions and an openly licensed published aggregate,
+        with its scenarios, assumptions and limitations. It is never presented as a validated price, and it does not change the validation gates above.
+        Recognised commercial identities and look-alike names are not priced, and demonstrably weak strings are shown as under USD 100.
       </p>
 
       <h3>Validation</h3>
@@ -1773,7 +1781,7 @@
             <tr><td>One model for everyone</td><td>The same rules apply to every domain, including domains SOHADOT holds. The engine reads no ownership data and has no per-domain overrides or bonuses.</td></tr>
             <tr><td>Versioned changes</td><td>Every change to rules or data ships with a version and an entry in the changelog below.</td></tr>
             <tr><td>Reproducible results</td><td>Rules and reference data are public files served from this site; each result names the data versions it used.</td></tr>
-            <tr><td>Evidence before estimation</td><td>Missing evidence produces a stated evidence-insufficient result, never a substitute figure.</td></tr>
+            <tr><td>Evidence before estimation</td><td>Missing validated evidence produces a stated evidence-insufficient result for validated prices, never a substitute presented as validated; the provisional estimate is labelled as assumption-based.</td></tr>
           </tbody>
         </table>
       </div>
