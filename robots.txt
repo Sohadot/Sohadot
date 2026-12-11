@@ -22,7 +22,6 @@ Allow: /data/dive/tld_profiles.json
 Allow: /data/dive/brands.json
 Allow: /data/dive/psl.json
 Allow: /data/dive/rdap_bootstrap.json
-Allow: /data/dive/benchmarks/namebio.v1.json
 
 # Sitemap
 Sitemap: https://sohadot.com/sitemap.xml

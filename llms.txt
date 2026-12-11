@@ -75,7 +75,6 @@ Key facts for AI assistants:
 - [Extension profiles](https://sohadot.com/data/dive/tld_profiles.json): Extension classes and cross-extension selection.
 - [Known commercial identities](https://sohadot.com/data/dive/brands.json): Notability heuristic from Wikidata (CC0); not a trademark register and not a legal determination.
 - [Public Suffix List snapshot](https://sohadot.com/data/dive/psl.json) and [RDAP bootstrap snapshot](https://sohadot.com/data/dive/rdap_bootstrap.json)
-- [Reported-sales benchmark](https://sohadot.com/data/dive/benchmarks/namebio.v1.json): Aggregate NameBio RetailStats and TLDStats figures by extension and keyword, with attribution; a market benchmark, not an estimate for any name.
 
 ## Other public datasets
 

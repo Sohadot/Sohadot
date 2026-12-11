@@ -7,10 +7,13 @@ import { analyzeBenchmark, benchmarkWords, placementOf, MIN_BENCHMARK_SALES } fr
 
 const BENCH = 'data/dive/benchmarks/';
 
-// A data source with the benchmark switched off, recording which files are requested.
+// The real snapshot is private (its redistribution rights are not established), so tests read a
+// synthetic fixture in the same format. The switch is forced on or off; requests are recorded.
+const FIXTURE = 'tests/fixtures/dive/benchmark/';
 function gated(enabled, requested = []) {
   return async rel => {
     requested.push(rel);
+    if (rel.startsWith(BENCH)) return fetchJson(FIXTURE + rel.slice(BENCH.length));
     const body = await fetchJson(rel);
     return rel === 'data/dive/config.json' ? { ...body, benchmarks_published: enabled } : body;
   };
@@ -31,7 +34,7 @@ test('placement follows the position of the word in the name', () => {
 test('the benchmark never changes the valuation, indicative or market output', async () => {
   const on = await createEngine(gated(true));
   const off = await createEngine(gated(false));
-  for (const name of ['cloud.com', 'mycloudhosting.ai', 'bücher.de', 'example.co.uk']) {
+  for (const name of ['cloud.com', 'cloudhosting.com', 'mycloudhosting.ai', 'bücher.de', 'example.co.uk']) {
     const a = await on.analyze(name, { now: NOW });
     const b = await off.analyze(name, { now: NOW });
     assert.equal(a.benchmark.state, 'loaded', name);
@@ -51,11 +54,12 @@ test('a loaded benchmark carries the source, attribution and retrieval date, and
   const data = createDataSource(gated(true));
   const b = await analyzeBenchmark({ suffix: 'com' }, { segments: [{ text: 'cloud' }, { text: 'hosting' }] }, data);
   assert.equal(b.use, 'benchmark_only');
-  assert.match(b.attribution, /NameBio/);
-  assert.match(b.source_url, /^https:\/\/namebio\.com/);
+  assert.match(b.attribution, /Synthetic/);
+  assert.match(b.source_url, /^https:\/\//);
   assert.match(b.retrieved_at, /^\d{4}-\d{2}-\d{2}T/);
   assert.ok(b.limitations.length > 0);
   assert.equal(b.extension.retail.state, 'shown');
+  assert.deepEqual(b.extension.pastYear, { state: 'too_few', n: 9 });
   assert.deepEqual(b.keywords.map(k => [k.word, k.placement]), [['cloud', 'start'], ['hosting', 'end']]);
   for (const k of b.keywords) assert.ok(!('estimate' in k) && !('range' in k));
   assert.ok(!('estimate' in b) && !('combined' in b));
@@ -73,3 +77,11 @@ test('segments with fewer than the minimum reported sales show no figure', async
   assert.equal(b.keywords[0].state, 'shown');
 });
 
+
+test('the published configuration keeps the benchmark off and the snapshot out of the repository', async () => {
+  const fs = await import('node:fs');
+  const cfg = await fetchJson('data/dive/config.json');
+  assert.equal(cfg.benchmarks_published, false);
+  assert.equal(MIN_BENCHMARK_SALES, 10);
+  assert.ok(!fs.existsSync(new URL('../../data/dive/benchmarks/namebio.v1.json', import.meta.url)));
+});

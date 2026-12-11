@@ -248,11 +248,11 @@ function renderBenchmark(r) {
   if (!b || b.state !== 'loaded') return `<p>${kind('context')} <span class="dv-src">No reported-sales benchmark is loaded.</span></p>`;
   const fig = (f, what) => f.state === 'shown'
     ? `${esc(f.n.toLocaleString('en-US'))} reported sales${what ? ` ${esc(what)}` : ''}; average ${usd(f.avg_usd)}; highest ${usd(f.max_usd)}`
-    : f.state === 'too_few' ? `fewer than 5 reported sales; no figure shown` : 'no reported sales in this source';
+    : f.state === 'too_few' ? `fewer than 10 reported sales; no figure shown` : 'no reported sales in this source';
   const ext = b.extension;
   const kws = b.keywords.length
     ? list(b.keywords, k => `<strong>${esc(k.word)}</strong> ${esc(k.placementText)}: ${fig(k)}`)
-    : '<p class="dv-note">No word in this name has a keyword benchmark in the snapshot (it covers English dictionary words with at least 10 reported retail sales).</p>';
+    : '<p class="dv-note">No word in this name has a keyword benchmark in the snapshot (it covers English dictionary words with at least 10 reported retail sales in one position).</p>';
   const src = safeUrl(b.source_url);
   const terms = safeUrl(b.terms_url);
   return `<p>${kind('context')} <span class="dv-src">${esc(b.note)}</span></p>
@@ -519,7 +519,7 @@ export async function renderReport(r, exts = []) {
       ${section('commercial', 'Commercial positioning', 'Who could use it, and how', renderCommercial(r), { open: false })}
       ${section('comparables', 'Comparable intelligence', 'Relevant transactions', renderComparables(r), { open: false })}
       ${section('market', 'Market evidence', 'Approved market evidence', renderMarket(r), { open: false })}
-      ${section('benchmark', 'Reported-sales benchmark', 'What reported sales of similar segments look like', renderBenchmark(r), { open: false })}
+      ${r.benchmark?.state === 'loaded' ? section('benchmark', 'Reported-sales benchmark', 'What reported sales of similar segments look like', renderBenchmark(r), { open: false }) : ''}
       ${section('valuation', 'Multidimensional valuation', 'Six separate dimensions of value', renderValuation(r), { open: false })}
       ${section('liquidity', 'Liquidity & risk', 'Ease of sale and risk indicators', renderLiquidityRisk(r), { open: false })}
       ${section('development', 'Development', 'What it could become', renderDevelopment(r), { open: false })}

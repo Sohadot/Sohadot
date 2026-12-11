@@ -3,7 +3,7 @@
  "usage_probe_endpoint": null,
  "usage_probe_status": "prepared, not activated (requires General Management authorisation)",
  "aggregates_published": false,
- "benchmarks_published": true,
+ "benchmarks_published": false,
  "evidence_package_published": false,
  "dns_over_https": "https://cloudflare-dns.com/dns-query",
  "lookups_require_user_action": true,

@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 _site/
+# NameBio benchmark snapshot: private evidence directory only (see scripts/dive/build_namebio_benchmark.py)
+data/dive/benchmarks/

@@ -13,7 +13,7 @@
 // into one figure (they are separate marginal statistics). No percentile or
 // distribution is inferred from an average and a maximum.
 
-export const MIN_BENCHMARK_SALES = 5;
+export const MIN_BENCHMARK_SALES = 10;
 
 const PLACEMENT_TEXT = {
   exact: 'as the whole name',
