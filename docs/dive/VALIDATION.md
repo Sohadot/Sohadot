@@ -241,7 +241,8 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   the distance is fixed in code). Each is compared with the plain median record by record. This
   measures methods; it does not select one. Choosing a method from it would need a separate,
   untouched test. A fifth entry measures the progressive fallback: the five nearest eligible
-  comparable sales on the same extension first, then segment anchors from the most specific to
+  comparable sales on the same extension first (only sales within a fixed distance count as close
+  comparables), then segment anchors from the most specific to
   the broadest. It reports the share of names that receive a figure, the coverage of the stated
   range and the evidence step each figure came from.
 - Range: the stated range is where 80% of the reference sales fell (p10–p90 of a segment, or the

@@ -134,6 +134,9 @@ export function selectAnchor(anchors, { extension, extensionClass, nameType, sid
 // outside tests), on the same extension only. The distance is fixed: structure group, label
 // length, profile level. At least COMPARABLE_K comparables are needed.
 export const COMPARABLE_K = 5;
+// A sale counts as a close comparable only within this distance: a different structure group
+// uses the whole allowance, so such a sale must also match in length and profile.
+export const COMPARABLE_MAX_DISTANCE = 1;
 const LEVEL_INDEX = { limited: 0, modest: 1, moderate: 2, strong: 3 };
 const labelOf = d => String(d).toLowerCase().split('.')[0];
 export function comparableDistance(a, b) {
@@ -147,7 +150,8 @@ export function comparableProblem(c, { purpose, side, basis }) {
   return eligibilityProblem({ ...c, quantiles: null }, { purpose, side, basis });
 }
 export function selectComparables(comparables, target, { purpose, side, basis }) {
-  const ok = (comparables || []).filter(c => c.extension === target.extension && labelOf(c.domain) !== labelOf(target.domain) && !comparableProblem(c, { purpose, side, basis }));
+  const ok = (comparables || []).filter(c => c.extension === target.extension && labelOf(c.domain) !== labelOf(target.domain) && !comparableProblem(c, { purpose, side, basis })
+    && comparableDistance(target, c) <= COMPARABLE_MAX_DISTANCE);
   if (ok.length < COMPARABLE_K) return null;
   return ok.slice().sort((a, b) => comparableDistance(target, a) - comparableDistance(target, b) || a.domain.localeCompare(b.domain)).slice(0, COMPARABLE_K);
 }

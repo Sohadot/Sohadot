@@ -173,3 +173,10 @@ test('range width comes from the evidence spread, not from the fallback step', (
   assert.equal(exact.uncertainty.basisSales, 500); assert.equal(exact.uncertainty.spreadFactor, 30);
   assert.match(exact.uncertainty.statement, /has not been measured/);
 });
+
+test('distant sales are not presented as close comparables', () => {
+  const far = i => ({ domain: `averyveryverylongname${i}.com`, extension: 'com', name_type: 'acronym', profile_level: 'limited', price_usd: 100 + i,
+    market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
+  const r = indicativeEstimate({ ...base({ domain: 'target.com' }), comparables: [0, 1, 2, 3, 4, 5].map(far) }, [SYN()], T);
+  assert.notEqual(r.evidenceLevel.step, 1); assert.equal(r.evidenceLevel.specific, false);
+});
