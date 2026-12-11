@@ -125,9 +125,10 @@ function score(train, test, opts) {
 // A gross or net run uses only that basis; a reported-basis run uses every completed sale.
 export const basisMatches = (recordBasis, basis) => basis === 'completed_sale_reported' ? COMPLETED_BASES.has(recordBasis) : recordBasis === basis;
 
-// Evidence strength of a sale record: a sale corroborated by an independent source (registry,
-// marketplace report or regulatory filing), or one reported only by a party to it.
-export const EVIDENCE_STRENGTHS = ['corroborated', 'self_reported'];
+// Evidence strength of a sale record: corroborated by a source independent of the parties;
+// documentary disclosure by a party (for example a regulatory filing); or self-reported by a
+// party without a document (for example a post).
+export const EVIDENCE_STRENGTHS = ['corroborated', 'documentary_disclosure', 'self_reported'];
 
 // Summary per group (segment used, or evidence strength), so unmeasured groups are named.
 function summariseBy(rows, keyOf) {

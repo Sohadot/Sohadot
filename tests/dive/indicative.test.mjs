@@ -121,3 +121,12 @@ test('production config ships no anchors, no synthetic data and a closed gate', 
   assert.equal(cfg.release_authorized, false);
   assert.ok(cfg.anchors.every(a => !a.synthetic && a.rights?.production_calibration === true && a.rights?.public_display === true));
 });
+
+test('a reported-basis estimate is labelled as a reported transaction amount, separately from scenario labels', () => {
+  const rep = SYN({ id: 'reported', market_side: 'mixed', price_basis: 'completed_sale_reported' });
+  const r = indicativeEstimate(base(), [rep], { ...T, side: 'mixed', basis: 'completed_sale_reported' });
+  assert.equal(r.state, 'indicative');
+  assert.match(r.marketLabel, /^reported transaction amount reference/);
+  assert.ok(r.assumptions.some(a => /gross or net not stated/.test(a)));
+  assert.equal(indicativeEstimate(base(), [rep], { ...T, side: 'mixed' }).state, 'no_anchor', 'a gross request never uses a reported-basis anchor');
+});

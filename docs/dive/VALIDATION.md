@@ -228,8 +228,11 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   including those whose source does not say gross or net, and says that the amounts may mix both.
   Published anchors still require a stated gross or net basis.
 - Breakdowns: results are also reported per segment used and per evidence strength
-  (`corroborated` or `self_reported`), so unmeasured segments are named and a reporting bias
-  between self-reported and corroborated sales can be seen.
+  (`corroborated` by a source independent of the parties, `documentary_disclosure` by a party, for
+  example in a regulatory filing, or `self_reported` without a document), so unmeasured segments
+  are named and a reporting bias between kinds of evidence can be seen.
+- A reported-basis estimate is labelled "reported transaction amount reference", separately from
+  the end-user, wholesale and mixed scenario labels.
 - Below 10 held-out estimates the error is reported as not measured, never as zero; this applies
   to every breakdown as well.
 - Per-record rows are written privately (owner-only file); only aggregates are printed.

@@ -100,13 +100,13 @@ test('repeated sales of a name and sales from one disclosure are held out togeth
 test('reported-basis runs use every completed sale; gross runs stay exact; groups are named', () => {
   const recs = synthetic(40, { informative: true }).map((r, i) => ({ ...r,
     price_basis: ['completed_sale_gross', 'completed_sale_net', 'completed_sale_reported'][i % 3],
-    evidence_strength: i % 2 ? 'self_reported' : 'corroborated' }));
+    evidence_strength: ['corroborated', 'documentary_disclosure', 'self_reported'][i % 3 === 0 ? 0 : i % 2 ? 2 : 1] }));
   const reported = validateIndicative(recs, { mode: 'test', basis: 'completed_sale_reported' });
   const gross = validateIndicative(recs, { mode: 'test', basis: 'completed_sale_gross' });
   assert.equal(reported.records.usable, 40);
   assert.equal(gross.records.usable + gross.records.outsideThisRun, 40);
   assert.ok(reported.summary.estimated > gross.summary.estimated, 'gross anchors use gross sales only');
-  assert.deepEqual(reported.byEvidenceStrength.map(x => x.key).sort(), ['corroborated', 'self_reported']);
+  assert.deepEqual(reported.byEvidenceStrength.map(x => x.key).sort(), ['corroborated', 'documentary_disclosure', 'self_reported']);
   assert.ok(reported.bySegment.every(x => x.measurable || /not measured, not zero/.test(x.reason)));
   assert.match(recordProblem({ ...recs[0], evidence_strength: 'rumour' }, { mode: 'test' }), /unknown evidence strength/);
 });
