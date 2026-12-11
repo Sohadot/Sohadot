@@ -116,6 +116,9 @@ export function selectAnchor(anchors, { extension, extensionClass, nameType, sid
     ['extension', d => d.segment?.extension === extension && !typed(d)],
     ['extension class and name type', d => !d.segment?.extension && d.segment?.extension_class === extensionClass && typed(d) && typeOk(d)],
     ['extension class', d => !d.segment?.extension && d.segment?.extension_class === extensionClass && !typed(d)],
+    // Only a source that itself publishes a whole-market distribution; never built here by
+    // carrying sales of one extension over to another.
+    ['whole-market reference', d => d.segment?.market === true],
   ];
   const eligible = anchors.filter(d => usable(d) && !eligibilityProblem(d, { purpose, side, basis }));
   for (let level = 0; level < steps.length; level++) {
@@ -126,8 +129,31 @@ export function selectAnchor(anchors, { extension, extensionClass, nameType, sid
   return null;
 }
 
+// Nearest comparable sales (first fallback step). Comparables are individual completed sales with
+// the same eligibility rules as anchors (purpose rights, basis, market side, no synthetic data
+// outside tests), on the same extension only. The distance is fixed: structure group, label
+// length, profile level. At least COMPARABLE_K comparables are needed.
+export const COMPARABLE_K = 5;
+const LEVEL_INDEX = { limited: 0, modest: 1, moderate: 2, strong: 3 };
+const labelOf = d => String(d).toLowerCase().split('.')[0];
+export function comparableDistance(a, b) {
+  return (STRUCTURE_GROUP[a.name_type] === STRUCTURE_GROUP[b.name_type] ? 0 : 1)
+    + Math.abs(labelOf(a.domain).length - labelOf(b.domain).length) / 5
+    + (a.extension === b.extension ? 0 : 1)
+    + Math.abs((LEVEL_INDEX[a.profile_level] ?? 1.5) - (LEVEL_INDEX[b.profile_level] ?? 1.5)) / 3;
+}
+export function comparableProblem(c, { purpose, side, basis }) {
+  if (!c || !(c.price_usd > 0) || !c.domain || !c.extension || !c.rights || typeof c.rights !== 'object') return 'not a usable comparable';
+  return eligibilityProblem({ ...c, quantiles: null }, { purpose, side, basis });
+}
+export function selectComparables(comparables, target, { purpose, side, basis }) {
+  const ok = (comparables || []).filter(c => c.extension === target.extension && labelOf(c.domain) !== labelOf(target.domain) && !comparableProblem(c, { purpose, side, basis }));
+  if (ok.length < COMPARABLE_K) return null;
+  return ok.slice().sort((a, b) => comparableDistance(target, a) - comparableDistance(target, b) || a.domain.localeCompare(b.domain)).slice(0, COMPARABLE_K);
+}
+
 // Profile level: the existing intrinsic level, which already counts each characteristic once.
-export function indicativeEstimate({ identity, lexicalStatus, extensionClass, profileLevel, dimensions, context = {} }, anchors = [], { side = 'retail', purpose = 'release', basis = 'completed_sale_gross' } = {}) {
+export function indicativeEstimate({ identity, lexicalStatus, extensionClass, profileLevel, dimensions, context = {}, domain = null, comparables = null }, anchors = [], { side = 'retail', purpose = 'release', basis = 'completed_sale_gross' } = {}) {
   if (!PURPOSES.includes(purpose)) throw new Error(`unknown purpose ${purpose}`);
   if (!['retail', 'wholesale', 'mixed'].includes(side)) throw new Error(`unknown side ${side}`);
   const remediation = [
@@ -135,6 +161,9 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
     'Or approve an evidence package of completed sales with calibration rights for this extension and name type.',
     'Then test the position mapping on independent completed sales before release.',
   ];
+  // Step 1: nearest comparable sales on the same extension, when enough eligible ones exist.
+  const near = domain ? selectComparables(comparables, { domain, extension: identity.suffix, name_type: lexicalStatus, profile_level: profileLevel }, { purpose, side, basis }) : null;
+  if (near) return comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context });
   const sel = selectAnchor(anchors || [], { extension: identity.suffix, extensionClass, nameType: lexicalStatus, side, purpose, basis });
   const setAside = (anchors || []).map(d => ({ id: d?.id ?? null, problem: anchorProblem(d) || eligibilityProblem(d, { purpose, side, basis }) })).filter(x => x.problem);
   if (!sel) {
@@ -157,6 +186,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
         marketLabel: basis === 'completed_sale_reported' ? 'reported transaction amount reference: the amounts are as reported, without a stated gross or net basis' : mixed ? 'mixed reference: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'end-user retail reference' : 'wholesale reference',
     released: false,
     releasable: purpose === 'release',
+    evidenceLevel: { step: sel.level + 2, label: sel.label, scope: d.segment?.market === true ? 'whole-market reference' : 'segment reference', specific: false },
     anchor: { id: d.id, source: d.source, source_url: d.source_url || null, period: d.period, n: d.n, sample: d.sample, price_basis: d.price_basis, market_side: d.market_side, rights: d.rights, synthetic: !!d.synthetic, segment: sel.label, fallbackLevel: sel.level },
     setAside,
     contextSignals: contextSignals(context),
@@ -168,6 +198,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
       ...(mixed ? ['This is a mixed-market figure: the source does not separate investor (wholesale) from end-user (retail) prices, so it is not a wholesale or retail estimate.'] : []),
       `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
       sel.level ? `No anchor exists for the exact segment; the broader segment "${sel.label}" is used and the range is widened.` : `Anchor segment: ${sel.label}.`,
+      `This is a ${d.segment?.market === true ? 'whole-market' : 'segment'} reference for names of this kind, not a valuation specific to this name.`,
       'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
     ],
     limitations: [
@@ -178,6 +209,36 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
     remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
   };
 }
+
+// Estimate from the nearest comparable sales: central value is their median, the range spans them.
+// No profile position is applied: the comparables are already chosen by structure and profile.
+function comparableEstimate(near, { side, purpose, basis, profileLevel, dimensions, context }) {
+  const prices = near.map(c => c.price_usd).sort((a, b) => a - b);
+  const mixed = side === 'mixed';
+  return {
+    state: 'indicative', method: INDICATIVE_METHOD, side, purpose, basis,
+    central: roundSig(quantileOf(prices, 0.5)), low: roundSig(prices[0]), high: roundSig(prices[prices.length - 1]),
+    marketLabel: basis === 'completed_sale_reported' ? 'reported transaction amount reference: the amounts are as reported, without a stated gross or net basis' : mixed ? 'mixed reference: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'end-user retail reference' : 'wholesale reference',
+    released: false, releasable: purpose === 'release',
+    evidenceLevel: { step: 1, label: 'nearest comparable sales', scope: 'comparables chosen for this name', specific: true },
+    comparables: near.map(c => ({ domain: c.domain, price_usd: c.price_usd, event_date: c.event_date ?? null, source: c.source ?? null, source_url: c.source_url ?? null, distance: null })),
+    anchor: null, setAside: [],
+    contextSignals: contextSignals(context),
+    drivers: (dimensions || []).map(x => ({ characteristic: x.label, rating: x.rating, basis: x.basis })),
+    position: `${profileLevel} profile: median and span of the ${near.length} nearest eligible comparable sales on this extension`,
+    assumptions: [
+      `Comparables are the ${near.length} eligible completed sales on this extension closest in structure, label length and assessed profile; the distance is fixed in advance, not tuned.`,
+      `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
+      'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
+    ],
+    limitations: [
+      'An indicative value from a small set of comparable sales; each sale reflects its own buyer, timing and channel, so a sale of this name can fall outside the span.',
+      'Asking prices, offers and third-party appraisals are not sales and are not used.',
+    ],
+    remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
+  };
+}
+const quantileOf = (sorted, p) => { const h = (sorted.length - 1) * p, lo = Math.floor(h), hi = Math.ceil(h); return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo); };
 
 // Contextual signals, reported with what they could plausibly indicate. None is applied.
 export function contextSignals({ registrationAgeYears = null, otherExtensionsRegistered = null, otherExtensionsChecked = null, developmentStage = null } = {}) {

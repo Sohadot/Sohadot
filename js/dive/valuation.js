@@ -106,7 +106,8 @@ export function indicativeView(est, cfg) {
   const gateOpen = !!cfg?.release_authorized && cfg?.validation_status === 'ACCEPTED';
   if (est.state !== 'indicative') return { ...est, released: false };
   if (gateOpen && est.purpose === 'release') return { ...est, released: true };
-  const { central, low, high, sensitivity, ...rest } = est;
+  // Comparable sales carry prices, so they are removed with the figure.
+  const { central, low, high, sensitivity, comparables, ...rest } = est;
   return { ...rest, state: 'withheld', released: false,
     reason: est.purpose === 'release' ? 'An eligible anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'Computed for private use only.' };
 }
@@ -147,7 +148,8 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
         otherExtensionsChecked: xs && xs.checked ? xs.checked : null,
         developmentStage: development?.stage || null,
       };
-      const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions, context };
+      const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions, context,
+        domain: identity.registrable?.ascii || null, comparables: cfg.comparables || [] };
       return { method: cfg.method_version, gate: cfg.release_gate,
         retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail', purpose: 'release' }), cfg),
         wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale', purpose: 'release' }), cfg),

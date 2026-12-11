@@ -13,7 +13,8 @@
 // refused, synthetic records are accepted only in test mode, and below a minimum number of
 // held-out estimates the error is reported as not measurable, never as zero.
 
-import { indicativeEstimate, PURPOSES, COMPLETED_BASES } from './indicative.js';
+import { indicativeEstimate, PURPOSES, COMPLETED_BASES, comparableDistance, COMPARABLE_K } from './indicative.js';
+export { comparableDistance };
 
 export const VALIDATION_METHOD = 'segment-anchor-holdout/1';
 export const MIN_ANCHOR_SALES = 10; // sales needed to publish quantiles for a segment
@@ -237,17 +238,10 @@ export function validateIndicative(records, { mode = 'private_validation', side 
 //   segment_median: p50 of the segment anchor the estimator selects.
 //   segment_profile_position: the estimator's central value (profile position in the anchor).
 //   nearest_comparables_k5: median of the 5 training sales closest in structure, label length,
-//     extension and profile level (distance fixed below; at least 5 training sales required).
-export const COMPARE_METHODS = ['global_median', 'segment_median', 'segment_profile_position', 'nearest_comparables_k5'];
-const LEVEL_INDEX = { limited: 0, modest: 1, moderate: 2, strong: 3 };
-const labelOf = d => String(d).toLowerCase().split('.')[0];
-export function comparableDistance(a, b) {
-  return (STRUCTURE_GROUP[a.name_type] === STRUCTURE_GROUP[b.name_type] ? 0 : 1)
-    + Math.abs(labelOf(a.domain).length - labelOf(b.domain).length) / 5
-    + (a.extension === b.extension ? 0 : 1)
-    + Math.abs((LEVEL_INDEX[a.profile_level] ?? 1.5) - (LEVEL_INDEX[b.profile_level] ?? 1.5)) / 3;
-}
-
+//     extension and profile level (distance fixed in indicative.js; at least 5 training sales).
+//   progressive_fallback: the estimator with comparables first (same extension, 5 nearest), then
+//     segment anchors from the most specific to the broadest; its range coverage is also reported.
+export const COMPARE_METHODS = ['global_median', 'segment_median', 'segment_profile_position', 'nearest_comparables_k5', 'progressive_fallback'];
 export function compareMethods(records, { mode = 'private_validation', side = 'retail', basis = 'completed_sale_gross' } = {}) {
   const purpose = mode === 'test' ? 'test' : 'private_validation';
   const usable = (records || []).filter(r => !recordProblem(r, { mode }) && r.market_side === side && basisMatches(r.price_basis, basis));
@@ -255,6 +249,7 @@ export function compareMethods(records, { mode = 'private_validation', side = 'r
   const ids = [...new Set(usable.map(r => g.get(r)))];
   const opts = { mode, side, basis, purpose };
   const errs = Object.fromEntries(COMPARE_METHODS.map(m => [m, []])); // per record: error or null
+  const prog = { inRange: 0, estimated: 0, steps: {} };
   for (const id of ids) {
     const train = usable.filter(r => g.get(r) !== id), test = usable.filter(r => g.get(r) === id);
     const anchors = buildAnchors(train, opts);
@@ -262,9 +257,15 @@ export function compareMethods(records, { mode = 'private_validation', side = 'r
     for (const r of test) {
       const est = indicativeEstimate(inputOf(r), anchors, { side, purpose, basis });
       const seg = est.state === 'indicative' ? anchors.find(a => a.id === est.anchor.id) : null;
-      const near = train.length >= 5 ? median(train.slice().sort((a, b) => comparableDistance(r, a) - comparableDistance(r, b)).slice(0, 5).map(x => x.price_usd)) : null;
+      const near = train.length >= COMPARABLE_K ? median(train.slice().sort((a, b) => comparableDistance(r, a) - comparableDistance(r, b)).slice(0, COMPARABLE_K).map(x => x.price_usd)) : null;
+      const pf = indicativeEstimate({ ...inputOf(r), domain: r.domain, comparables: train }, anchors, { side, purpose, basis });
+      if (pf.state === 'indicative') {
+        prog.estimated++; if (r.price_usd >= pf.low && r.price_usd <= pf.high) prog.inRange++;
+        prog.steps[pf.evidenceLevel.label] = (prog.steps[pf.evidenceLevel.label] || 0) + 1;
+      } else prog.steps['no basis (abstained)'] = (prog.steps['no basis (abstained)'] || 0) + 1;
       const v = { global_median: all.length ? median(all) : null, segment_median: seg ? seg.quantiles.p50 : null,
-        segment_profile_position: seg ? est.central : null, nearest_comparables_k5: near };
+        segment_profile_position: seg ? est.central : null, nearest_comparables_k5: near,
+        progressive_fallback: pf.state === 'indicative' ? pf.central : null };
       for (const m of COMPARE_METHODS) errs[m].push(v[m] ? err(v[m], r.price_usd) : null);
     }
   }
@@ -279,6 +280,8 @@ export function compareMethods(records, { mode = 'private_validation', side = 'r
       withinFactor2: +(e.filter(x => x <= Math.log10(2)).length / e.length).toFixed(3),
       ...(m === 'global_median' ? {} : { versusGlobalMedian: { wins, losses, signTestP: +signTestOneSided(wins, wins + losses).toFixed(4) } }) };
   });
-  return { method: 'grouped-method-comparison/1', side, basis, records: usable.length, holdoutGroups: ids.length, methods,
+  const progressive = { estimated: prog.estimated, heldOut: usable.length, coverageShare: usable.length ? +(prog.estimated / usable.length).toFixed(3) : null,
+    rangeCoverage: prog.estimated >= MIN_HOLDOUT ? +(prog.inRange / prog.estimated).toFixed(3) : 'not measured, not zero', byEvidenceStep: prog.steps };
+  return { method: 'grouped-method-comparison/1', side, basis, records: usable.length, holdoutGroups: ids.length, methods, progressive,
     note: 'Methods fixed in advance; a comparison, not a selection. Small samples: differences below about 0.1 log10 or with sign-test p >= 0.05 are not evidence of a better method.' };
 }

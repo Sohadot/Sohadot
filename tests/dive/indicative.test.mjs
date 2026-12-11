@@ -130,3 +130,36 @@ test('a reported-basis estimate is labelled as a reported transaction amount, se
   assert.ok(r.assumptions.some(a => /gross or net not stated/.test(a)));
   assert.equal(indicativeEstimate(base(), [rep], { ...T, side: 'mixed' }).state, 'no_anchor', 'a gross request never uses a reported-basis anchor');
 });
+
+test('progressive fallback: comparables first, then segments; each step is reported and generic references are not called specific', async () => {
+  const { COMPARABLE_K } = await import('../../js/dive/indicative.js');
+  const comp = (i, over = {}) => ({ domain: `name${i}.com`, extension: 'com', name_type: 'compound', profile_level: 'moderate', price_usd: 1000 * (i + 1),
+    market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {}, ...over });
+  const target = base({ domain: 'target.com' });
+  const near = indicativeEstimate({ ...target, comparables: Array.from({ length: COMPARABLE_K }, (_, i) => comp(i)) }, [SYN()], T);
+  assert.equal(near.evidenceLevel.step, 1); assert.equal(near.evidenceLevel.specific, true);
+  assert.equal(near.low, 1000); assert.equal(near.high, 5000); assert.equal(near.central, 3000);
+  // Too few, other-extension or ineligible comparables fall through to the segment anchor.
+  for (const cs of [Array.from({ length: COMPARABLE_K - 1 }, (_, i) => comp(i)),
+                    Array.from({ length: COMPARABLE_K }, (_, i) => comp(i, { extension: 'net', domain: `n${i}.net` })),
+                    Array.from({ length: COMPARABLE_K }, (_, i) => comp(i, { synthetic: false }))]) {
+    const r = indicativeEstimate({ ...target, comparables: cs }, [SYN()], T);
+    assert.ok(r.evidenceLevel.step >= 2); assert.equal(r.evidenceLevel.label, 'extension'); assert.equal(r.evidenceLevel.specific, false);
+    assert.ok(r.assumptions.some(a => /not a valuation specific to this name/.test(a)));
+  }
+  // A whole-market reference is used only when a source publishes one, after every segment step.
+  const market = SYN({ id: 'market', segment: { market: true } });
+  const other = base({ identity: { suffix: 'xyz' }, extensionClass: 'new_gtld' });
+  const m = indicativeEstimate(other, [market], T);
+  assert.equal(m.evidenceLevel.scope, 'whole-market reference');
+  assert.equal(indicativeEstimate(other, [SYN()], T).state, 'no_anchor', 'a .com anchor is never carried to another extension');
+});
+
+test('a withheld estimate drops comparable prices with the figure', () => {
+  const comp = i => ({ domain: `c${i}.com`, extension: 'com', name_type: 'compound', profile_level: 'moderate', price_usd: 900 + i,
+    market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
+  const est = indicativeEstimate({ ...base({ domain: 'target.com' }), comparables: [0, 1, 2, 3, 4].map(comp) }, [], T);
+  const view = indicativeView(est, { release_authorized: false, validation_status: 'NOT_STARTED' });
+  assert.equal(view.state, 'withheld'); assert.equal(view.comparables, undefined); assert.equal(view.central, undefined);
+  assert.ok(!JSON.stringify(view).includes('900'));
+});

@@ -240,7 +240,12 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   median of the 5 nearest training sales (structure, label length, extension and profile level;
   the distance is fixed in code). Each is compared with the plain median record by record. This
   measures methods; it does not select one. Choosing a method from it would need a separate,
-  untouched test.
+  untouched test. A fifth entry measures the progressive fallback: the five nearest eligible
+  comparable sales on the same extension first, then segment anchors from the most specific to
+  the broadest. It reports the share of names that receive a figure, the coverage of the stated
+  range and the evidence step each figure came from. A fifth entry measures the progressive fallback (nearest comparable sales on the
+  same extension first, then segment anchors from the most specific to the broadest) and reports
+  how many sales each step estimated and the share of held-out sales inside its range.
 - Per-record rows are written privately (owner-only file); only aggregates are printed.
 - The synthetic tests (`tests/dive/indicative-validation.test.mjs`) show that the harness measures,
   refuses and abstains as specified. They say nothing about market accuracy.
