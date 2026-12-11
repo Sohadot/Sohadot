@@ -351,6 +351,23 @@ function indicativeLine(ind) {
   return 'Not available yet: no cleared price distribution exists for names like this one.';
 }
 
+function renderIndicativeEvidence(r) {
+  if (!r.released) return '';
+  const source = x => { const u = safeUrl(x.source_url); const name = esc(x.source || 'Source'); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${name}</a>` : name; };
+  const sale = x => `<strong>${esc(x.domain)}</strong> · ${esc(x.amount)} ${esc(x.currency)} · ${esc(x.date || 'date unknown')} · ${esc(x.date_precision || 'date precision unspecified')} · ${esc(x.venue || 'venue not stated')} · ${source(x)}${x.evidence ? ' · ' + esc(x.evidence) : ''}`;
+  const history = r.saleHistory;
+  return `
+    ${r.evidenceLevel ? `<p class="dv-src">Basis: ${esc(r.evidenceLevel.label)} · ${esc(r.evidenceLevel.scope)}</p>` : ''}
+    ${r.uncertainty?.statement ? `<p class="dv-src">${esc(r.uncertainty.statement)}</p>` : ''}
+    ${r.anchor ? `<p class="dv-src">Reference: ${source(r.anchor)} · ${esc(r.anchor.period || 'period unspecified')}</p>` : ''}
+    ${r.comparables?.length ? '<h4>Comparable completed sales</h4>' + list(r.comparables, x => `<strong>${esc(x.domain)}</strong> · ${esc(x.price_usd)} USD · ${esc(x.event_date || 'date unknown')} · ${source(x)}`) : ''}
+    ${history?.exactDomain?.length ? '<h4>Historical sales of this exact domain</h4>' + list(history.exactDomain, sale) : ''}
+    ${history?.sameLabelOtherExtensions?.length ? '<h4>Same label on other extensions (different assets)</h4>' + list(history.sameLabelOtherExtensions, sale) : ''}
+    ${history?.note ? `<p class="dv-src">${esc(history.note)}</p>` : ''}
+    ${r.divergence ? `<p class="dv-src">${esc(r.divergence)}</p>` : ''}
+    ${r.sensitivity ? `<p class="dv-src">Profile sensitivity: ${esc(r.sensitivity.oneLevelLower ?? 'not applicable')} / ${esc(r.sensitivity.oneLevelHigher ?? 'not applicable')} USD (one level lower / higher).</p>` : ''}`;
+}
+
 function renderIndicative(ind) {
   if (!ind) return '';
   const r = [ind.retail, ind.wholesale, ind.mixed].find(x => x?.released) || ind.retail;
@@ -360,6 +377,7 @@ function renderIndicative(ind) {
       <div class="vb-sub">${esc(ind.gate)}</div>
       ${r.reason ? `<p class="dv-src">${esc(r.reason)}</p>` : ''}
       ${!r.released && r.remediation?.length ? `<p class="dv-src"><strong>What is needed:</strong></p>${list(r.remediation, esc)}` : ''}
+      ${renderIndicativeEvidence(r)}
       ${r.released ? `${list(r.assumptions, esc)}${list(r.limitations, esc)}${list(r.contextSignals || [], c => `<strong>${esc(c.signal)}</strong>: ${esc(c.observation)} <span class="dv-src">${esc(c.couldIndicate)} ${esc(c.why)}</span>`)}` : ''}
     </div>`;
 }
