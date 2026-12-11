@@ -382,6 +382,8 @@ test('a compound mixing a low- and a high-confidence register keeps each segment
       assert.equal(r.lexical.register.segment, high, n);
       assert.match(r.lexical.register.basis, new RegExp(`segment "${high}"`), n);
       assert.ok(hasStatedRegister(r.lexical.register), n);
+      // Require a positive Science link as well as order invariance; two empty arrays must not pass.
+      assert.ok(r.semantic.industries.some(i => i.id === 'science' && i.strength === 'related'), `${n}: stated scientific register retains Science`);
       // The low-confidence segment contributes no industry link.
       assert.ok(!r.semantic.industries.some(i => i.id === 'health'), `${n}: no Health link from "${low}"`);
       assert.ok(!r.semantic.industries.some(i => i.evidence.some(x => x.via.includes(`segment "${low}"`))), `${n}: no evidence cites "${low}"`);
