@@ -259,6 +259,7 @@ function renderValuation(r) {
   return `<div class="estimate-notice disclaimer"><p><strong>${esc(DISCLOSURE.experimental)}</strong></p></div>
     <p class="dv-note">${esc(v.note)}</p>
     <div class="value-grid dv-dims">${cards}</div>
+    ${renderIndicative(v.indicative)}
     ${v.crossTldNote ? `<p class="dv-src">${esc(v.crossTldNote)}</p>` : ''}`;
 }
 
@@ -339,15 +340,66 @@ function renderConfidence(r) {
 const yearOf = c => c.year || (c.sale_date ? String(c.sale_date).slice(0, 4) : null);
 const ov = (title, body, k = null) => `<div class="dv-ov-block"><h3 class="dv-ov-h">${esc(title)}${k ? ` ${kind(k)}` : ''}</h3>${body}</div>`;
 
+// The indicative value stays a reported state until its release gate opens; no figure is
+// rendered while it is withheld.
+function indicativeLine(ind) {
+  if (!ind?.retail) return 'Not applicable';
+  const sides = [ind.retail, ind.wholesale, ind.mixed].filter(Boolean);
+  const shown = sides.find(x => x.released);
+  if (shown) return `About $${shown.central.toLocaleString('en-US')} (range $${shown.low.toLocaleString('en-US')} – $${shown.high.toLocaleString('en-US')}), ${shown.marketLabel}; an indicative value, not an offer, a certified valuation or a guaranteed price`;
+  if (sides.some(x => x.state === 'withheld')) return 'Not released: the method has not yet passed independent validation.';
+  return 'Not available yet: no cleared price distribution exists for names like this one.';
+}
+
+const saleSource = x => { const u = safeUrl(x.source_url); const name = esc(x.source || 'Source'); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${name}</a>` : name; };
+const saleLine = x => `<strong>${esc(x.domain)}</strong> · ${esc(x.amount)} ${esc(x.currency)} · ${esc(x.date || 'date unknown')} · ${esc(x.date_precision || 'date precision unspecified')} · ${esc(x.venue || 'venue not stated')} · ${saleSource(x)}${x.evidence ? ' · ' + esc(x.evidence) : ''}`;
+// Documented past sales: facts shown as reported, separate from any estimate.
+function renderSaleHistory(history) {
+  if (!history?.exactDomain?.length && !history?.sameLabelOtherExtensions?.length) return '';
+  return `${history.exactDomain?.length ? '<h4>Historical sales of this exact domain</h4>' + list(history.exactDomain, saleLine) : ''}
+    ${history.sameLabelOtherExtensions?.length ? '<h4>Same label on other extensions (different assets)</h4>' + list(history.sameLabelOtherExtensions, saleLine) : ''}
+    ${history.note ? `<p class="dv-src">${esc(history.note)}</p>` : ''}`;
+}
+
+function renderIndicativeEvidence(r) {
+  if (!r.released) return '';
+  const source = x => { const u = safeUrl(x.source_url); const name = esc(x.source || 'Source'); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${name}</a>` : name; };
+  const history = r.saleHistory;
+  return `
+    ${r.evidenceLevel ? `<p class="dv-src">Basis: ${esc(r.evidenceLevel.label)} · ${esc(r.evidenceLevel.scope)}</p>` : ''}
+    ${r.uncertainty?.statement ? `<p class="dv-src">${esc(r.uncertainty.statement)}</p>` : ''}
+    ${r.anchor ? `<p class="dv-src">Reference: ${source(r.anchor)} · ${esc(r.anchor.period || 'period unspecified')}</p>` : ''}
+    ${r.comparables?.length ? '<h4>Comparable completed sales</h4>' + list(r.comparables, x => `<strong>${esc(x.domain)}</strong> · ${esc(x.price_usd)} USD · ${esc(x.event_date || 'date unknown')} · ${source(x)}`) : ''}
+    ${renderSaleHistory(history)}
+    ${r.divergence ? `<p class="dv-src">${esc(r.divergence)}</p>` : ''}
+    ${r.sensitivity ? `<p class="dv-src">Profile sensitivity: ${esc(r.sensitivity.oneLevelLower ?? 'not applicable')} / ${esc(r.sensitivity.oneLevelHigher ?? 'not applicable')} USD (one level lower / higher).</p>` : ''}`;
+}
+
+export function renderIndicative(ind) {
+  if (!ind) return '';
+  const r = [ind.retail, ind.wholesale, ind.mixed].find(x => x?.released) || ind.retail;
+  return `<div class="value-box dv-dim dv-dim-indicative">
+      <div class="vb-label">Indicative value (prototype)</div><div>${kind(r.released ? 'interpretation' : 'insufficient')}</div>
+      <div class="dv-dim-sum">${esc(indicativeLine(ind))}</div>
+      <div class="vb-sub">${esc(ind.gate)}</div>
+      ${r.reason ? `<p class="dv-src">${esc(r.reason)}</p>` : ''}
+      ${!r.released && r.remediation?.length ? `<p class="dv-src"><strong>What is needed:</strong></p>${list(r.remediation, esc)}` : ''}
+      ${renderIndicativeEvidence(r)}
+      ${!r.released ? renderSaleHistory(r.saleHistory) : ''}
+      ${r.released ? `${list(r.assumptions, esc)}${list(r.limitations, esc)}${list(r.contextSignals || [], c => `<strong>${esc(c.signal)}</strong>: ${esc(c.observation)} <span class="dv-src">${esc(c.couldIndicate)} ${esc(c.why)}</span>`)}` : ''}
+    </div>`;
+}
+
 function overviewValue(r) {
   const dims = Object.fromEntries(r.valuation.dimensions.map(d => [d.id, d]));
   const retail = dims.retail, wholesale = dims.wholesale;
   const priced = [retail, wholesale].find(d => d?.state === 'estimated');
   const price = priced
     ? `<p class="dv-ov-value">${esc(priced.summary)}</p><p class="dv-src">${esc(priced.title)} · method ${esc(priced.method)} · ${esc(priced.n)} calibration transactions</p>`
-    : `<p class="dv-ov-value">${kind('insufficient')} No market price is stated</p><p class="dv-src">Validated sales evidence for this kind of name is not yet sufficient, so no figure is shown rather than an unsupported one.</p>`;
+    : `<p class="dv-ov-value">${kind('insufficient')} No price figure is stated</p><p class="dv-src">Validated sales evidence for this kind of name is not yet sufficient, so no figure is shown rather than an unsupported one.</p>`;
   return ov('Value', `${price}
     <dl class="dv-dl dv-ov-dl">
+      <dt>Indicative value</dt><dd>${esc(indicativeLine(r.valuation.indicative))}</dd>
       <dt>Intrinsic profile</dt><dd>${esc(dims.intrinsic?.summary || '—')}</dd>
       <dt>Development potential</dt><dd>${esc(dims.development?.summary || '—')}</dd>
       <dt>Liquidity</dt><dd>${words(r.liquidity.level)}</dd>

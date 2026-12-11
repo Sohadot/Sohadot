@@ -12,6 +12,7 @@
 
 import { scoringView } from './lexical.js';
 import { estimate } from './calibration.js';
+import { indicativeEstimate } from './indicative.js';
 
 export function intrinsicProfile(ctx) {
   const { identity, semantic } = ctx;
@@ -99,6 +100,24 @@ export function profileDimensions(identity, lexical, semantic) {
   ];
 }
 
+// Public view of the indicative estimate: figures are removed unless the release gate is open and
+// the estimate was computed for the "release" purpose (only release-eligible anchors).
+export function indicativeView(est, cfg) {
+  const gateOpen = !!cfg?.release_authorized && cfg?.validation_status === 'ACCEPTED';
+  if (gateOpen && est.purpose === 'release' && est.state === 'indicative') return { ...est, released: true };
+  // Comparable sales, past sales of the name and the model basis carry prices, so they are removed
+  // with the figure.
+  const { central, low, high, sensitivity, comparables, saleHistory, divergence, anchor, ...rest } = est;
+  const safeAnchor = anchor ? { id: anchor.id, source: anchor.source, period: anchor.period, n: anchor.n, segment: anchor.segment, fallbackLevel: anchor.fallbackLevel } : anchor;
+  // A documented past sale cleared for public display stays visible as a fact about the name even
+  // when no estimate is released: display rights are separate from calibration rights. Only the
+  // public (release) path keeps it; test and private records never reach a view.
+  const facts = est.purpose === 'release' && (saleHistory?.exactDomain?.length || saleHistory?.sameLabelOtherExtensions?.length) ? { saleHistory } : {};
+  if (est.state !== 'indicative') return { ...rest, ...facts, ...(anchor === undefined ? {} : { anchor: safeAnchor }), released: false };
+  return { ...rest, ...facts, anchor: safeAnchor, state: 'withheld', released: false,
+    reason: est.purpose === 'release' ? 'An eligible anchor exists, but the method has not passed independent validation and release has not been authorised.' : 'Computed for private use only.' };
+}
+
 export function multidimensionalValuation(ctx, calibrationConfig, activation) {
   const { identity, comparables, commercial, development, crossTld } = ctx;
   const intrinsic = intrinsicProfile(ctx);
@@ -125,6 +144,24 @@ export function multidimensionalValuation(ctx, calibrationConfig, activation) {
       { id: 'developed', title: 'Developed digital asset value', kind: 'evidence-gated', state: ['functional', 'developed', 'revenue'].includes(devStage) ? 'evidence_insufficient' : 'not_applicable', summary: ['functional', 'developed', 'revenue'].includes(devStage) ? 'A website responds, but traffic, users and revenue were not measured' : 'Not applicable: no evidence of development', definition: 'The value of a working site or business on the name. It requires evidence of actual development, usage or revenue.' },
     ],
     financial: fin,
+    indicative: (() => {
+      const cfg = calibrationConfig?.indicative;
+      if (identity.status === 'reserved' || !cfg) return null;
+      const xs = crossTld?.summary;
+      const context = {
+        registrationAgeYears: ctx.registration?.currentRegistrationAgeYears ?? null,
+        otherExtensionsRegistered: xs && xs.checked ? xs.registered : null,
+        otherExtensionsChecked: xs && xs.checked ? xs.checked : null,
+        developmentStage: development?.stage || null,
+      };
+      const input = { identity, lexicalStatus: scoringView(ctx.lexical).status, extensionClass: ctx.semantic.extensionFit.extensionClass, profileLevel: intrinsic.level, dimensions: intrinsic.dimensions, context,
+        domain: identity.registrable?.ascii || null, comparables: cfg.comparables || [], modelBases: cfg.model_bases || [], sales: cfg.exact_sales || [] };
+      return { method: cfg.method_version, gate: cfg.release_gate,
+        retail: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'retail', purpose: 'release' }), cfg),
+        wholesale: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'wholesale', purpose: 'release' }), cfg),
+        // A mixed-market source never stands in for a side: it is reported on its own, labelled.
+        mixed: indicativeView(indicativeEstimate(input, cfg.anchors, { side: 'mixed', purpose: 'release' }), cfg) };
+    })(),
     crossTldNote: crossTld ? 'Cross-TLD observations inform strategic indicators only; they do not change any monetary dimension.' : null,
   };
 }
