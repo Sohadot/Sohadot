@@ -30,6 +30,26 @@
   "anchors": [],
   "comparables": [],
   "model_bases": [],
-  "exact_sales": []
+  "exact_sales": [
+   {
+    "domain": "connect.com",
+    "amount": 10000000,
+    "currency": "USD",
+    "date": "2022-04",
+    "date_precision": "month",
+    "venue": "not stated",
+    "price_basis": "purchase of the domain name rights, as reported by the buyer",
+    "source": "SEC EDGAR: Form 10-K annual report for 2022, intangible assets note",
+    "source_url": "https://www.sec.gov/Archives/edgar/data/1404655/000095017023003077/hubs-20221231.htm",
+    "evidence": "documentary_disclosure",
+    "synthetic": false,
+    "rights": {
+     "public_display": true,
+     "production_calibration": false,
+     "private_validation": false
+    },
+    "use": "Shown as a documented fact about this name only. It is not a comparable, an anchor or a calibration input, and it does not set any estimate."
+   }
+  ]
  }
 }
