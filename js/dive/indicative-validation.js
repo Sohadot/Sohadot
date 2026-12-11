@@ -1,0 +1,180 @@
+// DIVE — Holdout validation of the indicative estimate.
+//
+// Measures, on completed sales the reviewer has approved for validation, how the indicative
+// estimate (indicative.js, unchanged) performs on sales it has not seen:
+//   - coverage: share of held-out prices inside the stated range;
+//   - error: median absolute log10 error of the central value (0.30 = a factor of 2);
+//   - abstention: share of held-out sales for which no eligible anchor exists;
+//   - baseline: the same error for the plain segment median (no profile position). If the profile
+//     position does not beat the median, the position mapping is not supported by the evidence;
+//   - sensitivity: the largest change of a central value when one training sale is removed.
+// Anchors are built from training sales only (segment quantiles; no coefficient is fitted), so a
+// held-out sale never informs its own estimate. Records without an explicit validation right are
+// refused, synthetic records are accepted only in test mode, and below a minimum number of
+// held-out estimates the error is reported as not measurable, never as zero.
+
+import { indicativeEstimate, PURPOSES } from './indicative.js';
+
+export const VALIDATION_METHOD = 'segment-anchor-holdout/1';
+export const MIN_ANCHOR_SALES = 10; // sales needed to publish quantiles for a segment
+export const MIN_HOLDOUT = 10; // held-out estimates needed before an error is reported
+
+const Q = [['p10', 0.1], ['p25', 0.25], ['p50', 0.5], ['p75', 0.75], ['p90', 0.9]];
+const STRUCTURE_GROUP = {
+  dictionary_word: 'word', rare_word: 'word', multilingual_word: 'word',
+  compound: 'phrase', geographic_compound: 'phrase', partial_compound: 'phrase', geographic: 'phrase',
+  invented_pronounceable: 'coined', personal_name: 'coined', recognised_mark: 'coined',
+  acronym: 'code', letter_string: 'code', numeric: 'code', alphanumeric: 'code', unpronounceable_string: 'code',
+};
+
+// Linear-interpolated empirical quantile of sorted values.
+export function quantile(sorted, p) {
+  if (!sorted.length) return null;
+  const h = (sorted.length - 1) * p;
+  const lo = Math.floor(h), hi = Math.ceil(h);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo);
+}
+
+// Why a record cannot be used for this mode, or null.
+export function recordProblem(r, { mode }) {
+  if (!r || typeof r !== 'object') return 'not a record';
+  if (!(typeof r.price_usd === 'number' && r.price_usd > 0)) return 'no positive USD price';
+  if (!/^\d{4}/.test(String(r.event_date || ''))) return 'no sale year';
+  if (!['retail', 'wholesale', 'mixed'].includes(r.market_side)) return 'market side missing';
+  if (r.price_basis !== 'completed_sale_gross' && r.price_basis !== 'completed_sale_net') return 'not a completed sale';
+  if (mode === 'test') return r.synthetic === true ? null : 'only synthetic records are used in test mode';
+  if (r.synthetic) return 'synthetic records are never evidence';
+  if (r.rights?.private_validation !== true) return 'no validation right recorded by the evidence reviewer';
+  return null;
+}
+
+// Segment anchors from training records: one per extension + structure group, per extension,
+// per extension class + group and per extension class, each with at least MIN_ANCHOR_SALES sales.
+export function buildAnchors(train, { mode, side, basis }) {
+  const groups = new Map();
+  const add = (key, segment, r) => {
+    if (!groups.has(key)) groups.set(key, { segment, prices: [], years: [] });
+    const g = groups.get(key); g.prices.push(r.price_usd); g.years.push(Number(String(r.event_date).slice(0, 4)));
+  };
+  for (const r of train) {
+    if (r.market_side !== side || r.price_basis !== basis) continue;
+    const grp = STRUCTURE_GROUP[r.name_type];
+    const types = Object.keys(STRUCTURE_GROUP).filter(t => STRUCTURE_GROUP[t] === grp);
+    add(`e:${r.extension}|g:${grp}`, { extension: r.extension, name_types: types }, r);
+    add(`e:${r.extension}`, { extension: r.extension }, r);
+    add(`c:${r.extension_class}|g:${grp}`, { extension_class: r.extension_class, name_types: types }, r);
+    add(`c:${r.extension_class}`, { extension_class: r.extension_class }, r);
+  }
+  const anchors = [];
+  for (const [key, g] of groups) {
+    if (g.prices.length < MIN_ANCHOR_SALES) continue;
+    const s = g.prices.slice().sort((a, b) => a - b);
+    const quantiles = Object.fromEntries(Q.map(([k, p]) => [k, quantile(s, p)]));
+    anchors.push({ id: `holdout-anchor:${key}`, source: 'training split', synthetic: mode === 'test', source_url: null,
+      rights: { private_validation: true, production_calibration: false, public_display: false },
+      price_basis: basis, market_side: side, segment: g.segment, n: s.length,
+      period: `${Math.min(...g.years)}–${Math.max(...g.years)}`, sample: { provenance: 'holdout training split' }, quantiles });
+  }
+  return anchors;
+}
+
+// P(X >= wins) for X ~ Binomial(n, 0.5): the chance of at least this many wins if the profile
+// position were no better than the median.
+export function signTestOneSided(wins, n) {
+  if (!n) return 1;
+  let p = 0, c = 1;
+  for (let k = 0; k <= n; k++) { if (k >= wins) p += c; c = c * (n - k) / (k + 1); }
+  return Math.min(1, p / 2 ** n);
+}
+
+const err = (est, actual) => Math.abs(Math.log10(est / actual));
+const median = xs => quantile(xs.slice().sort((a, b) => a - b), 0.5);
+const inputOf = r => ({ identity: { suffix: r.extension }, lexicalStatus: r.name_type, extensionClass: r.extension_class, profileLevel: r.profile_level, dimensions: [] });
+
+// Estimate every test record from anchors built on train; returns per-record rows (private).
+function score(train, test, opts) {
+  const anchors = buildAnchors(train, opts);
+  return test.map(r => {
+    const est = indicativeEstimate(inputOf(r), anchors, { side: opts.side, purpose: opts.purpose, basis: opts.basis });
+    if (est.state !== 'indicative') return { domain: r.domain, abstained: true };
+    const seg = anchors.find(a => a.id === est.anchor.id);
+    return { domain: r.domain, abstained: false, actual: r.price_usd, central: est.central, low: est.low, high: est.high,
+      inRange: r.price_usd >= est.low && r.price_usd <= est.high, error: err(est.central, r.price_usd),
+      baselineError: err(seg.quantiles.p50, r.price_usd), segment: est.anchor.segment, fallbackLevel: est.anchor.fallbackLevel };
+  });
+}
+
+function summarise(rows) {
+  const done = rows.filter(x => !x.abstained);
+  const out = { heldOut: rows.length, estimated: done.length, abstentionRate: rows.length ? +(1 - done.length / rows.length).toFixed(3) : null };
+  if (done.length < MIN_HOLDOUT) {
+    return { ...out, measurable: false, reason: `${done.length} held-out estimate(s); at least ${MIN_HOLDOUT} are needed before an error is reported. The error is not measured, not zero.` };
+  }
+  const e = done.map(x => x.error), b = done.map(x => x.baselineError);
+  const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
+  // Paired comparison with the segment median: wins and losses by record (ties dropped), an exact
+  // one-sided sign test, and a required improvement of at least 10% in mean absolute log error.
+  const wins = done.filter(x => x.error < x.baselineError).length;
+  const losses = done.filter(x => x.error > x.baselineError).length;
+  const p = signTestOneSided(wins, wins + losses);
+  const supported = p < 0.05 && mean(e) <= 0.9 * mean(b);
+  return { ...out, measurable: true,
+    coverage: +(done.filter(x => x.inRange).length / done.length).toFixed(3),
+    medianAbsLog10Error: +median(e).toFixed(3), meanAbsLog10Error: +mean(e).toFixed(3),
+    withinFactor2: +(e.filter(x => x <= Math.log10(2)).length / e.length).toFixed(3),
+    baselineMedianAbsLog10Error: +median(b).toFixed(3), baselineMeanAbsLog10Error: +mean(b).toFixed(3),
+    pairedWins: wins, pairedLosses: losses, signTestP: +p.toFixed(4),
+    profileBeatsMedian: supported,
+    profileVerdict: supported
+      ? 'The profile position improves on the plain segment median on held-out sales.'
+      : 'The profile position does not demonstrably improve on the plain segment median; the mapping is not supported by this evidence.' };
+}
+
+// records: [{ domain, price_usd, event_date, market_side, price_basis, rights, synthetic,
+//             extension, extension_class, name_type, profile_level }]
+// split: { kind: 'time', cutoffYear } (train strictly before the cutoff year) or { kind: 'leave_one_out' }.
+export function validateIndicative(records, { mode = 'private_validation', side = 'retail', basis = 'completed_sale_gross', split = { kind: 'leave_one_out' } } = {}) {
+  if (!['test', 'private_validation'].includes(mode)) throw new Error(`mode must be test or private_validation, not ${mode}`);
+  const purpose = mode === 'test' ? 'test' : 'private_validation';
+  if (!PURPOSES.includes(purpose)) throw new Error('unknown purpose');
+  const refused = [];
+  const usable = [];
+  for (const r of records || []) { const p = recordProblem(r, { mode }); if (p) refused.push({ domain: r?.domain ?? null, problem: p }); else usable.push(r); }
+  const opts = { mode, side, basis, purpose };
+  let rows;
+  if (split.kind === 'time') {
+    const year = r => Number(String(r.event_date).slice(0, 4));
+    rows = score(usable.filter(r => year(r) < split.cutoffYear), usable.filter(r => year(r) >= split.cutoffYear), opts);
+  } else if (split.kind === 'leave_one_out') {
+    rows = usable.flatMap((r, i) => score(usable.filter((_, j) => j !== i), [r], opts));
+  } else throw new Error(`unknown split ${split.kind}`);
+  // Sensitivity: largest change of any central value when one sale is removed from all training sets.
+  let maxShift = null;
+  if (usable.length >= 2 && usable.length <= 400) {
+    const baseRows = new Map(rows.filter(x => !x.abstained).map(x => [x.domain, x.central]));
+    for (let k = 0; k < usable.length; k++) {
+      const drop = usable.filter((_, j) => j !== k);
+      const again = split.kind === 'time'
+        ? score(drop.filter(r => Number(String(r.event_date).slice(0, 4)) < split.cutoffYear), drop.filter(r => Number(String(r.event_date).slice(0, 4)) >= split.cutoffYear), opts)
+        : drop.flatMap((r, i) => score(drop.filter((_, j) => j !== i), [r], opts));
+      for (const x of again) {
+        if (x.abstained || !baseRows.has(x.domain)) continue;
+        const s = err(x.central, baseRows.get(x.domain));
+        if (maxShift === null || s > maxShift) maxShift = s;
+      }
+    }
+  }
+  return {
+    method: VALIDATION_METHOD, mode, side, basis, split, minAnchorSales: MIN_ANCHOR_SALES, minHoldout: MIN_HOLDOUT,
+    records: { supplied: (records || []).length, usable: usable.length, refused: refused.length },
+    refusedReasons: Object.entries(refused.reduce((m, x) => ((m[x.problem] = (m[x.problem] || 0) + 1), m), {})).map(([problem, count]) => ({ problem, count })),
+    summary: summarise(rows),
+    sensitivity: { maxCentralShiftLog10WhenOneSaleRemoved: maxShift === null ? null : +maxShift.toFixed(3) },
+    rows, // per-record detail: private, never published
+    notes: [
+      'Anchors are segment quantiles of training sales; no coefficient is fitted.',
+      'A held-out sale never informs its own estimate.',
+      mode === 'test' ? 'Test mode: synthetic records; the result says nothing about market accuracy.' : 'Private validation: per-record rows stay private; only the summary may be reported.',
+    ],
+  };
+}

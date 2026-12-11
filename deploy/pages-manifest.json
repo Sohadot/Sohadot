@@ -84,6 +84,7 @@
     "js/dive/engine.js",
     "js/dive/evidence.js",
     "js/dive/identity.js",
+    "js/dive/indicative-validation.js",
     "js/dive/indicative.js",
     "js/dive/lexical.js",
     "js/dive/liquidity.js",

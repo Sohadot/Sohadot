@@ -1,0 +1,79 @@
+// Holdout validation harness: synthetic records only. Passing these tests says nothing about
+// market accuracy; it shows the harness measures, refuses and abstains as specified.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateIndicative, buildAnchors, quantile, recordProblem, MIN_HOLDOUT, MIN_ANCHOR_SALES } from '../../js/dive/indicative-validation.js';
+
+const LEVELS = ['limited', 'modest', 'moderate', 'strong'];
+// Deterministic pseudo-random numbers (no Math.random), so results are reproducible.
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
+function synthetic(n, { informative, seed = 7 }) {
+  const r = rng(seed);
+  return Array.from({ length: n }, (_, i) => {
+    const level = LEVELS[i % 4];
+    const centre = informative ? [800, 2500, 8000, 25000][i % 4] : 4000;
+    const price = Math.round(centre * 10 ** ((r() - 0.5) * 0.4));
+    return { domain: `example${i}.test`, price_usd: price, event_date: `${2010 + (i % 12)}-06-01`, market_side: 'retail',
+      price_basis: 'completed_sale_gross', synthetic: true, rights: {}, extension: 'com', extension_class: 'legacy_gtld',
+      name_type: 'compound', profile_level: level };
+  });
+}
+
+test('quantiles interpolate', () => {
+  assert.equal(quantile([1, 2, 3, 4, 5], 0.5), 3);
+  assert.equal(quantile([10, 20], 0.25), 12.5);
+});
+
+test('anchors need the minimum number of training sales', () => {
+  const few = synthetic(MIN_ANCHOR_SALES - 1, { informative: true });
+  assert.equal(buildAnchors(few, { mode: 'test', side: 'retail', basis: 'completed_sale_gross' }).length, 0);
+  const enough = synthetic(MIN_ANCHOR_SALES, { informative: true });
+  assert.ok(buildAnchors(enough, { mode: 'test', side: 'retail', basis: 'completed_sale_gross' }).every(a => a.n >= MIN_ANCHOR_SALES));
+});
+
+test('records without a validation right, or synthetic records outside tests, are refused', () => {
+  const real = { ...synthetic(1, { informative: true })[0], synthetic: false };
+  assert.match(recordProblem(real, { mode: 'private_validation' }), /no validation right/);
+  assert.equal(recordProblem({ ...real, rights: { private_validation: true } }, { mode: 'private_validation' }), null);
+  assert.match(recordProblem(synthetic(1, { informative: true })[0], { mode: 'private_validation' }), /never evidence/);
+  assert.match(recordProblem(real, { mode: 'test' }), /only synthetic/);
+  const v = validateIndicative([real], { mode: 'private_validation' });
+  assert.equal(v.records.usable, 0);
+  assert.equal(v.summary.measurable, false);
+});
+
+test('too few held-out estimates: the error is not measured, not zero', () => {
+  const v = validateIndicative(synthetic(12, { informative: true }), { mode: 'test', split: { kind: 'time', cutoffYear: 2021 } });
+  assert.equal(v.summary.measurable, false);
+  assert.ok(!('medianAbsLog10Error' in v.summary));
+  assert.match(v.summary.reason, /not measured, not zero/);
+});
+
+test('when the profile carries information, the harness shows it beating the segment median', () => {
+  const v = validateIndicative(synthetic(80, { informative: true }), { mode: 'test' });
+  assert.equal(v.summary.measurable, true);
+  assert.equal(v.summary.profileBeatsMedian, true);
+  assert.ok(v.summary.coverage > 0.5);
+});
+
+test('when the profile carries no information, the harness does not credit it', () => {
+  const v = validateIndicative(synthetic(80, { informative: false }), { mode: 'test' });
+  assert.equal(v.summary.measurable, true);
+  assert.equal(v.summary.profileBeatsMedian, false);
+});
+
+test('a held-out sale never informs its own estimate, and sensitivity is reported', () => {
+  const recs = synthetic(40, { informative: true });
+  const huge = { ...recs[0], domain: 'outlier.test', price_usd: 10 ** 9 };
+  const v = validateIndicative([...recs, huge], { mode: 'test' });
+  const row = v.rows.find(x => x.domain === 'outlier.test');
+  assert.ok(row.central < 10 ** 6, 'the outlier is not in its own anchor');
+  assert.ok(typeof v.sensitivity.maxCentralShiftLog10WhenOneSaleRemoved === 'number');
+});
+
+test('sign test', async () => {
+  const { signTestOneSided } = await import('../../js/dive/indicative-validation.js');
+  assert.equal(signTestOneSided(0, 0), 1);
+  assert.ok(Math.abs(signTestOneSided(10, 10) - 1 / 1024) < 1e-12);
+  assert.ok(Math.abs(signTestOneSided(5, 10) - 638 / 1024) < 1e-12);
+});

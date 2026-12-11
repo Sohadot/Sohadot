@@ -25,8 +25,11 @@ BIAS_BASELINE = "research/valuation-evidence/sprint-1b/engine-bias-baseline.v1.j
 RELEVANCE_LABELS = "tests/fixtures/dive/relevance-labels.v0.json"
 SECOND_REVIEW_LABELS = "tests/fixtures/dive/relevance-labels.v0.second-reviewer.json"
 RETRIEVAL_DETAIL = "research/dive/retrieval-detail.private.json"
+# Sales approved for holdout validation of the indicative estimate, and its per-record report.
+INDICATIVE_APPROVED = "research/valuation-evidence/indicative-validation/approved.v1.json"
+INDICATIVE_REPORT = "research/valuation-evidence/indicative-validation/report.private.json"
 PRIVATE_FILES = (SEED, COMPS, REFERENCE_PACKAGE, REGISTRY, INVESTIGATION, INVESTIGATION_DOC, BIAS_BASELINE,
-                 RELEVANCE_LABELS, SECOND_REVIEW_LABELS, RETRIEVAL_DETAIL)
+                 RELEVANCE_LABELS, SECOND_REVIEW_LABELS, RETRIEVAL_DETAIL, INDICATIVE_APPROVED, INDICATIVE_REPORT)
 
 
 def base():

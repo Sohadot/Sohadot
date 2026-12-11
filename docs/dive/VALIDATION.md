@@ -197,3 +197,31 @@ already in the public evidence are removed first (leakage control). The report
 holds aggregate metrics only (counts, abstention, error and interval coverage)
 and never record-level data. It is evidence for review; it does not activate
 calibration, and the public validation report is not changed by this run.
+
+## Holdout validation of the indicative estimate
+
+`js/dive/indicative-validation.js` and `scripts/dive/validate_indicative.mjs` measure the
+indicative estimate (`indicative.js`, unchanged) on completed sales it has not seen.
+
+- Input: completed sales approved for validation by the evidence reviewer
+  (`rights.private_validation: true`), kept outside the repository at
+  `research/valuation-evidence/indicative-validation/approved.v1.json`. Records without that right are
+  refused; synthetic records are accepted only in tests.
+- The engine adds each sale's extension, extension class, name type and profile level as it would
+  for a visitor.
+- Anchors are segment quantiles (p10–p90) of training sales only, with at least 10 sales per
+  segment. No coefficient is fitted, and a held-out sale never informs its own estimate.
+- Splits: leave-one-out, and a time split (training before a cutoff year, holdout from it).
+- Reported:
+  - coverage of the stated range;
+  - median and mean absolute log10 error of the central value (0.30 is a factor of 2);
+  - the share of sales within a factor of 2;
+  - the abstention rate;
+  - the largest change of a central value when one sale is removed.
+- Profile test: the profile position is compared with the plain segment median, record by record.
+  It counts as supported only when an exact one-sided sign test gives p < 0.05 and the mean error
+  improves by at least 10%. Otherwise the mapping is reported as not supported by the evidence.
+- Below 10 held-out estimates the error is reported as not measured, never as zero.
+- Per-record rows are written privately (owner-only file); only aggregates are printed.
+- The synthetic tests (`tests/dive/indicative-validation.test.mjs`) show that the harness measures,
+  refuses and abstains as specified. They say nothing about market accuracy.
