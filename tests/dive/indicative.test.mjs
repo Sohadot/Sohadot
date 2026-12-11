@@ -12,6 +12,7 @@ const SYN = (over = {}) => ({ id: 'synthetic-com', source: 'synthetic test fixtu
   sample: { provenance: 'synthetic' }, quantiles: Qs, ...over });
 // A non-synthetic record shape used only to exercise rights rules; values are invented.
 const REAL = (over = {}) => SYN({ id: 'rights-case', synthetic: false, source_url: 'https://example.org/report',
+  sample: { provenance: 'published by the source', kind: 'published_aggregate' },
   rights: { private_validation: true, production_calibration: true, public_display: true }, ...over });
 const base = (over = {}) => ({ identity: { suffix: 'com' }, lexicalStatus: 'compound', extensionClass: 'legacy_gtld', profileLevel: 'moderate', dimensions: [], ...over });
 const T = { purpose: 'test' };
@@ -77,6 +78,9 @@ test('purpose-specific rights and synthetic data', () => {
   assert.match(eligibilityProblem(REAL({ source_url: undefined }), { purpose: 'release', side: 'retail', basis: 'completed_sale_gross' }), /source URL/);
   assert.match(eligibilityProblem(REAL({ rights: { private_validation: false } }), { purpose: 'private_validation', side: 'retail', basis: 'completed_sale_gross' }), /private-validation/);
   assert.match(anchorProblem(SYN({ rights: undefined })), /rights missing/);
+  // A public figure is computed only from a published aggregate statistic, never from a
+  // distribution built from individual sales, whatever rights those sales carry.
+  assert.match(eligibilityProblem(REAL({ sample: { provenance: 'built from approved transactions' } }), { purpose: 'release', side: 'retail', basis: 'completed_sale_gross' }), /published aggregate/);
 });
 
 test('a broader segment is used only with a wider range and is reported', () => {
@@ -131,36 +135,41 @@ test('a reported-basis estimate is labelled as a reported transaction amount, se
   assert.equal(indicativeEstimate(base(), [rep], { ...T, side: 'mixed' }).state, 'no_anchor', 'a gross request never uses a reported-basis anchor');
 });
 
-test('progressive fallback: comparables first, then segments; each step is reported and generic references are not called specific', async () => {
-  const { COMPARABLE_K } = await import('../../js/dive/indicative.js');
+test('similar sales are shown with a match reason and never set the figure; segments are reported and never called specific', () => {
   const comp = (i, over = {}) => ({ domain: `name${i}.com`, extension: 'com', name_type: 'compound', profile_level: 'moderate', price_usd: 1000 * (i + 1),
-    market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {}, ...over });
+    event_date: '2024', market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {}, ...over });
   const target = base({ domain: 'target.com' });
-  const near = indicativeEstimate({ ...target, comparables: Array.from({ length: COMPARABLE_K }, (_, i) => comp(i)) }, [SYN()], T);
-  assert.equal(near.evidenceLevel.step, 1); assert.equal(near.evidenceLevel.specific, true);
-  assert.equal(near.low, 1000); assert.equal(near.high, 5000); assert.equal(near.central, 3000);
-  // Too few, other-extension or ineligible comparables fall through to the segment anchor.
-  for (const cs of [Array.from({ length: COMPARABLE_K - 1 }, (_, i) => comp(i)),
-                    Array.from({ length: COMPARABLE_K }, (_, i) => comp(i, { extension: 'net', domain: `n${i}.net` })),
-                    Array.from({ length: COMPARABLE_K }, (_, i) => comp(i, { synthetic: false }))]) {
+  const without = indicativeEstimate(target, [SYN()], T);
+  // Property: adding, removing or changing individual sales changes no figure (owner directive).
+  for (const cs of [[0, 1, 2, 3, 4].map(i => comp(i)), [0, 1, 2, 3, 4].map(i => comp(i, { price_usd: 9e6 })), [comp(0)]]) {
     const r = indicativeEstimate({ ...target, comparables: cs }, [SYN()], T);
-    assert.ok(r.evidenceLevel.step >= 2); assert.equal(r.evidenceLevel.label, 'extension'); assert.equal(r.evidenceLevel.specific, false);
-    assert.ok(r.assumptions.some(a => /not a valuation specific to this name/.test(a)));
+    assert.deepEqual([r.central, r.low, r.high, r.evidenceLevel.step], [without.central, without.low, without.high, without.evidenceLevel.step]);
   }
-  // A whole-market reference is used only when a source publishes one, after every segment step.
+  const shown = indicativeEstimate({ ...target, comparables: [0, 1, 2, 3, 4].map(i => comp(i)) }, [SYN()], T).similarSales;
+  assert.equal(shown.length, 5);
+  assert.match(shown[0].match, /same extension \(\.com\); same kind of name \(phrase\)/);
+  // Other extensions and ineligible records are not shown as similar sales.
+  assert.equal(indicativeEstimate({ ...target, comparables: [0, 1].map(i => comp(i, { extension: 'net', domain: `n${i}.net` })) }, [SYN()], T).similarSales, undefined);
+  assert.equal(indicativeEstimate({ ...target, comparables: [comp(0, { synthetic: false })] }, [SYN()], T).similarSales, undefined);
+  // With no anchor or model basis, similar sales still produce no figure.
+  const none = indicativeEstimate({ ...target, comparables: [0, 1, 2, 3, 4].map(i => comp(i)) }, [], T);
+  assert.equal(none.state, 'no_anchor'); assert.equal(none.central, undefined);
+  // Segment references are labelled as generic, never as specific to the name.
+  assert.equal(without.evidenceLevel.specific, false);
+  assert.ok(without.assumptions.some(x => /not a valuation specific to this name/.test(x)));
   const market = SYN({ id: 'market', segment: { market: true } });
   const other = base({ identity: { suffix: 'xyz' }, extensionClass: 'new_gtld' });
-  const m = indicativeEstimate(other, [market], T);
-  assert.equal(m.evidenceLevel.scope, 'whole-market reference');
+  assert.equal(indicativeEstimate(other, [market], T).evidenceLevel.scope, 'whole-market reference');
   assert.equal(indicativeEstimate(other, [SYN()], T).state, 'no_anchor', 'a .com anchor is never carried to another extension');
 });
 
-test('a withheld estimate drops comparable prices with the figure', () => {
+test('a withheld view keeps no similar-sale price unless that sale is cleared for public display', () => {
   const comp = i => ({ domain: `c${i}.com`, extension: 'com', name_type: 'compound', profile_level: 'moderate', price_usd: 900 + i,
     market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
-  const est = indicativeEstimate({ ...base({ domain: 'target.com' }), comparables: [0, 1, 2, 3, 4].map(comp) }, [], T);
+  const est = indicativeEstimate({ ...base({ domain: 'target.com' }), comparables: [0, 1, 2, 3, 4].map(comp) }, [SYN()], T);
+  assert.equal(est.similarSales.length, 5);
   const view = indicativeView(est, { release_authorized: false, validation_status: 'NOT_STARTED' });
-  assert.equal(view.state, 'withheld'); assert.equal(view.comparables, undefined); assert.equal(view.central, undefined);
+  assert.equal(view.state, 'withheld'); assert.equal(view.similarSales, undefined); assert.equal(view.central, undefined);
   assert.ok(!JSON.stringify(view).includes('900'));
 });
 
@@ -174,11 +183,11 @@ test('range width comes from the evidence spread, not from the fallback step', (
   assert.match(exact.uncertainty.statement, /has not been measured/);
 });
 
-test('distant sales are not presented as close comparables', () => {
+test('distant sales are not presented as similar sales', () => {
   const far = i => ({ domain: `averyveryverylongname${i}.com`, extension: 'com', name_type: 'acronym', profile_level: 'limited', price_usd: 100 + i,
     market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
   const r = indicativeEstimate({ ...base({ domain: 'target.com' }), comparables: [0, 1, 2, 3, 4, 5].map(far) }, [SYN()], T);
-  assert.notEqual(r.evidenceLevel.step, 1); assert.equal(r.evidenceLevel.specific, false);
+  assert.equal(r.similarSales, undefined); assert.equal(r.evidenceLevel.specific, false);
 });
 
 const MODEL = (over = {}) => ({ id: 'synthetic-model', source: 'synthetic published statistic', period: '2025', synthetic: true,

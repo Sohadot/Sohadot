@@ -386,6 +386,13 @@ function renderSaleHistory(history) {
     ${history.note ? `<p class="dv-src">${esc(history.note)}</p>` : ''}`;
 }
 
+// Similar sales: facts with the reason each was matched; never used to compute the estimate.
+function renderSimilarSales(similar) {
+  if (!similar?.length) return '';
+  return '<h4>Similar completed sales (shown for context, not used in the estimate)</h4>'
+    + list(similar, x => `<strong>${esc(x.domain)}</strong> · ${esc(x.price_usd)} ${esc(x.currency || 'USD')} · ${esc(x.event_date || 'date unknown')} · ${saleSource(x)} <span class="dv-src">matched on: ${esc(x.match)}</span>`);
+}
+
 function renderIndicativeEvidence(r) {
   if (!r.released) return '';
   const source = x => { const u = safeUrl(x.source_url); const name = esc(x.source || 'Source'); return u ? `<a href="${u}" rel="noopener nofollow" target="_blank">${name}</a>` : name; };
@@ -394,8 +401,8 @@ function renderIndicativeEvidence(r) {
     ${r.evidenceLevel ? `<p class="dv-src">Basis: ${esc(r.evidenceLevel.label)} · ${esc(r.evidenceLevel.scope)}</p>` : ''}
     ${r.uncertainty?.statement ? `<p class="dv-src">${esc(r.uncertainty.statement)}</p>` : ''}
     ${r.anchor ? `<p class="dv-src">Reference: ${source(r.anchor)} · ${esc(r.anchor.period || 'period unspecified')}</p>` : ''}
-    ${r.comparables?.length ? '<h4>Comparable completed sales</h4>' + list(r.comparables, x => `<strong>${esc(x.domain)}</strong> · ${esc(x.price_usd)} USD · ${esc(x.event_date || 'date unknown')} · ${source(x)}`) : ''}
     ${renderSaleHistory(history)}
+    ${renderSimilarSales(r.similarSales)}
     ${r.divergence ? `<p class="dv-src">${esc(r.divergence)}</p>` : ''}
     ${r.sensitivity ? `<p class="dv-src">Profile sensitivity: ${esc(r.sensitivity.oneLevelLower ?? 'not applicable')} / ${esc(r.sensitivity.oneLevelHigher ?? 'not applicable')} USD (one level lower / higher).</p>` : ''}`;
 }
@@ -410,7 +417,7 @@ export function renderIndicative(ind) {
       ${r.reason ? `<p class="dv-src">${esc(r.reason)}</p>` : ''}
       ${!r.released && r.remediation?.length ? `<p class="dv-src"><strong>What is needed:</strong></p>${list(r.remediation, esc)}` : ''}
       ${renderIndicativeEvidence(r)}
-      ${!r.released ? renderSaleHistory(r.saleHistory) : ''}
+      ${!r.released ? renderSaleHistory(r.saleHistory) + renderSimilarSales(r.similarSales) : ''}
       ${r.released ? `${list(r.assumptions, esc)}${list(r.limitations, esc)}${list(r.contextSignals || [], c => `<strong>${esc(c.signal)}</strong>: ${esc(c.observation)} <span class="dv-src">${esc(c.couldIndicate)} ${esc(c.why)}</span>`)}` : ''}
     </div>`;
 }

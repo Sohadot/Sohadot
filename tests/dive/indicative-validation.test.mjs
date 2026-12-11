@@ -131,10 +131,13 @@ test('paired coverage diagnostic: the fallback adds figures when close evidence 
   const recs = synthetic(60, { informative: false }).map((r, i) => ({ ...r, name_type: types[i % 4] }));
   const d = coverageDiagnostic(recs, { mode: 'test', side: 'retail', basis: 'completed_sale_gross' });
   assert.deepEqual(Object.keys(d.scenarios), DIAGNOSTIC_SCENARIOS);
-  for (const sc of DIAGNOSTIC_SCENARIOS) assert.equal(d.scenarios[sc].withNumericBasis.progressive, '60/60');
+  for (const sc of DIAGNOSTIC_SCENARIOS) {
+    assert.equal(d.scenarios[sc].withNumericBasis.progressive, '60/60');
+    assert.equal(d.scenarios[sc].withNumericBasis.comparables_only, '0/60', 'individual sales never form a figure');
+  }
   assert.ok(d.scenarios.natural.sharedCases.progressive.measurable);
-  // With one structure group withheld the comparables step still finds peers of other structures.
-  assert.ok(Object.keys(d.scenarios.no_close_comparables.progressiveSteps).length >= 1);
+  // Individual sales are never an estimator step: no figure comes from comparables.
+  for (const sc of DIAGNOSTIC_SCENARIOS) assert.ok(!Object.keys(d.scenarios[sc].progressiveSteps).includes('1'), sc);
   // A group never feeds its own estimate: identical twins held out together give no zero error.
   const twins = recs.map((r, i) => (i < 2 ? { ...r, domain: 'twin.test', price_usd: 1234 } : r));
   assert.equal(coverageDiagnostic(twins, { mode: 'test', side: 'retail', basis: 'completed_sale_gross' }).holdoutGroups, 59);
