@@ -243,6 +243,31 @@ function renderMarket(r) {
     ${limitations(m.limitations)}`;
 }
 
+function renderBenchmark(r) {
+  const b = r.benchmark;
+  if (!b || b.state !== 'loaded') return `<p>${kind('context')} <span class="dv-src">No reported-sales benchmark is loaded.</span></p>`;
+  const fig = (f, what) => f.state === 'shown'
+    ? `${esc(f.n.toLocaleString('en-US'))} reported sales${what ? ` ${esc(what)}` : ''}; average ${usd(f.avg_usd)}; highest ${usd(f.max_usd)}`
+    : f.state === 'too_few' ? `fewer than 5 reported sales; no figure shown` : 'no reported sales in this source';
+  const ext = b.extension;
+  const kws = b.keywords.length
+    ? list(b.keywords, k => `<strong>${esc(k.word)}</strong> ${esc(k.placementText)}: ${fig(k)}`)
+    : '<p class="dv-note">No word in this name has a keyword benchmark in the snapshot (it covers English dictionary words with at least 10 reported retail sales).</p>';
+  const src = safeUrl(b.source_url);
+  const terms = safeUrl(b.terms_url);
+  return `<p>${kind('context')} <span class="dv-src">${esc(b.note)}</span></p>
+    <span class="dv-label">Extension .${esc(ext.extension)}</span>
+    <dl class="dv-dl">
+      <dt>Retail, all time</dt><dd>${fig(ext.retail)}</dd>
+      <dt>Wholesale, all time</dt><dd>${fig(ext.wholesale)}</dd>
+      <dt>Past year</dt><dd>${fig(ext.pastYear)} <span class="dv-src">(retail and wholesale together, as published)</span></dd>
+    </dl>
+    <span class="dv-label">Words in this name (retail sales of USD 100 or more)</span>
+    ${kws}
+    <p class="dv-src">Source: ${src ? `<a href="${src}" rel="noopener" target="_blank">${esc(b.source)}</a>` : esc(b.source)}, free RetailStats and TLDStats data${terms ? ` (<a href="${terms}" rel="noopener" target="_blank">terms</a>)` : ''}, retrieved ${esc(String(b.retrieved_at).slice(0, 10))}. ${esc(b.attribution)}</p>
+    ${limitations(b.limitations)}`;
+}
+
 function renderValuation(r) {
   const v = r.valuation;
   const cards = v.dimensions.map(d => `<div class="value-box dv-dim dv-dim-${esc(d.state)}">
@@ -494,6 +519,7 @@ export async function renderReport(r, exts = []) {
       ${section('commercial', 'Commercial positioning', 'Who could use it, and how', renderCommercial(r), { open: false })}
       ${section('comparables', 'Comparable intelligence', 'Relevant transactions', renderComparables(r), { open: false })}
       ${section('market', 'Market evidence', 'Approved market evidence', renderMarket(r), { open: false })}
+      ${section('benchmark', 'Reported-sales benchmark', 'What reported sales of similar segments look like', renderBenchmark(r), { open: false })}
       ${section('valuation', 'Multidimensional valuation', 'Six separate dimensions of value', renderValuation(r), { open: false })}
       ${section('liquidity', 'Liquidity & risk', 'Ease of sale and risk indicators', renderLiquidityRisk(r), { open: false })}
       ${section('development', 'Development', 'What it could become', renderDevelopment(r), { open: false })}

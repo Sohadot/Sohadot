@@ -21,6 +21,7 @@ const PATHS = {
   names: 'data/names.json',
   config: 'data/dive/config.json',
   wordnetIndex: 'data/dive/wordnet/index.json',
+  benchmarkIndex: 'data/dive/benchmarks/namebio.v1.json',
 };
 
 export function createDataSource(fetchJson, { evidenceOverride = null, includeUnpublished = false } = {}) {
@@ -51,6 +52,16 @@ export function createDataSource(fetchJson, { evidenceOverride = null, includeUn
     aggregates: () => once('aggregates', async () => {
       const cfg = await load('config').catch(() => ({}));
       return cfg.aggregates_published ? fetchJson(PATHS.aggregates).catch(() => null) : null;
+    }),
+    // Attributed reported-sales benchmark (NameBio free endpoints): requested only when the
+    // configuration says it is published. Keyword figures are split into one shard per first letter.
+    benchmarkIndex: () => once('benchmark:index', async () => {
+      const cfg = await load('config').catch(() => ({}));
+      return cfg.benchmarks_published ? fetchJson(PATHS.benchmarkIndex).catch(() => null) : null;
+    }),
+    benchmarkShard: letter => once(`benchmark:${letter}`, async () => {
+      if (!/^[a-z]$/.test(letter)) return {};
+      return fetchJson(`data/dive/benchmarks/namebio-keywords/${letter}.json`).catch(() => ({}));
     }),
     english: () => once('english:set', async () => new Set((await load('english')).words)),
     extended: () => once('extended:set', async () => new Set((await load('extended')).words)),

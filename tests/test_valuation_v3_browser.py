@@ -144,6 +144,24 @@ class ValuationV3BrowserTest(unittest.TestCase):
                 self.assertEqual(errors, [])
                 context.close()
 
+    def test_benchmark_is_attributed_and_separate_from_the_valuation(self):
+        context, page, external, errors = self.new_page(1280)
+        requested = []
+        page.on("request", lambda r: requested.append(r.url))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "cloudhosting.com")
+        bench = page.locator("#dv-benchmark")
+        expect(bench).to_contain_text("not an estimate")
+        expect(bench).to_contain_text("NameBio")
+        expect(bench).to_contain_text("cloud")
+        expect(bench).to_contain_text("as the first word of a longer name")
+        self.assertEqual(bench.locator('a[href="https://namebio.com/"]').count(), 1)
+        expect(page.locator("#dv-valuation")).to_contain_text("Not estimated")
+        self.assertTrue([u for u in requested if "/data/dive/benchmarks/namebio-keywords/c.json" in u])
+        self.assertEqual(external, [], "the benchmark is served from this site")
+        self.assertEqual(errors, [])
+        context.close()
+
     def test_direct_comparable_is_explained(self):
         context, page, _external, _errors = self.new_page(1280)
         self.enable_reference_package(page)
