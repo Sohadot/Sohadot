@@ -229,3 +229,56 @@ export function validateIndicative(records, { mode = 'private_validation', side 
     ],
   };
 }
+
+// Method comparison on the same grouped leave-one-group-out holdout. Every method is fixed in
+// advance (no parameter is tuned on the holdout), so the comparison measures methods; it does not
+// select one. A choice made from this comparison would need its own untouched test.
+//   global_median: median of all training sales.
+//   segment_median: p50 of the segment anchor the estimator selects.
+//   segment_profile_position: the estimator's central value (profile position in the anchor).
+//   nearest_comparables_k5: median of the 5 training sales closest in structure, label length,
+//     extension and profile level (distance fixed below; at least 5 training sales required).
+export const COMPARE_METHODS = ['global_median', 'segment_median', 'segment_profile_position', 'nearest_comparables_k5'];
+const LEVEL_INDEX = { limited: 0, modest: 1, moderate: 2, strong: 3 };
+const labelOf = d => String(d).toLowerCase().split('.')[0];
+export function comparableDistance(a, b) {
+  return (STRUCTURE_GROUP[a.name_type] === STRUCTURE_GROUP[b.name_type] ? 0 : 1)
+    + Math.abs(labelOf(a.domain).length - labelOf(b.domain).length) / 5
+    + (a.extension === b.extension ? 0 : 1)
+    + Math.abs((LEVEL_INDEX[a.profile_level] ?? 1.5) - (LEVEL_INDEX[b.profile_level] ?? 1.5)) / 3;
+}
+
+export function compareMethods(records, { mode = 'private_validation', side = 'retail', basis = 'completed_sale_gross' } = {}) {
+  const purpose = mode === 'test' ? 'test' : 'private_validation';
+  const usable = (records || []).filter(r => !recordProblem(r, { mode }) && r.market_side === side && basisMatches(r.price_basis, basis));
+  const g = holdoutGroups(usable);
+  const ids = [...new Set(usable.map(r => g.get(r)))];
+  const opts = { mode, side, basis, purpose };
+  const errs = Object.fromEntries(COMPARE_METHODS.map(m => [m, []])); // per record: error or null
+  for (const id of ids) {
+    const train = usable.filter(r => g.get(r) !== id), test = usable.filter(r => g.get(r) === id);
+    const anchors = buildAnchors(train, opts);
+    const all = train.map(r => r.price_usd);
+    for (const r of test) {
+      const est = indicativeEstimate(inputOf(r), anchors, { side, purpose, basis });
+      const seg = est.state === 'indicative' ? anchors.find(a => a.id === est.anchor.id) : null;
+      const near = train.length >= 5 ? median(train.slice().sort((a, b) => comparableDistance(r, a) - comparableDistance(r, b)).slice(0, 5).map(x => x.price_usd)) : null;
+      const v = { global_median: all.length ? median(all) : null, segment_median: seg ? seg.quantiles.p50 : null,
+        segment_profile_position: seg ? est.central : null, nearest_comparables_k5: near };
+      for (const m of COMPARE_METHODS) errs[m].push(v[m] ? err(v[m], r.price_usd) : null);
+    }
+  }
+  const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const methods = COMPARE_METHODS.map(m => {
+    const e = errs[m].filter(x => x !== null).sort((a, b) => a - b);
+    if (e.length < MIN_HOLDOUT) return { method: m, estimated: e.length, measurable: false, reason: 'fewer than the minimum held-out estimates; not measured, not zero' };
+    // Paired against the global median on records both estimate.
+    const pairs = errs[m].map((x, i) => [x, errs.global_median[i]]).filter(([x, y]) => x !== null && y !== null);
+    const wins = pairs.filter(([x, y]) => x < y).length, losses = pairs.filter(([x, y]) => x > y).length;
+    return { method: m, estimated: e.length, measurable: true, medianAbsLog10Error: +quantile(e, 0.5).toFixed(3), meanAbsLog10Error: +mean(e).toFixed(3),
+      withinFactor2: +(e.filter(x => x <= Math.log10(2)).length / e.length).toFixed(3),
+      ...(m === 'global_median' ? {} : { versusGlobalMedian: { wins, losses, signTestP: +signTestOneSided(wins, wins + losses).toFixed(4) } }) };
+  });
+  return { method: 'grouped-method-comparison/1', side, basis, records: usable.length, holdoutGroups: ids.length, methods,
+    note: 'Methods fixed in advance; a comparison, not a selection. Small samples: differences below about 0.1 log10 or with sign-test p >= 0.05 are not evidence of a better method.' };
+}

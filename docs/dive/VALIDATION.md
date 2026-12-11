@@ -235,6 +235,12 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   the end-user, wholesale and mixed scenario labels.
 - Below 10 held-out estimates the error is reported as not measured, never as zero; this applies
   to every breakdown as well.
+- Method comparison: on the same grouped holdout, four methods fixed in advance are compared:
+  the median of all training sales, the segment median, the estimator's profile position, and the
+  median of the 5 nearest training sales (structure, label length, extension and profile level;
+  the distance is fixed in code). Each is compared with the plain median record by record. This
+  measures methods; it does not select one. Choosing a method from it would need a separate,
+  untouched test.
 - Per-record rows are written privately (owner-only file); only aggregates are printed.
 - The synthetic tests (`tests/dive/indicative-validation.test.mjs`) show that the harness measures,
   refuses and abstains as specified. They say nothing about market accuracy.

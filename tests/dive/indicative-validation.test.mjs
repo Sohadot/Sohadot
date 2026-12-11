@@ -110,3 +110,17 @@ test('reported-basis runs use every completed sale; gross runs stay exact; group
   assert.ok(reported.bySegment.every(x => x.measurable || /not measured, not zero/.test(x.reason)));
   assert.match(recordProblem({ ...recs[0], evidence_strength: 'rumour' }, { mode: 'test' }), /unknown evidence strength/);
 });
+
+test('method comparison: fixed methods on the same grouped holdout; structure-driven prices favour comparables', async () => {
+  const { compareMethods, COMPARE_METHODS } = await import('../../js/dive/indicative-validation.js');
+  const types = ['dictionary_word', 'compound', 'invented_pronounceable', 'acronym'];
+  const recs = synthetic(48, { informative: false }).map((r, i) => ({ ...r, name_type: types[i % 4],
+    price_usd: [40000, 6000, 1500, 300][i % 4] * (1 + (i % 3) / 10) }));
+  const c = compareMethods(recs, { mode: 'test', side: 'retail', basis: 'completed_sale_gross' });
+  assert.deepEqual(c.methods.map(m => m.method), COMPARE_METHODS);
+  const by = Object.fromEntries(c.methods.map(m => [m.method, m]));
+  assert.ok(by.nearest_comparables_k5.medianAbsLog10Error < by.global_median.medianAbsLog10Error);
+  assert.ok(by.nearest_comparables_k5.versusGlobalMedian.signTestP < 0.05);
+  const few = compareMethods(recs.slice(0, 8), { mode: 'test', side: 'retail', basis: 'completed_sale_gross' });
+  assert.ok(few.methods.every(m => !m.measurable && /not measured, not zero/.test(m.reason)));
+});
