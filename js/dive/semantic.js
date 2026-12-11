@@ -39,7 +39,13 @@ export async function analyzeSemantic(identity, lexical, data) {
       out.meanings.push({ word: w.text, lemma: w.text, gloss: `${langs} ${role} ("${w.functionWord.gloss}")`, category: 'function word', source: 'DIVE function-word list' });
       continue;
     }
-    if (w.senses.length && w.senses[0].gloss) {
+    // An eponym ("Pitot", the physicist) whose word is not name-led is read through the thing
+    // named after the person (the Pitot tube), when that sense is described.
+    const eponym = !w.nameLed && w.senses[0]?.lexname === 'noun.person' && w.senses[1]?.gloss ? w.senses[1] : null;
+    if (eponym) {
+      out.meanings.push({ word: w.text, lemma: w.lemma, gloss: eponym.gloss, category: eponym.lexname, source: 'WordNet 3.0' });
+      out.facts.push({ fact: `"${w.lemma}": ${eponym.gloss}`, source: `WordNet 3.0 (the sense named after the person: ${w.senses[0].gloss})` });
+    } else if (w.senses.length && w.senses[0].gloss) {
       out.meanings.push({ word: w.text, lemma: w.lemma, gloss: w.senses[0].gloss, category: w.senses[0].lexname, source: 'WordNet 3.0' });
       out.facts.push({ fact: `"${w.lemma}": ${w.senses[0].gloss}`, source: 'WordNet 3.0 (first sense)' });
     } else if (w.acronym) {
@@ -74,6 +80,8 @@ export async function analyzeSemantic(identity, lexical, data) {
     if (w.nameLed) continue; // a word read mainly as a proper name ("otis") does not place the name in an industry
     let direct = false;
     for (const key of new Set([w.text, w.lemma])) {
+      // Letters read as a chemical symbol do not also carry their abbreviation's industry ("ar").
+      if (w.acronymSetAside && key === w.text) continue;
       for (const id of lex.keywordIndex.get(key) || []) { add(id, w.text, `"${key}" is an industry term`, 'direct'); direct = true; }
     }
     // A word that is itself the name of a WordNet subject field ("medicine", "law", "music")

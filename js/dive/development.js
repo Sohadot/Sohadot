@@ -17,6 +17,12 @@ export const STAGES = {
 
 const SUPPORT_ORDER = { meaning: 0, structural: 1, weak: 2 };
 
+// Paths whose basis is the name's meaning (industry, register or function). When only part of the
+// name has a recognised meaning ("pay" in payotis), that part does not say what the whole name is
+// about, so these paths are kept as tentative (weak) indications with the reason, not removed. Brand, product, local and personal paths rest on the
+// name's form or type and are unaffected; an institutional path from the extension alone is kept.
+const PARTIAL_WEAK = new Set(['knowledge', 'utility', 'information', 'intelligence', 'service', 'research', 'institutional']);
+
 const ARCHETYPES = [
   { id: 'knowledge', label: 'Knowledge infrastructure', when: (l, s) => ['science', 'health', 'education', 'legal'].some(i => s.industries.some(x => x.id === i)) || ['scientific', 'medical', 'professional'].includes(l.register?.register), why: 'specialist or knowledge-field meaning suits a reference resource' },
   // A tool suggested only by the head word's part of speech ("do" is a verb) says nothing about
@@ -35,13 +41,24 @@ const ARCHETYPES = [
   { id: 'personal', label: 'Personal or professional identity', when: (l) => l.status === 'personal_name', why: 'recognised personal name' },
 ];
 
+const localTrade = (l, s) => {
+  const place = l.segments?.find(x => x.kind === 'word' && x.geo);
+  return !!place && !!s.industries.find(i => i.strength === 'direct')?.evidence.some(x => x.word !== place.text);
+};
+
 export function analyzeDevelopment(ctx) {
   const { identity, lexical, semantic, registration, usage } = ctx;
   const possibilities = ARCHETYPES
     .filter(a => { try { return a.when(lexical, semantic, identity); } catch { return false; } })
     .map(a => ({ id: a.id, label: a.label, rationale: typeof a.why === 'function' ? a.why(lexical, semantic, identity) : a.why, support: a.support ? a.support(lexical, semantic, identity) : 'meaning' }))
-    // Paths supported by meaning first, then structural ones, then weak indications.
-    .sort((x, y) => SUPPORT_ORDER[x.support] - SUPPORT_ORDER[y.support]);
+    .map(p => {
+      const extensionOnly = p.id === 'institutional' && !semantic.industries.some(i => ['government', 'education'].includes(i.id));
+      if (semantic.clarity?.level !== 'partial' || p.support !== 'meaning' || !PARTIAL_WEAK.has(p.id) || extensionOnly) return p;
+      return { ...p, support: 'weak', rationale: `${p.rationale}; but only part of the name has a recognised meaning (${semantic.clarity.reason}), so this is not established for the whole name` };
+    })
+    // Paths supported by meaning first, then structural ones, then weak indications. A place
+    // joined to a trade ("texas roofing") names a local service, so its local path leads.
+    .sort((x, y) => SUPPORT_ORDER[x.support] - SUPPORT_ORDER[y.support] || (localTrade(lexical, semantic) ? (y.id === 'local') - (x.id === 'local') : 0));
   let stage = 'not_assessed';
   const evidence = [];
   if (usage?.state) {

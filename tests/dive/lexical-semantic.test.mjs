@@ -257,3 +257,29 @@ test('a known commercial identity is an independent indicator: it never lowers l
   assert.equal(known.liquidity.factors.find(f => f.name === 'Naming flexibility').level === 'limits', false);
   assert.ok(['supports', 'neutral'].includes(coined.liquidity.factors.find(f => f.name === 'Naming flexibility').level));
 });
+
+test('a short listed abbreviation inside a longer name is read by context, with the alternative kept', async () => {
+  const e = await engine();
+  const ar = await e.analyze('artopsight.com');
+  assert.equal(ar.semantic.meanings.find(m => m.word === 'ar').gloss, 'augmented reality');
+  assert.deepEqual(ar.semantic.industries.map(i => i.id), ['immersive'], 'no Science & research from the argon symbol');
+  assert.ok(ar.lexical.context.some(c => c.part === 'ar' && /inert gas/.test(c.setAside)), 'the argon reading stays visible');
+  assert.ok(ar.commercial.buyers.some(b => /AR\/VR/.test(b.category)) && !ar.commercial.buyers.some(b => /biotech|laboratory/.test(b.category)));
+  assert.ok(!ar.development.possibilities.some(p => ['knowledge', 'research'].includes(p.id)));
+  // Genuine chemical context keeps the element reading, and the abbreviation is the alternative.
+  const ne = await e.analyze('arneon.com');
+  assert.match(ne.semantic.meanings.find(m => m.word === 'ar').gloss, /inert gas/);
+  assert.deepEqual(ne.semantic.industries.map(i => i.id), ['science']);
+  assert.ok(ne.lexical.context.some(c => c.part === 'ar' && /augmented reality/.test(c.setAside)));
+  // Other established abbreviations in context.
+  const cases = { 'aitools.com': ['ai', 'artificial intelligence', 'ai'], 'evcharging.com': ['ev', 'electric vehicle', 'auto'], 'pvgalaxy.com': ['pv', 'photovoltaic', 'energy'], 'otadapt.com': ['ot', 'operational technology', 'industrial'], 'vrtopsight.com': ['vr', 'virtual reality', 'immersive'], 'accountccy.com': ['ccy', 'currency (forex abbreviation)', 'finance'] };
+  for (const [d, [part, gloss, ind]] of Object.entries(cases)) {
+    const r = await e.analyze(d);
+    assert.equal(r.semantic.meanings.find(m => m.word === part)?.gloss, gloss, d);
+    assert.ok(r.semantic.industries.some(i => i.id === ind), `${d} -> ${ind}`);
+  }
+  // An ambiguous abbreviation keeps both expansions; a place abbreviation keeps the place rules.
+  assert.match((await e.analyze('buycta.com')).semantic.meanings.find(m => m.word === 'cta').gloss, /call to action or commodity trading advisor/);
+  const la = await e.analyze('dakhlacommodities.com');
+  assert.notEqual(la.semantic.meanings.find(m => m.word === 'la')?.gloss, 'Los Angeles');
+});

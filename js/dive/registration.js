@@ -19,8 +19,10 @@ export class RequestLimiter {
   // Several extensions often share one registry server (for example .io, .ai, .info and .me),
   // and some of those servers refuse bursts without CORS headers, which the browser reports
   // as a network error. Requests to one host are therefore spaced by minGapMs.
-  constructor({ maxConcurrent = 3, minGapMs = 700, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
-    this.maxConcurrent = maxConcurrent; this.minGapMs = minGapMs; this.now = now; this.sleep = sleep;
+  // hostGapMs sets a different spacing for named hosts (a public DNS resolver built for high
+  // request rates needs less spacing than a registry's RDAP server).
+  constructor({ maxConcurrent = 3, minGapMs = 700, hostGapMs = {}, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+    this.maxConcurrent = maxConcurrent; this.minGapMs = minGapMs; this.hostGapMs = hostGapMs; this.now = now; this.sleep = sleep;
     this.active = 0; this.queue = []; this.lastByHost = new Map(); this.blockedUntil = new Map();
   }
   isBlocked(host) { return (this.blockedUntil.get(host) || 0) > this.now(); }
@@ -32,7 +34,7 @@ export class RequestLimiter {
       // The slot is reserved before waiting, so concurrent requests to one host queue behind
       // each other instead of all reading the same last-request time and leaving together.
       const last = this.lastByHost.get(host);
-      const at = last === undefined ? this.now() : Math.max(this.now(), last + this.minGapMs);
+      const at = last === undefined ? this.now() : Math.max(this.now(), last + (this.hostGapMs[host] ?? this.minGapMs));
       this.lastByHost.set(host, at);
       const wait = at - this.now();
       if (wait > 0) await this.sleep(wait);

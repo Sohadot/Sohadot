@@ -12,7 +12,7 @@ import { Lexicon, analyzeLexical, scoringView } from './lexical.js';
 import { analyzeSemantic } from './semantic.js';
 import { analyzeCommercial } from './commercial.js';
 import { lookupRegistration, RequestLimiter, registrationHistory, archiveEarliest } from './registration.js';
-import { analyzeCrossTld } from './crosstld.js';
+import { analyzeCrossTld, discoverRegistrations } from './crosstld.js';
 import { loadEvidence } from './evidence.js';
 import { findComparables } from './comparables.js';
 import { analyzeMarket } from './market.js';
@@ -69,6 +69,15 @@ export async function createEngine(fetchJson, { evidenceOverride = null, calibra
       if (next.registration?.state === 'registered' && next.registration.parkingIndicator) next.usage = { state: 'parked', source: 'RDAP nameservers' };
       return assemble(next, engine);
     },
+
+    // Exact-label registration discovery on every extension in the inventory, independent of the
+    // name's meaning. It uses its own limiter: more parallel requests across different registries,
+    // the same spacing per registry server, and less spacing for the public DNS resolver.
+    async discover(report, { fetchImpl = globalThis.fetch, multiLabel = true, signal = null, onProgress = null, now = new Date(), limiterOverride = null } = {}) {
+      if (!report.ok) return null;
+      const discoveryLimiter = limiterOverride || new RequestLimiter({ maxConcurrent: 8, minGapMs: 700, hostGapMs: { 'cloudflare-dns.com': 120 } });
+      return discoverRegistrations(report.identity, data, { fetchImpl, limiter: discoveryLimiter, multiLabel, signal, onProgress, now });
+    },
   };
   return engine;
 }
@@ -93,7 +102,10 @@ export function strategicSummary(ctx) {
   const words = lexical.segments.filter(s => s.kind === 'word');
   const label = identity.registrable.unicode.split('.')[0];
   // A single word that is the accent-folded form of an IDN label is shown as written.
-  const shown = words.length === 1 && label.normalize('NFD').replace(/\p{M}/gu, '') === words[0].text ? [label] : words.map(s => s.text);
+  // Every part of the name is shown, digits and unrecognised parts included ("ab" + "7"), so the
+  // summary never reads as a shorter name than the one analysed.
+  const parts0 = lexical.segments.filter(s => s.kind !== 'connector');
+  const shown = words.length === 1 && parts0.length === 1 && label.normalize('NFD').replace(/\p{M}/gu, '') === words[0].text ? [label] : parts0.map(s => s.text);
   const kindLabel = lexical.status.replace(/_/g, ' ');
   const what = semantic.meanings.length
     ? `${identity.registrable.unicode} reads as ${shown.map(t => `“${t}”`).join(' + ')}`
@@ -101,7 +113,11 @@ export function strategicSummary(ctx) {
       ? `${identity.registrable.unicode} is an internationalised name in ${identity.scripts.scripts.join(' and ')} script`
       : `${identity.registrable.unicode} is ${lexical.status === 'invented_pronounceable' ? 'a coined, pronounceable name with no fixed meaning' : `${/^[aeiou]/.test(kindLabel) ? 'an' : 'a'} ${kindLabel}${/(mark|name|word)$/.test(kindLabel) ? '' : ' name'}`}`;
   parts.push(`${what}.`);
-  if (semantic.industries.length) parts.push(`Its meaning points to ${semantic.industries.slice(0, 3).map(i => i.label).join(', ')}.`);
+  // A place joined to a trade leads with the local trade, as the opportunities and buyers do.
+  const place = words.find(w => w.geo);
+  const trade = place && semantic.industries.find(i => i.strength === 'direct')?.evidence.find(x => x.word !== place.text)?.word;
+  if (trade) parts.push(`Its meaning points to a local "${trade}" trade in the ${place.geo} named (${semantic.industries.slice(0, 3).map(i => i.label).join(', ')}).`);
+  else if (semantic.industries.length) parts.push(`Its meaning points to ${semantic.industries.slice(0, 3).map(i => i.label).join(', ')}.`);
   parts.push(`Intrinsic profile: ${valuation.dimensions[0].detail.level}.`);
   const retail = valuation.dimensions.find(d => d.id === 'retail');
   parts.push(retail.state === 'estimated' ? `Validated retail range: ${retail.summary}.` : 'No market price is stated: validated comparable evidence is not yet sufficient.');

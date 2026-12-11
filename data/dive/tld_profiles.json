@@ -111,7 +111,8 @@
   "io": {
    "class": "cctld_generic",
    "semantic": [
-    "software"
+    "software",
+    "immersive"
    ],
    "country": "British Indian Ocean Territory"
   },
@@ -259,20 +260,23 @@
   "app": {
    "class": "new_gtld",
    "semantic": [
-    "software"
+    "software",
+    "immersive"
    ]
   },
   "dev": {
    "class": "new_gtld",
    "semantic": [
-    "software"
+    "software",
+    "immersive"
    ]
   },
   "tech": {
    "class": "new_gtld",
    "semantic": [
     "software",
-    "industrial"
+    "industrial",
+    "immersive"
    ]
   },
   "cloud": {
