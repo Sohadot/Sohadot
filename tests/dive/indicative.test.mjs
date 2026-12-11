@@ -163,3 +163,13 @@ test('a withheld estimate drops comparable prices with the figure', () => {
   assert.equal(view.state, 'withheld'); assert.equal(view.comparables, undefined); assert.equal(view.central, undefined);
   assert.ok(!JSON.stringify(view).includes('900'));
 });
+
+test('range width comes from the evidence spread, not from the fallback step', () => {
+  const exact = indicativeEstimate(base(), [SYN({ segment: { extension: 'com', name_types: ['compound'] } })], T);
+  const broad = indicativeEstimate(base(), [SYN({ segment: { extension_class: 'legacy_gtld' } })], T);
+  assert.notEqual(exact.evidenceLevel.step, broad.evidenceLevel.step);
+  assert.deepEqual([exact.low, exact.high], [broad.low, broad.high]);
+  assert.deepEqual([exact.low, exact.high], [700, 21000]);
+  assert.equal(exact.uncertainty.basisSales, 500); assert.equal(exact.uncertainty.spreadFactor, 30);
+  assert.match(exact.uncertainty.statement, /has not been measured/);
+});

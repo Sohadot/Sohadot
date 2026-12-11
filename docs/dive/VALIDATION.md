@@ -243,7 +243,17 @@ indicative estimate (`indicative.js`) on completed sales it has not seen.
   untouched test. A fifth entry measures the progressive fallback: the five nearest eligible
   comparable sales on the same extension first, then segment anchors from the most specific to
   the broadest. It reports the share of names that receive a figure, the coverage of the stated
-  range and the evidence step each figure came from. A fifth entry measures the progressive fallback (nearest comparable sales on the
+  range and the evidence step each figure came from.
+- Range: the stated range is where 80% of the reference sales fell (p10–p90 of a segment, or the
+  span of the nearest comparables). Its width comes from the evidence, not from the fallback step;
+  the profile only places the central value. Each figure reports its sample size, how far apart
+  the range ends are and the measured error for its basis, or that it is not measured.
+- Paired coverage diagnostic: on the same grouped holdout, nearest comparables only, the
+  progressive fallback and the extension-wide median are compared. The diagnostic reports how
+  many names receive a figure, and error, range coverage and range width on the cases all three
+  share and, separately, on the cases the fallback adds. Controlled scenarios withhold
+  same-structure sales or the name's linguistic data, and are reported apart from natural
+  scarcity. A fifth entry measures the progressive fallback (nearest comparable sales on the
   same extension first, then segment anchors from the most specific to the broadest) and reports
   how many sales each step estimated and the share of held-out sales inside its range.
 - Per-record rows are written privately (owner-only file); only aggregates are printed.

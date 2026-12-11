@@ -285,3 +285,59 @@ export function compareMethods(records, { mode = 'private_validation', side = 'r
   return { method: 'grouped-method-comparison/1', side, basis, records: usable.length, holdoutGroups: ids.length, methods, progressive,
     note: 'Methods fixed in advance; a comparison, not a selection. Small samples: differences below about 0.1 log10 or with sign-test p >= 0.05 are not evidence of a better method.' };
 }
+
+// Paired coverage diagnostic. On the same grouped holdout (a test record and its group never feed
+// any level), three ways of finding a monetary basis are compared:
+//   comparables_only: the 5 nearest eligible comparable sales on the extension, or no figure;
+//   progressive: the estimator (comparables, then segments from specific to broad);
+//   extension_median: the extension-wide segment (median and p10–p90), when it has enough sales.
+// Controlled scenarios simulate missing evidence, separately from natural scarcity:
+//   natural; no_close_comparables (training sales of the same structure group are withheld);
+//   no_linguistic_data (the test name's structure and profile are treated as unknown).
+export const DIAGNOSTIC_SCENARIOS = ['natural', 'no_close_comparables', 'no_linguistic_data'];
+export function coverageDiagnostic(records, { mode = 'private_validation', side = 'retail', basis = 'completed_sale_gross' } = {}) {
+  const purpose = mode === 'test' ? 'test' : 'private_validation';
+  const usable = (records || []).filter(r => !recordProblem(r, { mode }) && r.market_side === side && basisMatches(r.price_basis, basis));
+  const g = holdoutGroups(usable);
+  const ids = [...new Set(usable.map(r => g.get(r)))];
+  const opts = { mode, side, basis, purpose };
+  const scenarios = {};
+  for (const sc of DIAGNOSTIC_SCENARIOS) {
+    const res = { comparables_only: [], progressive: [], extension_median: [] };
+    for (const id of ids) {
+      for (const r0 of usable.filter(r => g.get(r) === id)) {
+        const r = sc === 'no_linguistic_data' ? { ...r0, name_type: null, profile_level: null } : r0;
+        let train = usable.filter(x => g.get(x) !== id);
+        if (sc === 'no_close_comparables') train = train.filter(x => STRUCTURE_GROUP[x.name_type] !== STRUCTURE_GROUP[r0.name_type]);
+        const anchors = buildAnchors(train, opts);
+        const input = { ...inputOf(r), domain: r.domain };
+        const cmp = indicativeEstimate({ ...input, comparables: train }, [], { side, purpose, basis });
+        const prog = indicativeEstimate({ ...input, comparables: train }, anchors, { side, purpose, basis });
+        const ext = anchors.find(a => a.segment.extension === r.extension && !a.segment.name_types);
+        const row = (lo, mid, hi) => (mid ? { est: true, error: err(mid, r.price_usd), inRange: r.price_usd >= lo && r.price_usd <= hi, width: Math.log10(hi / lo) } : { est: false });
+        res.comparables_only.push(cmp.state === 'indicative' ? row(cmp.low, cmp.central, cmp.high) : row());
+        res.progressive.push(prog.state === 'indicative' ? { ...row(prog.low, prog.central, prog.high), step: prog.evidenceLevel.label } : row());
+        res.extension_median.push(ext ? row(ext.quantiles.p10, ext.quantiles.p50, ext.quantiles.p90) : row());
+      }
+    }
+    const n = usable.length;
+    const shared = res.progressive.map((_, i) => i).filter(i => res.comparables_only[i].est && res.progressive[i].est && res.extension_median[i].est);
+    const added = res.progressive.map((_, i) => i).filter(i => res.progressive[i].est && !res.comparables_only[i].est);
+    const stats = (rows, idx) => {
+      const xs = idx.map(i => rows[i]);
+      if (xs.length < MIN_HOLDOUT) return { cases: xs.length, measurable: false, reason: 'fewer than the minimum held-out estimates; not measured, not zero' };
+      const e = xs.map(x => x.error).sort((a, b) => a - b), w = xs.map(x => x.width).sort((a, b) => a - b);
+      return { cases: xs.length, measurable: true, medianAbsLog10Error: +quantile(e, 0.5).toFixed(3), rangeCoverage: +(xs.filter(x => x.inRange).length / xs.length).toFixed(3), medianRangeWidthLog10: +quantile(w, 0.5).toFixed(3) };
+    };
+    const steps = {};
+    for (const x of res.progressive) { const k = x.est ? x.step : 'no basis'; steps[k] = (steps[k] || 0) + 1; }
+    scenarios[sc] = {
+      withNumericBasis: Object.fromEntries(Object.entries(res).map(([m, rows]) => [m, `${rows.filter(x => x.est).length}/${n}`])),
+      sharedCases: Object.fromEntries(Object.entries(res).map(([m, rows]) => [m, stats(rows, shared)])),
+      addedByFallback: stats(res.progressive, added),
+      progressiveSteps: steps,
+    };
+  }
+  return { method: 'paired-coverage-diagnostic/1', side, basis, records: usable.length, holdoutGroups: ids.length, scenarios,
+    note: 'Controlled scenarios withhold evidence on purpose and are reported separately from natural scarcity. A test record and its group never feed any level.' };
+}

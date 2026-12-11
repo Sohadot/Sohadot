@@ -13,7 +13,7 @@ import path from 'node:path';
 import { privateBase } from '../private_evidence.mjs';
 import { createEngine } from '../../js/dive/engine.js';
 import { nodeFetchJson } from '../../js/dive/data.js';
-import { validateIndicative, compareMethods } from '../../js/dive/indicative-validation.js';
+import { validateIndicative, compareMethods, coverageDiagnostic } from '../../js/dive/indicative-validation.js';
 import { REPO_ROOT } from '../private_evidence.mjs';
 import { writeOwnerOnly } from './export_package.mjs';
 
@@ -42,6 +42,7 @@ for (const side of [...new Set(enriched.map(r => r.market_side))]) {
     const key = `${side} / ${basis}`;
     out[key] = { leaveOneGroupOut: validateIndicative(enriched, { side, basis, split: { kind: 'leave_one_out' } }) };
     out[key].methodComparison = compareMethods(enriched, { side, basis });
+    out[key].coverageDiagnostic = coverageDiagnostic(enriched, { side, basis });
     const years = enriched.filter(r => r.market_side === side).map(r => Number(String(r.event_date).slice(0, 4))).sort((a, b) => a - b);
     if (years.length >= 4) {
       const cutoffYear = years[Math.floor(years.length * 0.7)];
@@ -56,6 +57,7 @@ for (const [side, v] of Object.entries(out)) {
   if (v.methodComparison) console.log(`${side} / method comparison (grouped, fixed methods): ${JSON.stringify(v.methodComparison)}`);
   for (const [kind, rep] of Object.entries(v)) {
     if (kind === 'methodComparison') continue;
+    if (kind === 'coverageDiagnostic') { console.log(`${side} / paired coverage diagnostic: ${JSON.stringify(rep)}`); continue; }
     console.log(`${side} / ${kind}: usable ${rep.records.usable}, refused ${rep.records.refused}; ${JSON.stringify(rep.summary)}; sensitivity ${JSON.stringify(rep.sensitivity)}`);
     console.log(`  by segment: ${JSON.stringify(rep.bySegment)}`);
     console.log(`  by evidence strength: ${JSON.stringify(rep.byEvidenceStrength)}`);

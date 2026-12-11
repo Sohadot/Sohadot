@@ -106,7 +106,7 @@ export function eligibilityProblem(d, { purpose, basis, side }) {
 }
 
 // The closest segment that has an eligible anchor, from the most specific to the broadest. Each
-// step down is reported and widens the range. Ineligible anchors are removed first.
+// step down is reported. Ineligible anchors are removed first.
 export function selectAnchor(anchors, { extension, extensionClass, nameType, side, purpose, basis = 'completed_sale_gross' }) {
   const group = STRUCTURE_GROUP[nameType] || null;
   const typeOk = d => !d.segment?.name_types?.length || d.segment.name_types.some(t => STRUCTURE_GROUP[t] === group || t === nameType);
@@ -171,11 +171,11 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
       reason: `No price distribution eligible for this purpose, price basis and market side (${side}) exists for this extension or its class, so no figure is given rather than an unsupported one.`, remediation };
   }
   const d = sel.dataset;
-  // Each fallback step widens the band by one quantile on each side.
+  // The range is where 80% of the reference sales fell (p10–p90): its width comes from the
+  // evidence, not from the fallback step. The profile only places the central value.
   const pos = POSITION[profileLevel] || POSITION.modest;
-  const widen = (q, dir) => Q[Math.max(0, Math.min(Q.length - 1, Q.indexOf(q) + dir * sel.level))];
-  const low = roundSig(d.quantiles[widen(pos.low, -1)]);
-  const high = roundSig(d.quantiles[widen(pos.high, 1)]);
+  const low = roundSig(d.quantiles.p10);
+  const high = roundSig(d.quantiles.p90);
   const mid = roundSig(d.quantiles[pos.mid]);
   const idx = ORDER.indexOf(profileLevel);
   const neighbour = l => (l ? roundSig(d.quantiles[POSITION[l].mid]) : null);
@@ -191,13 +191,14 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
     setAside,
     contextSignals: contextSignals(context),
     drivers: (dimensions || []).map(x => ({ characteristic: x.label, rating: x.rating, basis: x.basis })),
-    position: `${profileLevel} profile: central value at the ${pos.mid.slice(1)}th percentile of the anchor distribution, range ${widen(pos.low, -1).slice(1)}th–${widen(pos.high, 1).slice(1)}th percentile`,
+    position: `${profileLevel} profile: central value at the ${pos.mid.slice(1)}th percentile of the reference distribution; the range is its 10th–90th percentile`,
+    uncertainty: uncertaintyOf({ n: d.n, low: d.quantiles.p10, high: d.quantiles.p90, measured: d.measured_error ?? null }),
     sensitivity: { oneLevelLower: neighbour(ORDER[idx - 1]), oneLevelHigher: neighbour(ORDER[idx + 1]) },
     assumptions: [
       'Unvalidated assumption: the name\'s profile is assumed to place it in the matching part of the price distribution of comparable names. This mapping has not been tested on independent sales and is not an approved valuation method.',
       ...(mixed ? ['This is a mixed-market figure: the source does not separate investor (wholesale) from end-user (retail) prices, so it is not a wholesale or retail estimate.'] : []),
       `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
-      sel.level ? `No anchor exists for the exact segment; the broader segment "${sel.label}" is used and the range is widened.` : `Anchor segment: ${sel.label}.`,
+      sel.level ? `No reference exists for the exact segment; the broader segment "${sel.label}" is used. The range is that segment's own spread of sales.` : `Reference segment: ${sel.label}.`,
       `This is a ${d.segment?.market === true ? 'whole-market' : 'segment'} reference for names of this kind, not a valuation specific to this name.`,
       'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
     ],
@@ -226,6 +227,7 @@ function comparableEstimate(near, { side, purpose, basis, profileLevel, dimensio
     contextSignals: contextSignals(context),
     drivers: (dimensions || []).map(x => ({ characteristic: x.label, rating: x.rating, basis: x.basis })),
     position: `${profileLevel} profile: median and span of the ${near.length} nearest eligible comparable sales on this extension`,
+    uncertainty: uncertaintyOf({ n: near.length, low: prices[0], high: prices[prices.length - 1], measured: null }),
     assumptions: [
       `Comparables are the ${near.length} eligible completed sales on this extension closest in structure, label length and assessed profile; the distance is fixed in advance, not tuned.`,
       `Price basis: ${basis === 'completed_sale_net' ? 'net seller proceeds after fees' : basis === 'completed_sale_reported' ? 'completed-sale amounts as reported (gross or net not stated)' : 'gross completed-sale price'}.`,
@@ -237,6 +239,13 @@ function comparableEstimate(near, { side, purpose, basis, profileLevel, dimensio
     ],
     remediation: purpose === 'release' ? [] : [`Computed for ${purpose === 'test' ? 'tests with synthetic data' : 'private validation'} only; it is never shown publicly.`],
   };
+}
+// Uncertainty from the evidence itself: sample size, how far apart the range ends are, and the
+// measured holdout error where one exists. Never inferred from the fallback step alone.
+function uncertaintyOf({ n, low, high, measured }) {
+  return { basisSales: n, spreadFactor: low > 0 ? +(high / low).toFixed(1) : null,
+    measuredError: measured ?? 'not measured for this basis',
+    statement: `Based on ${n} sales; the high end of the range is about ${low > 0 ? Math.round(high / low) : '?'} times the low end. ${measured ? `Measured holdout error: ${measured}.` : 'Accuracy for this basis has not been measured.'}` };
 }
 const quantileOf = (sorted, p) => { const h = (sorted.length - 1) * p, lo = Math.floor(h), hi = Math.ceil(h); return sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo); };
 
