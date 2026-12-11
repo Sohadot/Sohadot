@@ -340,13 +340,13 @@ function renderConfidence(r) {
 const yearOf = c => c.year || (c.sale_date ? String(c.sale_date).slice(0, 4) : null);
 const ov = (title, body, k = null) => `<div class="dv-ov-block"><h3 class="dv-ov-h">${esc(title)}${k ? ` ${kind(k)}` : ''}</h3>${body}</div>`;
 
-// The indicative price stays a reported state until its release gate opens; no figure is
+// The indicative value stays a reported state until its release gate opens; no figure is
 // rendered while it is withheld.
 function indicativeLine(ind) {
   if (!ind?.retail) return 'Not applicable';
   const sides = [ind.retail, ind.wholesale, ind.mixed].filter(Boolean);
   const shown = sides.find(x => x.released);
-  if (shown) return `About $${shown.central.toLocaleString('en-US')} (range $${shown.low.toLocaleString('en-US')} – $${shown.high.toLocaleString('en-US')}), ${shown.marketLabel}; an indication, not an appraisal`;
+  if (shown) return `About $${shown.central.toLocaleString('en-US')} (range $${shown.low.toLocaleString('en-US')} – $${shown.high.toLocaleString('en-US')}), ${shown.marketLabel}; an indicative value, not an offer, a certified valuation or a guaranteed price`;
   if (sides.some(x => x.state === 'withheld')) return 'Not released: the method has not yet passed independent validation.';
   return 'Not available yet: no cleared price distribution exists for names like this one.';
 }
@@ -355,7 +355,7 @@ function renderIndicative(ind) {
   if (!ind) return '';
   const r = [ind.retail, ind.wholesale, ind.mixed].find(x => x?.released) || ind.retail;
   return `<div class="value-box dv-dim dv-dim-indicative">
-      <div class="vb-label">Indicative price (prototype)</div><div>${kind(r.released ? 'interpretation' : 'insufficient')}</div>
+      <div class="vb-label">Indicative value (prototype)</div><div>${kind(r.released ? 'interpretation' : 'insufficient')}</div>
       <div class="dv-dim-sum">${esc(indicativeLine(ind))}</div>
       <div class="vb-sub">${esc(ind.gate)}</div>
       ${r.reason ? `<p class="dv-src">${esc(r.reason)}</p>` : ''}
@@ -370,10 +370,10 @@ function overviewValue(r) {
   const priced = [retail, wholesale].find(d => d?.state === 'estimated');
   const price = priced
     ? `<p class="dv-ov-value">${esc(priced.summary)}</p><p class="dv-src">${esc(priced.title)} · method ${esc(priced.method)} · ${esc(priced.n)} calibration transactions</p>`
-    : `<p class="dv-ov-value">${kind('insufficient')} No market price is stated</p><p class="dv-src">Validated sales evidence for this kind of name is not yet sufficient, so no figure is shown rather than an unsupported one.</p>`;
+    : `<p class="dv-ov-value">${kind('insufficient')} No price figure is stated</p><p class="dv-src">Validated sales evidence for this kind of name is not yet sufficient, so no figure is shown rather than an unsupported one.</p>`;
   return ov('Value', `${price}
     <dl class="dv-dl dv-ov-dl">
-      <dt>Indicative price</dt><dd>${esc(indicativeLine(r.valuation.indicative))}</dd>
+      <dt>Indicative value</dt><dd>${esc(indicativeLine(r.valuation.indicative))}</dd>
       <dt>Intrinsic profile</dt><dd>${esc(dims.intrinsic?.summary || '—')}</dd>
       <dt>Development potential</dt><dd>${esc(dims.development?.summary || '—')}</dd>
       <dt>Liquidity</dt><dd>${words(r.liquidity.level)}</dd>

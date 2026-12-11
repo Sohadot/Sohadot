@@ -120,7 +120,7 @@ export function strategicSummary(ctx) {
   else if (semantic.industries.length) parts.push(`Its meaning points to ${semantic.industries.slice(0, 3).map(i => i.label).join(', ')}.`);
   parts.push(`Intrinsic profile: ${valuation.dimensions[0].detail.level}.`);
   const retail = valuation.dimensions.find(d => d.id === 'retail');
-  parts.push(retail.state === 'estimated' ? `Validated retail range: ${retail.summary}.` : 'No market price is stated: validated comparable evidence is not yet sufficient.');
+  parts.push(retail.state === 'estimated' ? `Validated retail range: ${retail.summary}.` : 'No price figure is stated: validated comparable evidence is not yet sufficient.');
   if (comparables.state === 'context_only' || comparables.state === 'relevant_not_calibration_eligible') parts.push('Related transactions are shown as market context.');
   if (comparables.ownHistory?.length) parts.push(`${comparables.ownHistory.length} documented sale(s) of this domain are listed as its own sales history, separately from comparables.`);
   parts.push(liquidity.level === 'not determined' ? 'Liquidity is not determined: too few factors can be assessed.' : `Liquidity indicators: ${liquidity.level}.`);

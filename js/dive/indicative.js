@@ -152,7 +152,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
   return {
     state: 'indicative', method: INDICATIVE_METHOD, side, purpose, basis,
     central: mid, low, high,
-        marketLabel: mixed ? 'mixed market: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'retail (end-user) sales' : 'wholesale (investor) sales',
+        marketLabel: mixed ? 'mixed reference: the source does not separate investor (wholesale) and end-user (retail) sales' : side === 'retail' ? 'end-user retail reference' : 'wholesale reference',
     released: false,
     releasable: purpose === 'release',
     anchor: { id: d.id, source: d.source, source_url: d.source_url || null, period: d.period, n: d.n, sample: d.sample, price_basis: d.price_basis, market_side: d.market_side, rights: d.rights, synthetic: !!d.synthetic, segment: sel.label, fallbackLevel: sel.level },
@@ -169,7 +169,7 @@ export function indicativeEstimate({ identity, lexicalStatus, extensionClass, pr
       'Context signals are shown beside the figure and not applied automatically, because no effect size for them has been validated. Ownership never changes the figure.',
     ],
     limitations: [
-      'An indication of a typical sale for names like this one, not an appraisal or a guaranteed price.',
+      'An indicative value: a position in a named reference distribution of completed sales, shown with its basis, sample, period and uncertainty. It is not an observed sale, an asking price, an offer, a certified valuation or a guarantee of any negotiated price.',
       'A single sale depends on one buyer\'s need, the seller\'s urgency, timing and negotiation, and can be far below or above this range.',
       'Asking prices, offers and third-party appraisals are not sales and are not used.',
     ],
