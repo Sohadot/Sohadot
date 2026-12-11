@@ -359,3 +359,39 @@ test('controls: stated specialist, direct industry and geographic links are unch
   assert.ok(tx.semantic.industries.some(i => i.id === 'industrial' && i.strength === 'direct'));
   assert.equal(tx.valuation.provisional.factors.find(f => f.id === 'commercial').rating, 'high');
 });
+
+test('a compound mixing a low- and a high-confidence register keeps each segment\'s provenance and selects the stated one in either order', async () => {
+  const e = await engine();
+  // Development examples: an anatomy fragment (low confidence, WordNet category "body") joined
+  // to a field-of-study name (high confidence), in both orders.
+  const pairs = [['spleenosteology.com', 'osteologyspleen.com', 'spleen', 'osteology'], ['alaemycology.com', 'mycologyalae.com', 'alae', 'mycology']];
+  for (const [lowFirst, highFirst, low, high] of pairs) {
+    for (const n of [lowFirst, highFirst]) {
+      const r = await e.analyze(n, { now: NOW });
+      const seg = t => r.lexical.segments.find(s => s.text === t);
+      // Segment provenance: each part keeps its own register, confidence and basis.
+      assert.equal(seg(low).register, 'medical', `${n}: ${low}`);
+      assert.equal(seg(low).registerConfidence, 'low', `${n}: ${low}`);
+      assert.match(seg(low).registerBasis, /body/, `${n}: ${low}`);
+      assert.equal(seg(high).register, 'scientific', `${n}: ${high}`);
+      assert.equal(seg(high).registerConfidence, 'high', `${n}: ${high}`);
+      assert.match(seg(high).registerBasis, /field of study/, `${n}: ${high}`);
+      // Selected register: the stated segment, whatever the order.
+      assert.equal(r.lexical.register.register, 'scientific', n);
+      assert.equal(r.lexical.register.confidence, 'high', n);
+      assert.equal(r.lexical.register.segment, high, n);
+      assert.match(r.lexical.register.basis, new RegExp(`segment "${high}"`), n);
+      assert.ok(hasStatedRegister(r.lexical.register), n);
+      // The low-confidence segment contributes no industry link.
+      assert.ok(!r.semantic.industries.some(i => i.id === 'health'), `${n}: no Health link from "${low}"`);
+      assert.ok(!r.semantic.industries.some(i => i.evidence.some(x => x.via.includes(`segment "${low}"`))), `${n}: no evidence cites "${low}"`);
+    }
+    const [a, b] = await Promise.all([lowFirst, highFirst].map(n => e.analyze(n, { now: NOW })));
+    assert.deepEqual(a.semantic.industries.map(i => i.id), b.semantic.industries.map(i => i.id), `${lowFirst} / ${highFirst}: order does not change the industry`);
+  }
+  // Direct keyword and WordNet subject-field routes are unchanged by the confidence gate.
+  const direct = await e.analyze('heartcare.com', { now: NOW });
+  assert.ok(direct.semantic.industries.some(i => i.id === 'health' && i.strength === 'direct' && i.evidence.some(x => /industry term/.test(x.via))));
+  const topic = await e.analyze('biochemistry.com', { now: NOW });
+  assert.ok(topic.semantic.industries.some(i => i.id === 'science' && i.strength === 'direct' && i.evidence.some(x => /subject field/.test(x.via))));
+});
