@@ -167,7 +167,9 @@ export class Lexicon {
       return {
         word, lemma: form, wordnet: null, common: false, extended: false, multilingual: true, inflected: true,
         given: false, surname: false, geo: null, acronym: null, alternative: null, frequency: 0, translation: tr,
-        sources: [`form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`,
+        sources: [tr?.some(t => t.transliterated) && !this.multi.words.has(form)
+          ? `spelling variant of the transliterated word "${form}", low confidence`
+          : `form of "${form}" in the common-word list (${this.multi.languages.join('/')}), low confidence`,
           ...(tr ? [`${this.lex.translationSource} (${tr.map(t => `${t.lang}: "${t.english}"`).join(', ')})`] : [])],
       };
     }
@@ -376,7 +378,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   const form = identity.lexicalForm;
   const result = {
     form, characters: characterProfile(identity.lexicalForm || identity.labelUnicode),
-    status: null, segments: [], alternatives: [], ambiguity: { ambiguous: false, readings: [] },
+    status: null, segments: [], alternatives: [], ambiguity: { ambiguous: false, readings: [] }, languageReadings: [],
     register: { register: null, basis: null, topics: [] }, rarity: null,
     pronounceability: null, recognised: [], facts: [], interpretations: [], limitations: [],
   };
@@ -426,8 +428,18 @@ export async function analyzeLexical(identity, data, lexicon = null) {
       const splitsOff = alt => { let k = 0, extra = false; for (const x of alt.segments) { k += x.text.length; if (!topCuts.has(k)) extra = true; } return extra
         && [...topCuts].every(c => { let m = 0; return alt.segments.some(x => (m += x.text.length) === c); })
         && alt.segments.some(x => !top.segments.some(t => t.text === x.text) && !x.info?.wordnet && !lex.functionWords?.has(x.text)); };
+      // A dictionary word read as its own parts ("sunflower" → "sun" + "flower") is the same word,
+      // not a competing reading, when its dictionary definition names its head part: the split adds
+      // no meaning. A split that reads differently ("therapist" → "the" + "rapist") stays listed.
+      const sameWord = alt => {
+        if (top.segments.length !== 1 || !top.segments[0].info?.wordnet || alt.segments.length !== 2) return false;
+        const head = alt.segments[1].text;
+        if (head.length < 3) return false;
+        const re = new RegExp(`\\b${head}(s|es)?\\b`);
+        return top.segments[0].info.wordnet.s.some(x => re.test(String(x[3] || '').toLowerCase()));
+      };
       for (const alt of segs.slice(1)) {
-        if (splitsOff(alt)) continue;
+        if (splitsOff(alt) || sameWord(alt)) continue;
         const fullyKnown = alt.segments.every(s => s.info);
         if (fullyKnown && Math.abs(alt.cost - top.cost) <= 0.7 && alt.segments.length > 0) {
           alternatives.push(alt.segments.map(s => s.text));
@@ -471,6 +483,12 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   });
   const isSingle = result.segments.length === 1 && knownWords.length === 1;
   const knownLetters = knownWords.reduce((n, s) => n + s.text.length, 0);
+  // Words that carry evidence of an intended reading: common words, words in use, translations,
+  // places and names. Rare or specialist dictionary entries found inside an otherwise unknown
+  // string ("ara", a constellation, in "arafitaho") are more likely coincidences of spelling, so
+  // they do not make a name a partial compound on their own.
+  const strongWords = knownWords.filter(w => w.common || w.frequency > 0 || w.translation || w.geo || w.given || w.surname || w.multilingual);
+  const strongLetters = strongWords.reduce((n, s) => n + s.text.length, 0);
   unknown = result.segments.filter(s => s.kind === 'unknown');
   const acronym = lex.acronyms.get(form);
   const famous = lex.famousMarks.has(form) || lex.knownIdentities.has(form);
@@ -491,7 +509,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     const allNames = knownWords.every(s => s.given || s.surname);
     const anyGeo = knownWords.some(s => s.geo);
     result.status = allNames ? 'personal_name' : anyGeo ? 'geographic_compound' : 'compound';
-  } else if (knownWords.length >= 1 && unknown.length >= 1 && knownLetters * 2 >= form.replace(/[^a-z]/g, '').length && knownWords.some(w => w.text.length >= 3)) {
+  } else if (knownWords.length >= 1 && unknown.length >= 1 && strongLetters * 2 >= form.replace(/[^a-z]/g, '').length && strongWords.some(w => w.text.length >= 3)) {
     result.status = 'partial_compound';
   } else if (knownWords.length >= 1 && unknown.length >= 1) {
     result.status = result.pronounceability.level === 'pronounceable' ? 'invented_pronounceable' : 'unpronounceable_string';
@@ -597,11 +615,79 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   }
   if (result.ambiguity.resolvedBy) result.interpretations.push(`Most likely read as "${uniq[0]}"; ${uniq.slice(1).map(r => `"${r}"`).join(' or ')} ${uniq.length > 2 ? 'are' : 'is'} possible but ranked lower because no phrase pattern supports ${uniq.length > 2 ? 'them' : 'it'}.`);
   else if (result.ambiguity.ambiguous) result.interpretations.push(`Can be read more than one way: ${uniq.map(r => `"${r}"`).join(' or ')}.`);
-  result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words without language identification.');
+  languageReadings(result, identity, lex);
+  result.limitations.push('Word lists are English-centred; recognition in other languages is limited to common French, Spanish, German, Italian and Portuguese words and a short list of common Arabic words in Latin spelling, without language identification.');
   return result;
 }
 
-const LANG_NAME = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', de: 'German' };
+const LANG_NAME = { en: 'English', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese', de: 'German', ar: 'Arabic', nl: 'Dutch' };
+// Readings in other languages, reported beside the chosen reading and never replacing it or
+// feeding any score: an English word that is also a word in another language ("pain": French
+// for "bread"), and a Latin spelling of an Arabic word, which can stand for different Arabic words
+// ("amal": hope or work). Arabic spellings come from a report-only list: the structural reading
+// (segments, meanings, scores) is the one the engine would give without it. A country-code
+// extension whose country uses the language is a contextual signal about its audience, not
+// language identification.
+function languageReadings(result, identity, lex) {
+  const suffix = String(identity?.suffix || '').toLowerCase();
+  const extLangs = lex.cctldLanguages?.get(suffix.split('.').pop()) || [];
+  const group = tr => {
+    const m = new Map();
+    for (const t of tr) { if (!m.has(t.lang)) m.set(t.lang, []); if (!m.get(t.lang).includes(t.english)) m.get(t.lang).push(t.english); }
+    return [...m].map(([lang, senses]) => ({ lang, senses, transliterated: tr.some(t => t.lang === lang && t.transliterated) }));
+  };
+  const quoted = xs => xs.map(x => `"${x}"`);
+  const either = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0];
+  const both = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0];
+  const langName = g => `${LANG_NAME[g.lang] || g.lang}${g.transliterated ? ' (Latin spelling)' : ''}`;
+  // Languages with the same senses are named together: 'Spanish, Italian and Portuguese for "house"'.
+  const say = groups => {
+    const bySense = new Map();
+    for (const g of groups) { const k = g.senses.join('|'); if (!bySense.has(k)) bySense.set(k, []); bySense.get(k).push(g); }
+    return both([...bySense.values()].map(gs => `${both(gs.map(langName))} for ${either(quoted(gs[0].senses))}`));
+  };
+  const plain = gs => gs.map(g => LANG_NAME[g.lang] || g.lang);
+  const context = local => (local.length ? ` On .${suffix}, whose country uses ${both(plain(local))}, the ${either(plain(local))} reading is plausible for the extension's audience; this is a contextual signal, not language identification.` : '');
+  const translit = lex.transliterations || new Map();
+  const out = [];
+  const seen = new Set();
+  // A whole name that is one Arabic spelling, even where the structural reading splits it.
+  const parts = result.segments.length > 1 && translit.has(result.form) ? [{ text: result.form, whole: true }] : [];
+  for (const s of [...parts, ...result.segments]) {
+    if (seen.has(s.text)) continue;
+    seen.add(s.text);
+    const english = !s.whole && !s.translation && (s.wordnet || s.common);
+    // A low-confidence spelling variant ("momtaze" for "momtaz") is reported under the listed spelling.
+    const variantOf = !translit.has(s.text) && s.lemma && s.lemma !== s.text && translit.has(s.lemma)
+      && (s.translation || []).some(t => t.transliterated) ? s.lemma : null;
+    const arabic = translit.has(s.text) ? group(translit.get(s.text)) : variantOf ? group(translit.get(variantOf)) : [];
+    const plainOther = (s.translationAvailable || []).filter(t => !t.transliterated);
+    const other = [...(english && plainOther.length ? group(plainOther) : []), ...(english ? arabic : [])];
+    if (other.length) {
+      const local = other.filter(g => extLangs.includes(g.lang));
+      out.push({ part: s.text, kind: 'cross_language', chosen: 'en', other, extensionLanguages: local.map(g => g.lang) });
+      result.interpretations.push(`"${s.text}" is read as English; it is also ${say(other)}. Which reading a buyer takes depends on the audience.${context(local)}`);
+      continue;
+    }
+    for (const g of arabic) {
+      const several = g.senses.length > 1;
+      const local = extLangs.includes(g.lang) ? [g] : [];
+      // Read as Arabic when a sourced spelling became the reading; otherwise reported only.
+      const reportOnly = !(s.translation || []).some(t => t.transliterated && t.lang === g.lang);
+      out.push({ part: s.text, kind: several ? 'transliteration_ambiguous' : 'transliteration', other: [g], extensionLanguages: local.map(x => x.lang), reportOnly, ...(variantOf ? { variantOf } : {}) });
+      const split = s.whole ? ` The structural reading (${result.segments.map(x => `"${x.text}"`).join(' + ')}) is kept for the analysis.` : '';
+      const also = reportOnly ? 'also ' : '';
+      const variant = variantOf ? ' The variant (an added final letter) is read with low confidence.' : '';
+      const what = variantOf ? `${also}a variant of "${variantOf}", ` : also;
+      result.interpretations.push((several
+        ? `"${s.text}" is ${what}a Latin spelling of Arabic that can stand for different Arabic words: ${either(quoted(g.senses))}. No single sense is chosen.`
+        : `"${s.text}" is ${what}a Latin spelling of the Arabic word for "${g.senses[0]}". Arabic has no single Latin spelling, so the same word can be written in other ways.`)
+        + `${variant}${reportOnly ? `${split} This reading is reported only and does not change the analysis.` : ''}${context(local)}`);
+    }
+  }
+  result.languageReadings = out;
+}
+
 const isElementSense = sense => sense?.lexname === 'noun.substance' && /\belement\b/.test(sense.gloss || '');
 const CHEM_GLOSS = /\b(chemical|compound|element|atom|molecule|acid|oxide|electrically charged|metallic)/;
 const isChemical = w => w.senses.some(x => x.lexname === 'noun.substance' && (x.topics || []).includes('chemistry'))
