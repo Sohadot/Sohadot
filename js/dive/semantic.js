@@ -9,6 +9,8 @@
 //         or WordNet topic of that segment), never through a substring.
 //         Facts (dictionary meanings) and interpretations are kept apart.
 
+import { hasStatedRegister } from './lexical.js';
+
 const FUNCTION_OF_LEXNAME = {
   'noun.artifact': 'product or object', 'noun.act': 'activity or service', 'noun.food': 'food or drink',
   'noun.location': 'place', 'noun.person': 'person or profession', 'noun.cognition': 'field of knowledge or idea',
@@ -123,7 +125,9 @@ export async function analyzeSemantic(identity, lexical, data) {
   const REGISTER_INDUSTRY = { medical: 'health', scientific: 'science', industrial: 'industrial' };
   const regInd = REGISTER_INDUSTRY[lexical.register?.register];
   const commonWord = words.length === 1 && words[0].common;
-  if (regInd && !links.has(regInd) && !lexical.register.lowConfidence && !commonWord) {
+  // Only a register stated with high confidence creates an industry link; a low or unrecorded
+  // confidence (an anatomy category, a secondary sense, a word-formation element) does not.
+  if (regInd && !links.has(regInd) && hasStatedRegister(lexical.register) && !commonWord) {
     add(regInd, lexical.form, `specialist ${lexical.register.register} vocabulary (${lexical.register.basis})`, 'related');
   }
   out.industries = [...links.values()].sort((a, b) => (a.strength === b.strength ? b.evidence.length - a.evidence.length : a.strength === 'direct' ? -1 : 1));

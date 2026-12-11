@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { engine, NOW } from './helpers.mjs';
+import { hasStatedRegister } from '../../js/dive/lexical.js';
 
 const analyze = async s => (await engine()).analyze(s);
 
@@ -269,7 +270,10 @@ test('a short listed abbreviation inside a longer name is read by context, with 
   // Genuine chemical context keeps the element reading, and the abbreviation is the alternative.
   const ne = await e.analyze('arneon.com');
   assert.match(ne.semantic.meanings.find(m => m.word === 'ar').gloss, /inert gas/);
-  assert.deepEqual(ne.semantic.industries.map(i => i.id), ['science']);
+  // The element reading is a dictionary fact, but its scientific register rests only on a WordNet
+  // category (low confidence), so it does not create a Science & research link by itself.
+  assert.deepEqual(ne.semantic.industries.map(i => i.id), []);
+  assert.equal(ne.lexical.register.confidence, 'low');
   assert.ok(ne.lexical.context.some(c => c.part === 'ar' && /augmented reality/.test(c.setAside)));
   // Other established abbreviations in context.
   const cases = { 'aitools.com': ['ai', 'artificial intelligence', 'ai'], 'evcharging.com': ['ev', 'electric vehicle', 'auto'], 'pvgalaxy.com': ['pv', 'photovoltaic', 'energy'], 'otadapt.com': ['ot', 'operational technology', 'industrial'], 'vrtopsight.com': ['vr', 'virtual reality', 'immersive'], 'accountccy.com': ['ccy', 'currency (forex abbreviation)', 'finance'] };
@@ -282,4 +286,76 @@ test('a short listed abbreviation inside a longer name is read by context, with 
   assert.match((await e.analyze('buycta.com')).semantic.meanings.find(m => m.word === 'cta').gloss, /call to action or commodity trading advisor/);
   const la = await e.analyze('dakhlacommodities.com');
   assert.notEqual(la.semantic.meanings.find(m => m.word === 'la')?.gloss, 'Los Angeles');
+});
+
+// Register confidence and provenance. A specialist register inferred with low confidence (an
+// anatomy or substance category, a secondary sense, a word-formation element) is reported, but it
+// never creates an industry link, in a single word or inside a compound.
+test('register confidence is explicit on each segment and carried to the whole name with its provenance', async () => {
+  const e = await engine();
+  const one = await e.analyze('alae.com', { now: NOW });
+  assert.equal(one.lexical.register.register, 'medical');
+  assert.equal(one.lexical.register.confidence, 'low');
+  const comp = await e.analyze('sockalae.com', { now: NOW });
+  const alae = comp.lexical.segments.find(s => s.text === 'alae');
+  assert.equal(alae.registerConfidence, 'low');
+  assert.match(alae.registerBasis, /body/);
+  assert.equal(comp.lexical.segments.find(s => s.text === 'sock').registerConfidence, null, 'a general word states no register confidence');
+  assert.equal(comp.lexical.register.register, 'medical', 'the register is still reported');
+  assert.equal(comp.lexical.register.confidence, 'low');
+  assert.equal(comp.lexical.register.lowConfidence, true);
+  assert.equal(comp.lexical.register.segment, 'alae');
+  assert.match(comp.lexical.register.basis, /segment "alae": .*body/);
+  // A stated register keeps high confidence, in a single word and through a compound.
+  const field = await e.analyze('osteologyhub.com', { now: NOW });
+  assert.equal(field.lexical.register.confidence, 'high');
+  assert.equal(field.lexical.register.segment, 'osteology');
+  assert.equal((await e.analyze('biochemistry.com', { now: NOW })).lexical.register.confidence, 'high');
+});
+
+test('unknown or low register confidence is never positive evidence', () => {
+  assert.equal(hasStatedRegister({ register: 'medical' }), false, 'missing confidence');
+  assert.equal(hasStatedRegister({ register: 'medical', confidence: undefined }), false);
+  assert.equal(hasStatedRegister({ register: 'medical', confidence: 'low' }), false);
+  assert.equal(hasStatedRegister({ register: 'general', confidence: 'high' }), false);
+  assert.equal(hasStatedRegister(null), false);
+  assert.equal(hasStatedRegister({ register: 'scientific', confidence: 'high' }), true);
+});
+
+test('a low-confidence register alone creates no industry link, buyers or commercial uplift, in a single word or a compound', async () => {
+  const e = await engine();
+  // Fragments whose only specialist reading is a low-confidence register: anatomy ("alae", "ulna",
+  // "spleen", "tarsus") and substance ("tusk", "si").
+  for (const n of ['alae.com', 'sockalae.com', 'ulnapillow.com', 'spleenlamp.com', 'tarsusfork.com', 'tuskbidet.com', 'siweaving.com']) {
+    const r = await e.analyze(n, { now: NOW });
+    const viaRegister = r.semantic.industries.filter(i => i.evidence.some(x => /^specialist .* vocabulary/.test(x.via)));
+    assert.deepEqual(viaRegister, [], `${n}: no industry from a low-confidence register`);
+    assert.ok(!r.commercial.buyers.some(b => /^(Health|Science)/.test(b.basis)), `${n}: no sector buyers`);
+    const p = r.valuation.provisional;
+    assert.equal(p.factors.find(f => f.id === 'commercial').rating, 'open', `${n}: no commercial uplift`);
+    // The dictionary meanings themselves are kept.
+    assert.ok(r.semantic.meanings.length >= 1, `${n}: meanings kept`);
+  }
+  const sock = await e.analyze('sockalae.com', { now: NOW });
+  assert.ok(sock.semantic.meanings.some(m => m.word === 'alae' && /wing/.test(m.gloss)));
+  // Every register-derived link that remains anywhere rests on a stated register.
+  for (const n of ['osteologyhub.com', 'mycologyhub.com', 'genomics.com', 'bonsaicardiology.com', 'sockalae.com', 'arneon.com']) {
+    const r = await e.analyze(n, { now: NOW });
+    if (r.semantic.industries.some(i => i.evidence.some(x => /^specialist .* vocabulary/.test(x.via)))) assert.ok(hasStatedRegister(r.lexical.register), n);
+  }
+});
+
+test('controls: stated specialist, direct industry and geographic links are unchanged', async () => {
+  const e = await engine();
+  const ids = async n => (await e.analyze(n, { now: NOW })).semantic.industries.map(i => `${i.id}:${i.strength}`);
+  assert.deepEqual(await ids('osteologyhub.com'), ['science:related'], 'stated register through a compound');
+  assert.ok((await ids('genomics.com')).includes('science:related'));
+  assert.ok((await ids('biochemistry.com')).includes('science:direct'));
+  assert.ok((await ids('heartcare.com')).includes('health:direct'));
+  assert.ok((await ids('radiologylab.com')).includes('health:direct'));
+  assert.ok((await ids('woklab.com')).includes('science:direct'));
+  const tx = await e.analyze('texasroofing.com', { now: NOW });
+  assert.equal(tx.lexical.status, 'geographic_compound');
+  assert.ok(tx.semantic.industries.some(i => i.id === 'industrial' && i.strength === 'direct'));
+  assert.equal(tx.valuation.provisional.factors.find(f => f.id === 'commercial').rating, 'high');
 });

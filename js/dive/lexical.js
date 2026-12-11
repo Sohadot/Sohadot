@@ -270,8 +270,12 @@ export class Lexicon {
   }
 }
 
+// Every specialist register states its confidence explicitly: 'high' when a WordNet topic of the
+// leading sense or a field-of-study name supports it, 'low' when it rests on a secondary sense, a
+// WordNet category or a word-formation element. A register without a stated confidence is not
+// evidence of anything (see hasStatedRegister).
 function registerOf(info, lex) {
-  if (!info) return { register: null, topics: [], basis: null };
+  if (!info) return { register: null, topics: [], basis: null, confidence: null };
   const topics = [];
   // A common word is specialist only when its main (first) sense is; an
   // uncommon word may take the topic of any listed sense.
@@ -283,23 +287,29 @@ function registerOf(info, lex) {
   for (const t of ordered) {
     const r = lex.registerOfTopic.get(t);
     if (r) return firstTopics.has(t)
-      ? { register: r, topics, basis: `WordNet topic "${t}"` }
-      : { register: r, topics, basis: `WordNet topic "${t}" of a secondary sense`, lowConfidence: true };
+      ? { register: r, topics, basis: `WordNet topic "${t}"`, confidence: 'high' }
+      : { register: r, topics, basis: `WordNet topic "${t}" of a secondary sense`, confidence: 'low', lowConfidence: true };
   }
   if (info.wordnet && !info.common) {
     const first = info.wordnet.s[0][1];
-    if (first === 'noun.body') return { register: 'medical', topics, basis: 'WordNet category "body" (anatomy)', lowConfidence: true };
+    if (first === 'noun.body') return { register: 'medical', topics, basis: 'WordNet category "body" (anatomy)', confidence: 'low', lowConfidence: true };
     if (['noun.substance', 'noun.process', 'noun.phenomenon'].includes(first) && !info.frequency) {
-      return { register: 'scientific', topics, basis: `WordNet category "${first.split('.')[1]}" for an uncommon word`, lowConfidence: true };
+      return { register: 'scientific', topics, basis: `WordNet category "${first.split('.')[1]}" for an uncommon word`, confidence: 'low', lowConfidence: true };
     }
   }
   if (info.wordnet) {
     const lexnames = info.wordnet.s.map(s => s[1]);
     if (lexnames[0] === 'noun.cognition' && /(ology|ics|graphy|metry|nomy)$/.test(info.lemma)) {
-      return { register: 'scientific', topics, basis: 'WordNet: name of a field of study' };
+      return { register: 'scientific', topics, basis: 'WordNet: name of a field of study', confidence: 'high' };
     }
   }
-  return { register: 'general', topics, basis: info.wordnet ? 'WordNet senses carry no specialist topic' : null };
+  return { register: 'general', topics, basis: info.wordnet ? 'WordNet senses carry no specialist topic' : null, confidence: null };
+}
+
+// True only for a specialist register whose confidence is explicitly 'high'. A low or missing
+// confidence never counts as positive evidence.
+export function hasStatedRegister(register) {
+  return !!register?.register && register.register !== 'general' && register.confidence === 'high';
 }
 
 function affixRegister(word, lex, suffixOnly = false) {
@@ -379,7 +389,7 @@ export async function analyzeLexical(identity, data, lexicon = null) {
   const result = {
     form, characters: characterProfile(identity.lexicalForm || identity.labelUnicode),
     status: null, segments: [], alternatives: [], ambiguity: { ambiguous: false, readings: [] }, languageReadings: [],
-    register: { register: null, basis: null, topics: [] }, rarity: null,
+    register: { register: null, basis: null, topics: [], confidence: null }, rarity: null,
     pronounceability: null, recognised: [], facts: [], interpretations: [], limitations: [],
   };
   if (!form) {
@@ -551,20 +561,28 @@ export async function analyzeLexical(identity, data, lexicon = null) {
     result.register = registerOf(whole, lex);
     result.rarity = rarityOf(whole);
   } else if (knownWords.length) {
-    const regs = knownWords.filter(s => (!s.common || s.acronym) && !s.nameLed).map(s => s.register).filter(r => r && r !== 'general');
-    result.register = regs.length ? { register: regs[0], basis: `segment "${knownWords.find(s => s.register === regs[0]).text}"`, topics: [] } : { register: 'general', basis: 'segments carry no specialist topic', topics: [] };
+    // The name takes the register of a segment together with that segment's confidence and basis,
+    // preferring a segment whose register is stated with high confidence. A segment without a
+    // stated confidence counts as low.
+    const cands = knownWords.filter(s => (!s.common || s.acronym) && !s.nameLed && s.register && s.register !== 'general');
+    const src = cands.find(s => s.registerConfidence === 'high') || cands[0];
+    if (src) {
+      const confidence = src.registerConfidence === 'high' ? 'high' : 'low';
+      result.register = { register: src.register, basis: `segment "${src.text}": ${src.registerBasis || 'basis not recorded'}`, topics: [], confidence, segment: src.text };
+      if (confidence === 'low') result.register.lowConfidence = true;
+    } else result.register = { register: 'general', basis: 'segments carry no specialist topic', topics: [], confidence: null };
     result.rarity = 'compound';
   } else {
-    result.register = { register: null, basis: null, topics: [] };
+    result.register = { register: null, basis: null, topics: [], confidence: null };
     result.rarity = 'unattested';
   }
   if (!whole?.wordnet && (result.status === 'rare_word' || result.status === 'invented_pronounceable')) {
     const a = affixRegister(form, lex);
-    if (a) result.register = { register: a.register, basis: a.basis, topics: [], lowConfidence: true };
+    if (a) result.register = { register: a.register, basis: a.basis, topics: [], confidence: 'low', lowConfidence: true };
   }
   if (result.register.register === 'general' && whole?.wordnet && !whole.common) {
     const a = affixRegister(form, lex, true);
-    if (a) result.register = { register: a.register, basis: a.basis, topics: [], lowConfidence: true };
+    if (a) result.register = { register: a.register, basis: a.basis, topics: [], confidence: 'low', lowConfidence: true };
   }
 
   // Recognised categories that later modules use.
@@ -737,7 +755,7 @@ function applyPhraseContext(result, lex) {
   const setAside = (s, reason) => {
     const lead = s.senses[0];
     s.setAside = { reading: lead?.gloss ? `"${s.text}": ${lead.gloss}` : `"${s.text}" (${lead?.lexname || 'dictionary sense'})`, reason };
-    s.senses = []; s.posAll = []; s.register = null; s.registerBasis = null;
+    s.senses = []; s.posAll = []; s.register = null; s.registerBasis = null; s.registerConfidence = null;
   };
   segs.forEach((s, i) => {
     if (s.kind !== 'word') return;
@@ -755,7 +773,7 @@ function applyPhraseContext(result, lex) {
       const lt = langText(fw.langs);
       if (s.senses.length) setAside(s, english ? `read instead as the English ${fw.role === 'pron' ? 'pronoun' : 'function word'} "${fw.gloss}"` : `read instead as the ${lt} function word before "${next.text}"`);
       s.functionWord = { gloss: fw.gloss, languages: fw.langs, role: fw.role };
-      s.register = null; s.posAll = [];
+      s.register = null; s.registerConfidence = null; s.posAll = [];
       result.context.push({ part: s.text, reading: english ? `the English ${fw.role === 'pron' ? 'pronoun' : 'word'} "${fw.gloss}"` : `${lt} "${fw.gloss}"`, basis: english ? 'a function word inside a longer name' : `opens a phrase with "${next.text}"`, setAside: s.setAside?.reading || null });
       // The word after a foreign function word is read in that language when a translation in
       // that language is listed, or when it is a common foreign word whose only English sense
@@ -827,7 +845,7 @@ function describeSegment(s, lex) {
     // Every part of speech the word can take (WordNet), not only that of its leading sense.
     posAll: info.wordnet ? [...(info.wordnet.p || [...new Set(info.wordnet.s.map(x => x[0]))].join(''))] : [],
     collocation: info.wordnet?.c || null,
-    register: reg.register, registerBasis: reg.basis,
+    register: reg.register, registerBasis: reg.basis, registerConfidence: reg.confidence ?? null,
     rarity: rarityOf(info),
     sources: info.sources,
   };
