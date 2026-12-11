@@ -368,7 +368,7 @@ function renderIndicativeEvidence(r) {
     ${r.sensitivity ? `<p class="dv-src">Profile sensitivity: ${esc(r.sensitivity.oneLevelLower ?? 'not applicable')} / ${esc(r.sensitivity.oneLevelHigher ?? 'not applicable')} USD (one level lower / higher).</p>` : ''}`;
 }
 
-function renderIndicative(ind) {
+export function renderIndicative(ind) {
   if (!ind) return '';
   const r = [ind.retail, ind.wholesale, ind.mixed].find(x => x?.released) || ind.retail;
   return `<div class="value-box dv-dim dv-dim-indicative">

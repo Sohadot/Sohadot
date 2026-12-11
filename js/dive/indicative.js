@@ -320,17 +320,36 @@ function modelEstimate(sel, { side, purpose, basis, profileLevel, dimensions, co
 // Reported sales of the exact domain, and of the same label on other extensions, shown apart from
 // the estimate with their own amount, currency, date and source. An exact-domain sale is a direct
 // reference; the estimate is not set equal to it, and a large difference is explained.
+// The full canonical name a sale is matched on: lowercase, no scheme, path, trailing dot or
+// leading "www.", and internationalised labels in their ASCII (Punycode) form, so "Example.COM.",
+// "www.example.com" and an IDN in Unicode or Punycode each match their own name. The extension is
+// part of the name: a sale of the same label on another extension never matches.
+export function canonicalDomain(d) {
+  let s = String(d ?? '').trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').split(/[/?#]/)[0].replace(/\.+$/, '');
+  if (s.startsWith('www.') && s.split('.').length > 2) s = s.slice(4);
+  if (!s || !s.includes('.')) return null;
+  try { s = new URL(`http://${s}/`).hostname; } catch { return null; }
+  return s.replace(/\.+$/, '') || null;
+}
+
 export function saleHistory(sales, { domain, purpose, side, basis }) {
-  const label = labelOf(domain), ext = String(domain).toLowerCase().split('.').slice(1).join('.');
+  const canon = canonicalDomain(domain);
+  if (!canon) return { exactDomain: [], sameLabelOtherExtensions: [], repeatSales: false, note: 'No valid name to match past sales against.' };
+  const label = labelOf(canon), ext = canon.split('.').slice(1).join('.');
   const ok = (sales || []).filter(x => x && x.domain && x.amount !== undefined && x.rights && typeof x.rights === 'object'
     && !eligibilityProblem({ ...x, quantiles: null, market_side: x.market_side ?? side, price_basis: x.price_basis ?? basis }, { purpose, side, basis }));
   const view = x => ({ domain: x.domain, amount: x.amount, currency: x.currency ?? 'as reported', date: x.date ?? null, date_precision: x.date_precision ?? null,
     venue: x.venue ?? 'not stated', source: x.source ?? null, source_url: x.source_url ?? null, evidence: x.evidence ?? null });
   const byDate = (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''));
-  const exact = ok.filter(x => String(x.domain).toLowerCase() === String(domain).toLowerCase()).sort(byDate).map(view);
-  const other = ok.filter(x => labelOf(x.domain) === label && String(x.domain).toLowerCase().split('.').slice(1).join('.') !== ext).sort(byDate).map(view);
-  return { exactDomain: exact, sameLabelOtherExtensions: other,
-    note: 'Reported past sales, shown as reported. A sale of the same label on another extension is a different asset and does not set this name\'s figure.' };
+  const keyed = ok.map(x => ({ x, c: canonicalDomain(x.domain) })).filter(k => k.c);
+  const exact = keyed.filter(k => k.c === canon).map(k => k.x).sort(byDate).map(view);
+  const other = keyed.filter(k => labelOf(k.c) === label && k.c.split('.').slice(1).join('.') !== ext).map(k => k.x).sort(byDate).map(view);
+  // Several sales of the same name are kept as a sequence, newest first, each as reported; no trend
+  // is inferred from them (amounts can differ in currency, basis, venue and terms).
+  const repeatSales = exact.length > 1;
+  return { exactDomain: exact, sameLabelOtherExtensions: other, repeatSales,
+    note: 'Reported past sales, shown as reported. A sale of the same label on another extension is a different asset and does not set this name\'s figure.'
+      + (repeatSales ? ' This name has several reported sales; they are listed newest first, each as reported, and no trend is inferred from them.' : '') };
 }
 function divergenceNote(est, history) {
   const usd = history.exactDomain.find(x => typeof x.amount === 'number' && x.amount > 0 && /usd/i.test(String(x.currency)));

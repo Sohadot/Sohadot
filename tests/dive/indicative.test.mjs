@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { indicativeEstimate, roundSig, selectAnchor, anchorProblem, eligibilityProblem } from '../../js/dive/indicative.js';
+import { indicativeEstimate, roundSig, selectAnchor, anchorProblem, eligibilityProblem, saleHistory, canonicalDomain } from '../../js/dive/indicative.js';
 import { indicativeView } from '../../js/dive/valuation.js';
 
 const Qs = { p10: 700, p25: 1500, p50: 3200, p75: 8000, p90: 21000 };
@@ -214,6 +214,31 @@ test('exact-domain sales are shown apart from the estimate; other extensions are
   assert.match(est.divergence, /900 USD in 2019/); assert.match(est.divergence, /about 4 times higher/);
   // Ineligible sale records are not shown.
   assert.equal(indicativeEstimate({ ...base({ domain: 'target.com' }), sales: [sale('target.com', 400, '2012', { synthetic: false })] }, [SYN()], T).saleHistory.exactDomain.length, 0);
+});
+
+test('past sales match on the full canonical name with its extension, never on the label alone', () => {
+  for (const [input, canon] of [['Target.COM.', 'target.com'], ['https://www.target.com/page', 'target.com'], ['www.com', 'www.com'],
+    ['münchen.de', 'xn--mnchen-3ya.de'], ['XN--MNCHEN-3YA.de', 'xn--mnchen-3ya.de'], ['target', null], ['', null], [null, null]]) {
+    assert.equal(canonicalDomain(input), canon, String(input));
+  }
+  const sale = (domain, amount, date) => ({ domain, amount, currency: 'USD', date, source: 'synthetic', market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
+  const opts = { purpose: 'test', side: 'retail', basis: 'completed_sale_gross' };
+  const sales = [sale('TARGET.com.', 400, '2012-05-01'), sale('www.target.com', 900, '2019-01-01'), sale('target.com.au', 70, '2015'),
+    sale('target.net', 50, '2020'), sale('targets.com', 5, '2021'), sale('mytarget.com', 6, '2021'), sale('münchen.de', 30, '2018')];
+  const h = saleHistory(sales, { domain: 'target.com', ...opts });
+  assert.deepEqual(h.exactDomain.map(x => x.amount), [900, 400], 'spelling variants of the same full name match');
+  assert.deepEqual(h.exactDomain.map(x => x.domain), ['www.target.com', 'TARGET.com.'], 'each sale is shown as reported');
+  assert.deepEqual(h.sameLabelOtherExtensions.map(x => x.domain).sort(), ['target.com.au', 'target.net']);
+  // A repeat-sale sequence is kept newest first, with no trend inferred.
+  assert.equal(h.repeatSales, true);
+  assert.match(h.note, /no trend is inferred/);
+  assert.ok(!/increase|decrease|apprecia|grew|fell/i.test(h.note));
+  // Another extension's sale is never an exact match, and an IDN matches in either form.
+  assert.deepEqual(saleHistory(sales, { domain: 'target.com.au', ...opts }).exactDomain.map(x => x.amount), [70]);
+  assert.deepEqual(saleHistory(sales, { domain: 'xn--mnchen-3ya.de', ...opts }).exactDomain.map(x => x.amount), [30]);
+  const one = saleHistory(sales, { domain: 'targets.com', ...opts });
+  assert.equal(one.repeatSales, false); assert.doesNotMatch(one.note, /several reported sales/);
+  assert.deepEqual(saleHistory(sales, { domain: 'target', ...opts }).exactDomain, []);
 });
 
 test('a withheld view keeps no price: figure, comparables, sale history, divergence and model basis are removed', () => {

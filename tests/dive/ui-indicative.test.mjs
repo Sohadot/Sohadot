@@ -1,0 +1,61 @@
+// Rendering of the indicative value box: every field the estimator returns is mapped to the page
+// when (and only when) the estimate is released. Synthetic fixtures; no sales data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { indicativeEstimate } from '../../js/dive/indicative.js';
+import { indicativeView } from '../../js/dive/valuation.js';
+import { renderIndicative } from '../../js/dive/ui.js';
+
+const Qs = { p10: 700, p25: 1500, p50: 3200, p75: 8000, p90: 21000 };
+const SYN = { id: 'synthetic-com', source: 'synthetic test fixture', source_url: 'https://example.org/reference', synthetic: true,
+  rights: {}, price_basis: 'completed_sale_gross', market_side: 'retail', segment: { extension: 'com' }, n: 500, period: '2025',
+  sample: { provenance: 'synthetic' }, quantiles: Qs };
+const sale = (domain, amount, date, over = {}) => ({ domain, amount, currency: 'USD', date, date_precision: 'day', venue: 'Example venue',
+  source: 'Example source', source_url: 'https://example.org/sale', evidence: 'documentary_disclosure', market_side: 'retail',
+  price_basis: 'completed_sale_gross', synthetic: true, rights: {}, ...over });
+const input = { identity: { suffix: 'com' }, lexicalStatus: 'compound', extensionClass: 'legacy_gtld', profileLevel: 'moderate', dimensions: [],
+  domain: 'target.com', sales: [sale('target.com', 400, '2012-05-01'), sale('target.com', 900, '2019-01-01'), sale('target.net', 50, '2020-03-01', { source_url: 'javascript:alert(1)' }), sale('<b>x</b>.com', 1, '2020')] };
+
+// The released state is set directly on a synthetic estimate to check the field mapping; release
+// itself is gated elsewhere (indicativeView) and tested there.
+const released = () => ({ ...indicativeEstimate(input, [SYN], { purpose: 'test' }), released: true });
+
+test('a released estimate shows its basis, uncertainty, reference, sale history with provenance, note and divergence', () => {
+  const est = released();
+  const html = renderIndicative({ retail: est, gate: 'gate text' });
+  assert.match(html, /About \$3,200 \(range \$700 – \$21,000\)/);
+  assert.ok(html.includes(`Basis: ${est.evidenceLevel.label}`));
+  assert.ok(html.includes(est.uncertainty.statement.slice(0, 40)));
+  assert.match(html, /Reference: <a href="https:\/\/example.org\/reference"[^>]*>synthetic test fixture<\/a> · 2025/);
+  assert.match(html, /Historical sales of this exact domain/);
+  // Each exact sale: domain, amount, currency, date, precision, venue, linked source, evidence; newest first.
+  const i900 = html.indexOf('900 USD · 2019-01-01 · day · Example venue'), i400 = html.indexOf('400 USD · 2012-05-01 · day · Example venue');
+  assert.ok(i900 > 0 && i400 > i900, 'repeat sales listed newest first');
+  assert.match(html, /<a href="https:\/\/example.org\/sale" rel="noopener nofollow" target="_blank">Example source<\/a> · documentary_disclosure/);
+  assert.match(html, /Same label on other extensions \(different assets\)/);
+  assert.match(html, /no trend is inferred/);
+  assert.match(html, /reported sold for 900 USD in 2019/);
+  // Unsafe source links are not rendered as links; markup is escaped.
+  assert.ok(!html.includes('javascript:'));
+  assert.ok(!html.includes('<b>x</b>'));
+});
+
+test('a withheld or unavailable estimate renders no price, sale or comparable', () => {
+  const est = indicativeEstimate(input, [SYN], { purpose: 'test' });
+  for (const view of [indicativeView(est, { release_authorized: false }), indicativeView(indicativeEstimate({ ...input, sales: [] }, [], { purpose: 'test' }), {})]) {
+    const html = renderIndicative({ retail: view, gate: 'gate text' });
+    for (const s of ['3,200', '3200', '900 USD', '400 USD', 'Historical sales', 'Comparable completed sales', 'Reference:']) assert.ok(!html.includes(s), s);
+  }
+});
+
+test('released comparables show domain, price, date and linked source', () => {
+  const comp = i => ({ domain: `name${i}.com`, extension: 'com', name_type: 'compound', profile_level: 'moderate', price_usd: 1000 * (i + 1),
+    event_date: `2024-0${i + 1}-01`, source: 'Example comparable source', source_url: 'https://example.org/comp',
+    market_side: 'retail', price_basis: 'completed_sale_gross', synthetic: true, rights: {} });
+  const est = { ...indicativeEstimate({ ...input, sales: [], comparables: [0, 1, 2, 3, 4].map(comp) }, [SYN], { purpose: 'test' }), released: true };
+  assert.equal(est.evidenceLevel.step, 1);
+  const html = renderIndicative({ retail: est, gate: 'gate text' });
+  assert.match(html, /Comparable completed sales/);
+  for (let i = 0; i < 5; i++) assert.ok(html.includes(`<strong>name${i}.com</strong> · ${1000 * (i + 1)} USD · 2024-0${i + 1}-01 · <a href="https://example.org/comp"`), `comparable ${i}`);
+  assert.ok(!html.includes('Historical sales of this exact domain'));
+});
