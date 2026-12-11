@@ -197,3 +197,72 @@ already in the public evidence are removed first (leakage control). The report
 holds aggregate metrics only (counts, abstention, error and interval coverage)
 and never record-level data. It is evidence for review; it does not activate
 calibration, and the public validation report is not changed by this run.
+
+## Holdout validation of the indicative estimate
+
+`js/dive/indicative-validation.js` and `scripts/dive/validate_indicative.mjs` measure the
+indicative estimate (`indicative.js`) on completed sales it has not seen.
+
+- Input: completed sales approved for validation by the evidence reviewer
+  (`rights.private_validation: true`), kept outside the repository at
+  `research/valuation-evidence/indicative-validation/approved.v1.json`. Records without that right are
+  refused; synthetic records are accepted only in tests.
+- The engine adds each sale's extension, extension class, name type and profile level as it would
+  for a visitor.
+- Anchors are segment quantiles (p10–p90) of training sales only, with at least 10 sales per
+  segment. No coefficient is fitted, and a held-out sale never informs its own estimate.
+- Splits: leave-one-group-out, and a time split (training before a cutoff year, holdout from it).
+  Repeated sales of a name and sales from the same disclosure form one group and always fall
+  on the same side; in the time split a group with any sale from the cutoff year is held out whole.
+- Reported:
+  - coverage of the stated range;
+  - median and mean absolute log10 error of the central value (0.30 is a factor of 2);
+  - the share of sales within a factor of 2;
+  - the abstention rate;
+  - the largest change of a central value when one sale is removed.
+- Profile test: the profile position is compared with the plain segment median, record by record.
+  It counts as supported only when an exact one-sided sign test gives p < 0.05 and the mean error
+  improves by at least 10%. Otherwise the mapping is reported as not supported by the evidence.
+- Price basis: each run uses one market side and one basis. Gross and net runs use only sales of
+  that basis. A reported-basis run (`completed_sale_reported`) uses every completed sale,
+  including those whose source does not say gross or net, and says that the amounts may mix both.
+  Published anchors still require a stated gross or net basis.
+- Breakdowns: results are also reported per segment used and per evidence strength
+  (`corroborated` by a source independent of the parties, `documentary_disclosure` by a party, for
+  example in a regulatory filing, or `self_reported` without a document), so unmeasured segments
+  are named and a reporting bias between kinds of evidence can be seen.
+- A reported-basis estimate is labelled "reported transaction amount reference", separately from
+  the end-user, wholesale and mixed scenario labels.
+- Below 10 held-out estimates the error is reported as not measured, never as zero; this applies
+  to every breakdown as well.
+- Method comparison: on the same grouped holdout, four methods fixed in advance are compared:
+  the median of all training sales, the segment median, the estimator's profile position, and the
+  median of the 5 nearest training sales (structure, label length, extension and profile level;
+  the distance is fixed in code). Each is compared with the plain median record by record. This
+  measures methods; it does not select one. Choosing a method from it would need a separate,
+  untouched test. A fifth entry measures the progressive fallback: the five nearest eligible
+  comparable sales on the same extension first (only sales within a fixed distance count as close
+  comparables), then segment anchors from the most specific to
+  the broadest. It reports the share of names that receive a figure, the coverage of the stated
+  range and the evidence step each figure came from.
+- Range: the stated range is where 80% of the reference sales fell (p10–p90 of a segment, or the
+  span of the nearest comparables). Its width comes from the evidence, not from the fallback step;
+  the profile only places the central value. Each figure reports its sample size, how far apart
+  the range ends are and the measured error for its basis, or that it is not measured.
+- Model-based fallback and past sales: when no eligible sale or distribution exists, a configured
+  model basis (a cited published median and a cited p10/p90 spread for the extension, its class or
+  the whole market) can give a model-based figure, labelled as not checked against transactions.
+  Reported sales of the exact domain are listed apart from the estimate; the estimate is not set
+  equal to them and a difference of more than a factor of 2 is explained. Neither has been
+  validated, and no model basis or sale list is configured yet.
+- Paired coverage diagnostic: on the same grouped holdout, nearest comparables only, the
+  progressive fallback and the extension-wide median are compared. The diagnostic reports how
+  many names receive a figure, and error, range coverage and range width on the cases all three
+  share and, separately, on the cases the fallback adds. Controlled scenarios withhold
+  same-structure sales or the name's linguistic data, and are reported apart from natural
+  scarcity. A fifth entry measures the progressive fallback (nearest comparable sales on the
+  same extension first, then segment anchors from the most specific to the broadest) and reports
+  how many sales each step estimated and the share of held-out sales inside its range.
+- Per-record rows are written privately (owner-only file); only aggregates are printed.
+- The synthetic tests (`tests/dive/indicative-validation.test.mjs`) show that the harness measures,
+  refuses and abstains as specified. They say nothing about market accuracy.

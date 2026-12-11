@@ -183,6 +183,8 @@ class SalesPackagesNotPublished(unittest.TestCase):
         "tests/fixtures/dive/relevance-labels.v0.json",
         "tests/fixtures/dive/relevance-labels.v0.second-reviewer.json",
         "research/dive/retrieval-detail.private.json",
+        "research/valuation-evidence/indicative-validation/approved.v1.json",
+        "research/valuation-evidence/indicative-validation/report.private.json",
     )
 
     def test_sales_records_are_not_tracked(self):

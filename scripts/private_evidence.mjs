@@ -18,6 +18,8 @@ export const PRIVATE_FILES = new Set([
   // Relevance labels name the domains in the private package, so they are private too.
   'tests/fixtures/dive/relevance-labels.v0.json',
   'tests/fixtures/dive/relevance-labels.v0.second-reviewer.json',
+  'research/valuation-evidence/indicative-validation/approved.v1.json',
+  'research/valuation-evidence/indicative-validation/report.private.json',
 ]);
 
 export function privateBase() {

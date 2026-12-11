@@ -26,6 +26,7 @@ Exits 0 and prints PASS if valid, otherwise prints each violation prefixed
 """
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -143,6 +144,21 @@ def check_dive_ui(errors):
 
 def check_calibration(errors, calibration=None):
     cal = calibration if calibration is not None else json.loads(CALIBRATION_PATH.read_text(encoding="utf-8"))
+    ind = cal.get("indicative") or {}
+    for a in ind.get("anchors") or []:
+        rights = a.get("rights") or {}
+        if a.get("synthetic") or rights.get("production_calibration") is not True or rights.get("public_display") is not True:
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} is synthetic or lacks calibration and public-display rights")
+        if a.get("market_side") not in ("retail", "wholesale", "mixed"):
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} has no market side")
+        q = a.get("quantiles") or {}
+        vals = [q.get(k) for k in ("p10", "p25", "p50", "p75", "p90")]
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in vals) or vals != sorted(vals):
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} needs a complete, finite, increasing distribution (a median alone is not one)")
+        if a.get("price_basis") not in ("completed_sale_gross", "completed_sale_net") or not (a.get("sample") or {}).get("provenance") or not a.get("source_url"):
+            errors.append(f"calibration.json: indicative anchor {a.get('id')!r} needs a completed-sale price basis, sample provenance and a source URL")
+    if ind.get("release_authorized") and ind.get("validation_status") != "ACCEPTED":
+        errors.append("calibration.json: indicative price released without an ACCEPTED validation")
     if cal.get("status") == "INACTIVE":
         return
     report = cal.get("validation_report") or {}
