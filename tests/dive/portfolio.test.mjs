@@ -50,3 +50,17 @@ test('evidence labels: every kind has a label and an explanation, and the page m
   const { EVIDENCE_KINDS } = await import('../../js/dive/ui.js').catch(() => ({}));
   if (EVIDENCE_KINDS) for (const [label, why] of Object.values(EVIDENCE_KINDS)) assert.ok(label && why.length > 20);
 });
+
+test('portfolio entries with invisible characters are listed as invalid, never valued as another name', async () => {
+  const e = await engine();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('no network'); };
+  try {
+    const r = await analyzePortfolio(e, 'a​b.com\nq­z.com\npaint.com', { now: NOW });
+    assert.equal(r.total, 1);
+    assert.deepEqual(r.rows.map(x => x.ascii), ['paint.com']);
+    assert.equal(r.invalid.length, 2);
+    for (const x of r.invalid) assert.match(x.reason, /invisible character/);
+    assert.ok(!portfolioCsv(r).includes('ab.com') && !portfolioCsv(r).includes('qz.com'));
+  } finally { globalThis.fetch = realFetch; }
+});

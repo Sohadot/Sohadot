@@ -32,7 +32,7 @@ test('private suffixes are reported, not treated as registries', async () => {
 });
 
 test('invalid and unsupported inputs are rejected with a reason', async () => {
-  const cases = { '-bad-.com': 'hyphen_edge', 'ab--cd.com': 'reserved_hyphens', 'user@example.com': 'email', '192.168.1.1': 'ip_address', 'foo': 'no_suffix', 'a..com': 'empty_label', 'ftp://x.com': 'unsupported_scheme', 'xn--zzzz.com': 'invalid_characters' };
+  const cases = { '-bad-.com': 'hyphen_edge', 'ab--cd.com': 'reserved_hyphens', 'user@example.com': 'email', '192.168.1.1': 'ip_address', 'foo': 'no_suffix', 'a..com': 'empty_label', 'ftp://x.com': 'unsupported_scheme', 'xn--zzzz.com': 'invalid_punycode' };
   for (const [input, code] of Object.entries(cases)) assert.equal((await id(input)).error?.code, code, input);
   assert.equal((await id(`${'a'.repeat(64)}.com`)).error.code, 'label_too_long');
   assert.equal((await id('foo.notatld')).status, 'unsupported');
@@ -61,4 +61,62 @@ test('parseInput keeps a record of every normalisation step', () => {
   const r = parseInput('HTTPS://Example.com:443/a?b');
   assert.ok(r.notes.some(n => /port 443/.test(n)));
   assert.ok(r.notes.some(n => /lower case/.test(n)));
+});
+
+// Host integrity: the analysed identity must be the name the visitor typed.
+// Browsers silently delete some invisible characters during host parsing, which
+// would turn one name into another (for example a two-letter name).
+test('invisible characters that host parsing would delete are rejected, not removed', async () => {
+  const hidden = ['​', '­', '⁠', '️', '͏', '᠎', '‎', '‮', '⁦', '؜'];
+  for (const ch of hidden) {
+    for (const input of [`a${ch}b.com`, `https://a${ch}b.com/`, `a${ch}b.com:8080`, `qz${ch}vx.co.uk`]) {
+      const r = parseInput(input);
+      assert.equal(r.ok, false, JSON.stringify(input));
+      assert.equal(r.error.code, 'hidden_characters', JSON.stringify(input));
+      assert.match(r.error.message, /invisible character \(U\+[0-9A-F]{4}/);
+      const a = await id(input);
+      assert.equal(a.status, 'invalid', JSON.stringify(input));
+      assert.equal(a.registrable, undefined, 'no substituted identity is produced');
+    }
+  }
+  // Byte order mark inside the name is rejected; outside it is ordinary surrounding whitespace.
+  assert.equal(parseInput('a﻿b.com').ok, false);
+  assert.equal(parseInput('﻿ab.com').ascii, 'ab.com');
+});
+
+test('zero-width joiners are rejected unless IDNA keeps them in a permitted context', () => {
+  for (const input of ['a‌b.com', 'a‍b.com', 'ab‍.com']) {
+    const r = parseInput(input);
+    assert.equal(r.ok, false, JSON.stringify(input));
+    assert.ok(['invalid_characters', 'hidden_characters'].includes(r.error.code), JSON.stringify(input));
+  }
+  // Persian: ZWNJ after HEH is a permitted CONTEXTJ position and is preserved.
+  const fa = parseInput('نامه‌ای.ir');
+  assert.equal(fa.ok, true);
+  assert.ok(fa.unicode.includes('‌'));
+});
+
+test('malformed A-labels are rejected as invalid Punycode on every runtime', () => {
+  for (const input of ['xn--zzzz.com', 'XN--ZZZZ.com', 'xn--a.com', 'xn--abc-.com', 'xn--.com', 'shop.xn--zzzz']) {
+    const r = parseInput(input);
+    assert.equal(r.ok, false, input);
+    assert.equal(r.error.code, 'invalid_punycode', input);
+  }
+  for (const input of ['xn--mnchen-3ya.de', 'XN--MNCHEN-3YA.DE', 'xn--e1afmkfd.xn--p1ai', 'xn--caf-dma.fr']) assert.equal(parseInput(input).ok, true, input);
+});
+
+test('legitimate Unicode names keep their identity and an accurate conversion note', () => {
+  const cases = { 'münchen.de': 'xn--mnchen-3ya.de', 'MÜNCHEN.DE': 'xn--mnchen-3ya.de', 'café.fr': 'xn--caf-dma.fr', 'пример.рф': 'xn--e1afmkfd.xn--p1ai' };
+  for (const [input, ascii] of Object.entries(cases)) {
+    const r = parseInput(input);
+    assert.equal(r.ascii, ascii, input);
+    assert.ok(r.notes.some(n => /Punycode/.test(n)), input);
+  }
+  // Full-width letters are a documented IDNA mapping: the note says so, and does not claim Punycode.
+  const fw = parseInput('ａｂ.com');
+  assert.equal(fw.ascii, 'ab.com');
+  assert.ok(fw.notes.some(n => /full-width or compatibility/.test(n)));
+  assert.ok(!fw.notes.some(n => /Punycode/.test(n)));
+  // ASCII input gets no conversion note.
+  assert.ok(!parseInput('ab.com').notes.some(n => /Punycode|full-width/.test(n)));
 });
