@@ -26,13 +26,55 @@ evidence exports. Controls:
 
 ## Privacy of user queries
 
-- Single-domain analysis and portfolio analysis run in the browser; names are
-  not sent to SOHADOT.
+- Single-domain analysis and portfolio analysis run in the browser. The page
+  code does not upload or log complete analysed names, and does not write them
+  into the page address.
 - Opt-in lookups go from the browser to the registry's RDAP server and to
   Cloudflare DNS over HTTPS. The page says so before the button is pressed.
-- Analysed names are not written into the page address, so they do not reach
-  the page-view analytics used across sohadot.com. The analytics and
-  advertising scripts on the page are unchanged by this work.
+- Opt-in history lookups ask the Internet Archive availability API for the
+  earliest capture of the name.
+- Those optional services receive the name when the visitor asks for a lookup
+  and may log it under their own policies; SOHADOT does not control their logs.
+- No off-origin analysis request is made until the visitor explicitly asks for
+  a lookup. Static same-origin reference files do load before that (below).
+- The engine loads static reference files from the site itself (a version
+  query only). WordNet dictionary shards are chosen by the first two letters
+  of candidate words, so the hosting provider's request logs may reveal which
+  two-letter shards were fetched (a shard pattern) — not the complete name,
+  though a shard name can equal a two-letter label. A browser test checks every same-origin request against
+  an allowlist of static paths: no request carries a complete domain in its
+  address or body, and a permitted shard label may coincide with a two-letter
+  name (tested with a two-letter and a compound name on desktop and mobile).
+- `valuation.html` loads no third-party code: no tag manager, analytics or
+  advertising scripts (they remain on other sohadot.com pages) and no web-font
+  service (system font fallbacks are used).
+
+## Content Security Policy (valuation.html)
+
+GitHub Pages cannot send response headers and the root `_headers` file is not
+applied, so the policy is a `<meta http-equiv="Content-Security-Policy">`
+element placed before any script. `scripts/dive/valuation_csp.mjs` derives it
+and CI fails if the page differs (`--check`; rewrite with `--write`).
+
+- `default-src 'none'`; scripts only from the page's own origin plus the
+  SHA-256 hash of each inline script (the navigation menu). No
+  `'unsafe-inline'` or `'unsafe-eval'` for scripts; no wildcards.
+- `connect-src`: the page's own origin, Cloudflare DNS over HTTPS, the
+  Internet Archive, and each registry RDAP server listed in the bundled IANA
+  bootstrap and RDAP supplement (380 origins at this version). A registry
+  redirect to any other host is refused by the browser and reported as a
+  failed lookup. No off-origin host is contacted until the visitor asks for a
+  lookup; same-origin static files load as described above.
+- The usage-probe endpoint is not in the policy; activating it requires a
+  reviewed policy change (the generator refuses a configured endpoint).
+- `style-src` keeps `'unsafe-inline'` for CSS only (style attributes in the
+  page and the rendered report); it does not permit script.
+- Limits: a meta policy cannot set `frame-ancestors`, `report-uri` or
+  `sandbox`; those need a response header (for example a Cloudflare rule).
+  A policy does not stop code it allows from reading the page; this is why the
+  page allows no third-party code at all.
+- If the navigation block changes (`scripts/sync_navigation.py`), rerun the
+  generator so the inline-script hash matches.
 - RDAP registrant entities are never read or shown.
 
 ## Prepared usage-probe Worker (not deployed)
@@ -64,7 +106,7 @@ evidence exports. Controls:
   accounts or keys, so the address is the only available key and the limit
   is set generously (20 per minute). Limits are approximate per Cloudflare
   location.
-- **Privacy**: queried domains are not logged. The Cache API holds the
+- **Privacy**: the Worker code does not log queried domains. The Cache API holds the
   result for each checked domain (not the visitor's address) for 6 hours.
 - **Before activation**: confirm that the Rate Limiting binding carries no
   charge on the account's plan (Cloudflare's documentation does not state

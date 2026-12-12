@@ -63,5 +63,8 @@ jobs:
       - name: DIVE validation (relevance and ownership-neutrality gated)
         run: node scripts/dive/validate.mjs
 
+      - name: Valuation page Content Security Policy is current
+        run: node scripts/dive/valuation_csp.mjs --check
+
       - name: Accuracy backtest (reported, not gated)
         run: node scripts/valuation_backtest.mjs
