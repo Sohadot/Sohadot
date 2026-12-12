@@ -298,17 +298,43 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.assertEqual(errors, [])
         context.close()
 
-    # Same-origin requests the page may make: its own code and static reference files, with only
-    # a version query. No request carries a complete domain in its address or body; a dictionary
-    # shard is named by two letters, so a permitted shard label may coincide with a two-letter name.
-    STATIC_PATH = re.compile(
-        r"^/(valuation\.html|favicon\.svg|assets/[A-Za-z0-9/_.-]+\.(png|svg|webp|jpg)"
-        r"|js/dive/[a-z]+\.js(\?v=[0-9.]+)?"
-        r"|data/dive/(wordnet/([a-z]{2}|index)|[a-z_]+)\.json\?v=[0-9.]+"
-        r"|data/[a-z_]+\.json\?v=[0-9.]+)$")
+    # Same-origin requests the page may make, as an exact reviewed list: every fixed file the page
+    # loads, each with its exact permitted query ("" = no query, "v" = exactly ?v=<engine version>).
+    # Dictionary shards are the two-letter files listed in the published index that also ship with
+    # the page. A request is permitted only if its path and query match exactly; incidental letters
+    # inside a fixed path are not input. No request may carry a complete analysed domain in its
+    # address or body. Dictionary prefix exposure (including a shard name equal to a two-letter
+    # label) is disclosed in docs/dive/SECURITY.md and the FAQ; sampled tests do not prove privacy
+    # for every input.
+    DIVE_VERSION = re.search(r"DIVE_VERSION = '([0-9.]+)'", (ROOT / "js/dive/data.js").read_text(encoding="utf-8")).group(1)
+    FIXED_PATHS = {
+        "/valuation.html": "", "/favicon.svg": "", "/assets/brand/sohadot-mark-header.png": "",
+        **{f"/js/dive/{m}.js": "" for m in (
+            "benchmark", "calibration", "commercial", "comparables", "confidence", "crosstld", "data",
+            "development", "engine", "evidence", "identity", "indicative", "lexical", "liquidity",
+            "market", "portfolio", "provisional", "registration", "risk", "semantic", "valuation")},
+        "/js/dive/ui.js": "v",
+        **{f"/data/dive/{f}.json": "v" for f in (
+            "brands", "calibration", "config", "lexicon", "psl", "tld_profiles", "wordnet/index")},
+        **{f"/data/{f}.json": "v" for f in ("english_words", "extended_words", "multilingual_words", "names")},
+    }
+    SHARDS = frozenset(json.loads((ROOT / "data/dive/wordnet/index.json").read_text(encoding="utf-8"))["shards"]) & frozenset(
+        p.stem for p in (ROOT / "data/dive/wordnet").glob("*.json") if re.fullmatch(r"[a-z]{2}", p.stem))
 
-    # The exact documented dictionary shard files (two letters each) shipped with the page.
-    SHARDS = frozenset(p.stem for p in (ROOT / "data/dive/wordnet").glob("*.json") if re.fullmatch(r"[a-z]{2}", p.stem))
+    @classmethod
+    def classify_same_origin(cls, path):
+        """Return 'fixed', 'shard:<xx>' or None (not permitted) for a same-origin request path."""
+        if "#" in path:
+            return None
+        base, _, query = path.partition("?")
+        expected = cls.FIXED_PATHS.get(base)
+        version = f"v={cls.DIVE_VERSION}"
+        if expected is not None:
+            return "fixed" if query == ("" if expected == "" else version) and (expected != "" or "?" not in path) else None
+        shard = re.fullmatch(r"/data/dive/wordnet/([a-z]{2})\.json", base)
+        if shard and shard.group(1) in cls.SHARDS and query == version:
+            return f"shard:{shard.group(1)}"
+        return None
 
     def assert_same_origin_requests(self, label, local, names):
         """Named assertions over every same-origin request recorded in one fresh context."""
@@ -316,19 +342,13 @@ class ValuationV3BrowserTest(unittest.TestCase):
         for method, path, body in local:
             self.assertEqual(method, "GET", f"{label}: same-origin request is a GET: {path}")
             self.assertIsNone(body, f"{label}: same-origin request has no body: {path}")
-            self.assertRegex(path, self.STATIC_PATH, f"{label}: path is an approved static file with only a version query")
-            shard = re.fullmatch(r"/data/dive/wordnet/([a-z]{2})\.json\?v=[0-9.]+", path)
-            if shard:
-                self.assertIn(shard.group(1), self.SHARDS, f"{label}: shard is one of the documented shard files: {path}")
-                shards.append(shard.group(1))
+            kind = ValuationV3BrowserTest.classify_same_origin(path)
+            self.assertIsNotNone(kind, f"{label}: path and query are on the exact reviewed list: {path}")
+            if kind.startswith("shard:"):
+                shards.append(kind[6:])
             for n in names:
                 self.assertNotIn(n.lower(), path.lower(), f"{label}: no complete domain in a request address: {path}")
-                sld = n.split(".")[0].lower()
-                if len(sld) > 2:
-                    self.assertNotIn(sld, path.lower(), f"{label}: no analysed label in a request address: {path}")
-                elif sld in path.lower():
-                    # A two-letter label may appear only as the documented shard of the same name.
-                    self.assertTrue(shard and shard.group(1) == sld, f"{label}: two-letter label appears only as its shard path: {path}")
+                self.assertNotIn(n.lower(), (body or "").lower(), f"{label}: no complete domain in a request body: {path}")
         print(f"isolation[{label}]: same_origin={len(local)} shards={len(shards)} distinct_shards={len(set(shards))}")
         return shards
 
@@ -480,6 +500,44 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.assertEqual(external, [], "portfolio analysis must not contact any external service")
         self.assertEqual(errors, [])
         context.close()
+
+
+class SameOriginAllowlistTest(unittest.TestCase):
+    """The request checker used by the browser gate, exercised with controlled fixtures (no browser).
+    Positive cases must pass; every negative must be rejected."""
+    Gate = ValuationV3BrowserTest
+    V = ValuationV3BrowserTest.DIVE_VERSION
+
+    def check(self, requests, names):
+        return self.Gate.assert_same_origin_requests(self, "fixture", requests, names)
+
+    def rejects(self, requests, names):
+        with self.assertRaises(AssertionError):
+            self.check(requests, names)
+
+    def test_incidental_letters_in_fixed_paths_are_not_input(self):
+        # "at" occurs inside /data/... and "or" inside /wordnet/...: fixed text, not transmitted input.
+        self.check([("GET", f"/data/dive/config.json?v={self.V}", None)], ["at.io"])
+        self.check([("GET", f"/data/dive/wordnet/so.json?v={self.V}", None)], ["or.io"])
+
+    def test_documented_shard_equal_to_two_letter_label_is_permitted(self):
+        self.assertEqual(self.check([("GET", f"/data/dive/wordnet/go.json?v={self.V}", None)], ["go.io"]), ["go"])
+
+    def test_unapproved_or_malformed_requests_are_rejected(self):
+        v = self.V
+        for path in (f"/data/dive/never_approved.json?v={v}",       # not on the reviewed list
+                     f"/data/go.json?v={v}",                         # label-shaped file outside the shard set
+                     f"/data/dive/wordnet/qz.json?v={v}",            # shard not in the published index
+                     f"/data/dive/config.json?v={v}&d=go.io",        # extra query carrying a domain
+                     f"/data/dive/config.json?v={v}&x=1",            # arbitrary extra query
+                     "/data/dive/config.json?v=9.9.9",               # wrong version
+                     "/data/dive/config.json",                       # missing version
+                     "/js/dive/data.js?v=1",                         # query on a query-less file
+                     f"/data/dive/wordnet/go.json?v={v}#go.io"):     # fragment
+            with self.subTest(path=path):
+                self.rejects([("GET", path, None)], ["go.io"])
+        self.rejects([("POST", f"/data/dive/config.json?v={v}", "x")], ["go.io"])
+        self.rejects([("GET", f"/data/dive/config.json?v={v}", "domain=go.io")], ["go.io"])
 
 
 if __name__ == "__main__":

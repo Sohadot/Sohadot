@@ -58,6 +58,6 @@ jobs:
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           skipped = len(result.skipped) + len(result.expectedFailures)
           print(f"browser gate: ran={result.testsRun} skipped={skipped} failures={len(result.failures)} errors={len(result.errors)}")
-          if not result.wasSuccessful() or skipped or result.testsRun < 18:
+          if not result.wasSuccessful() or skipped or result.testsRun < 21:
               sys.exit("valuation browser gate failed: every required browser test must run and pass")
           PY
