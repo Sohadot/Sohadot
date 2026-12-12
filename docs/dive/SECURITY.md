@@ -32,7 +32,13 @@ evidence exports. Controls:
   Cloudflare DNS over HTTPS. The page says so before the button is pressed.
 - Opt-in history lookups ask the Internet Archive availability API for the
   earliest capture of the name.
-- Analysed names are not written into the page address.
+- Analysed names are not written into the page address, uploaded or logged.
+- The engine loads static reference files from the site itself (a version
+  query only). WordNet dictionary shards are chosen by the first two letters
+  of candidate words, so the hosting provider's request log shows which
+  two-letter shards were fetched — not the name, though a shard name can equal
+  a two-letter label. A browser test checks every same-origin request against
+  an allowlist of static paths and that none carries an analysed name.
 - `valuation.html` loads no third-party code: no tag manager, analytics or
   advertising scripts (they remain on other sohadot.com pages) and no web-font
   service (system font fallbacks are used).
@@ -49,7 +55,9 @@ and CI fails if the page differs (`--check`; rewrite with `--write`).
   `'unsafe-inline'` or `'unsafe-eval'` for scripts; no wildcards.
 - `connect-src`: the page's own origin, Cloudflare DNS over HTTPS, the
   Internet Archive, and each registry RDAP server listed in the bundled IANA
-  bootstrap and RDAP supplement. Nothing is contacted until the visitor asks.
+  bootstrap and RDAP supplement (380 origins at this version). A registry
+  redirect to any other host is refused by the browser and reported as a
+  failed lookup. Nothing is contacted until the visitor asks.
 - The usage-probe endpoint is not in the policy; activating it requires a
   reviewed policy change (the generator refuses a configured endpoint).
 - `style-src` keeps `'unsafe-inline'` for CSS only (style attributes in the

@@ -293,13 +293,28 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.assertEqual(errors, [])
         context.close()
 
-    def test_page_loads_no_third_party_code_and_enforces_its_policy(self):
-        """The valuation page loads only its own files. Before any opt-in lookup it makes no
-        request off the page's origin, while typing, analysing or running a portfolio; its
-        Content Security Policy is enforced and blocks a connection to any other host."""
-        context, page, external, errors = self.new_page(1280)
-        offsite = []
-        page.on("request", lambda r: None if r.url.startswith(self.origin) or r.url.startswith("data:") or r.url.startswith("blob:") else offsite.append(r.url))
+    # Same-origin requests the page may make: its own code and static reference files, with only
+    # a version query. Dictionary shards are named by two letters, never by the analysed name.
+    STATIC_PATH = re.compile(
+        r"^/(valuation\.html|favicon\.svg|assets/[A-Za-z0-9/_.-]+\.(png|svg|webp|jpg)"
+        r"|js/dive/[a-z]+\.js(\?v=[0-9.]+)?"
+        r"|data/dive/(wordnet/([a-z]{2}|index)|[a-z_]+)\.json\?v=[0-9.]+"
+        r"|data/[a-z_]+\.json\?v=[0-9.]+)$")
+
+    def check_isolation(self, width):
+        """No third-party code; no request off the page's origin before an explicit lookup while
+        typing, analysing, using the menu, running a portfolio and exporting it; same-origin requests
+        are GETs of approved static files that never carry the analysed names; the Content Security
+        Policy is enforced and the page's own code causes no violation."""
+        context, page, external, errors = self.new_page(width)
+        offsite, local = [], []
+
+        def on_request(r):
+            if r.url.startswith(self.origin):
+                local.append((r.method, r.url[len(self.origin):], r.post_data))
+            elif not r.url.startswith(("data:", "blob:")):
+                offsite.append(r.url)
+        page.on("request", on_request)
         page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push([e.violatedDirective, e.blockedURI]));")
         page.goto(self.origin + "/valuation.html", wait_until="load")
         html = page.content().lower()
@@ -308,20 +323,76 @@ class ValuationV3BrowserTest(unittest.TestCase):
         policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
         self.assertIn("default-src 'none'", policy)
         self.assertNotIn("'unsafe-inline'", policy.split("script-src")[1].split(";")[0], "no inline script allowance")
-        self.analyse(page, "healthpilot.com")
-        page.locator("#dvPortfolioText").fill("voice.com\nhealthpilot.com")
+        # The navigation menu works under the policy (its inline script is allowed by hash).
+        if width < 961:
+            page.locator("label.sdn-toggle").click()
+        page.locator("summary.sdn-summary", has_text="Intelligence").click()
+        expect(page.locator("a.sdn-entry[href='/keywords.html']")).to_be_visible()
+        page.keyboard.press("Escape")
+        names = ["lanternhub.com", "quietmarket.com", "voice.com"]
+        self.analyse(page, names[0])
+        page.locator("#dvPortfolioText").fill("\n".join(names[1:]))
         page.locator("#dvPortfolioBtn").click()
         expect(page.locator("#dvCsv")).to_be_visible(timeout=60000)
+        for button in ("#dvCsv", "#dvJson"):
+            with page.expect_download() as dl:
+                page.locator(button).click()
+            self.assertTrue(Path(dl.value.path()).read_text(encoding="utf-8"))
         self.assertEqual(offsite, [], "no request leaves the page's origin before an explicit lookup")
         self.assertEqual(external, [])
+        self.assertTrue(local)
+        for method, path, body in local:
+            self.assertEqual(method, "GET", path)
+            self.assertIsNone(body, path)
+            self.assertRegex(path, self.STATIC_PATH)
+            for n in names:
+                self.assertNotIn(n.split(".")[0], path.lower(), f"{path} carries an analysed name")
         self.assertEqual(page.evaluate("window.__csp"), [], "the page's own code causes no policy violation")
-        # The policy is enforced: a connection to a host outside the reviewed lookup services is refused
-        # by the browser before it is sent.
+        # The policy is enforced: a connection to a host outside the reviewed lookup services is
+        # refused by the browser before it is sent.
         blocked = page.evaluate("fetch('https://example.org/collect?x=1').then(() => 'sent', () => 'blocked')")
         self.assertEqual(blocked, "blocked")
         self.assertEqual(offsite, [], "the refused connection never reached the network")
-        self.assertTrue(any(v[0].startswith("connect-src") for v in page.evaluate("window.__csp")))
-        # Navigation menu script still runs under the policy (its hash is allowed).
+        self.assertTrue(self.wait_violation(page, lambda v: v[0].startswith("connect-src")))
+        self.assertEqual(errors, [])
+        context.close()
+
+    @staticmethod
+    def wait_violation(page, pred, timeout_ms=5000):
+        # securitypolicyviolation events are dispatched asynchronously.
+        for _ in range(timeout_ms // 100):
+            if any(pred(v) for v in page.evaluate("window.__csp")):
+                return True
+            page.wait_for_timeout(100)
+        return False
+
+    def test_page_isolation_desktop(self):
+        self.check_isolation(1280)
+
+    def test_page_isolation_mobile(self):
+        self.check_isolation(390)
+
+    def test_registry_redirect_to_another_host_is_refused_and_reported(self):
+        """A registry answer that redirects to a host outside the policy is refused by the browser;
+        the page reports an undetermined state and infers nothing. The archive answer is mocked."""
+        context, page, external, errors = self.new_page(1280)
+        page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push([e.violatedDirective, e.blockedURI]));")
+        followed = []
+        page.route(re.compile(r"https://redirect-target\.invalid/.*"), lambda r: (followed.append(r.request.url), r.abort()))
+        page.route(re.compile(r"https://[^/]*rdap[^/]*/.*domain/.*"), lambda r: r.fulfill(status=302, headers={"location": "https://redirect-target.invalid/domain/x", "access-control-allow-origin": "*"}, body=""))
+        page.route(re.compile(r"https://archive\.org/wayback/available.*"), lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
+                   body=json.dumps({"archived_snapshots": {"closest": {"available": True, "timestamp": "20050101000000", "url": "http://web.archive.org/web/2005/example"}}})))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "healthpilot.com")
+        page.locator("#dvLookupBtn").click()
+        expect(page.locator(".dv-lookup")).to_have_count(0, timeout=60000)
+        self.assertEqual(followed, [], "the redirect target is never contacted")
+        # Browsers report a blocked redirect under the original URL, so only the directive is checked.
+        self.assertTrue(self.wait_violation(page, lambda v: v[0].startswith("connect-src")))
+        reg = page.locator("#dvRegBody").text_content().lower()
+        self.assertNotIn("2003-04-01", reg)
+        self.assertNotIn("[object object]", reg)
+        self.assertIn("lookup failed", reg)
         self.assertEqual(errors, [])
         context.close()
 
