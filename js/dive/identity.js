@@ -139,12 +139,53 @@ function fail(code, message, extra = {}) {
   return { ok: false, error: { code, message }, ...extra };
 }
 
+// ---------------------------------------------------------------- Host integrity
+// Browsers' host parsing (UTS-46) silently deletes some characters, such as
+// ZERO WIDTH SPACE and SOFT HYPHEN, so "a\u200Bb.com" would be read as a
+// different name, "ab.com". Such input is rejected before any conversion so the
+// analysed identity is always the one the visitor sees. ZERO WIDTH NON-JOINER
+// and ZERO WIDTH JOINER are the exception: IDNA allows them in limited contexts
+// (CONTEXTJ), so they are left to the IDNA processing and rejected afterwards
+// if they did not survive it.
+const DEFAULT_IGNORABLE = /\p{Default_Ignorable_Code_Point}/u;
+const JOINERS = /[\u200C\u200D]/u;
+const HIDDEN_NAMES = {
+  0x00ad: 'SOFT HYPHEN', 0x034f: 'COMBINING GRAPHEME JOINER', 0x061c: 'ARABIC LETTER MARK', 0x180e: 'MONGOLIAN VOWEL SEPARATOR',
+  0x200b: 'ZERO WIDTH SPACE', 0x200c: 'ZERO WIDTH NON-JOINER', 0x200d: 'ZERO WIDTH JOINER', 0x200e: 'LEFT-TO-RIGHT MARK', 0x200f: 'RIGHT-TO-LEFT MARK',
+  0x2060: 'WORD JOINER', 0xfeff: 'ZERO WIDTH NO-BREAK SPACE',
+};
+
+export function hiddenCharacter(text) {
+  for (const ch of text) {
+    if (DEFAULT_IGNORABLE.test(ch) && !JOINERS.test(ch)) {
+      const cp = ch.codePointAt(0);
+      const hex = cp.toString(16).toUpperCase().padStart(4, '0');
+      return `U+${hex}${HIDDEN_NAMES[cp] ? ` ${HIDDEN_NAMES[cp]}` : ''}`;
+    }
+  }
+  return null;
+}
+
+// An "xn--" label must be a valid A-label: it decodes to a non-empty label with
+// at least one non-ASCII character, and that label encodes back to the same
+// A-label under IDNA processing. Runtimes differ on which malformed A-labels
+// their URL parser rejects, so this is checked here, the same way everywhere.
+function validALabel(label) {
+  const decoded = labelToUnicode(label);
+  if (!decoded || !/[^\x00-\x7f]/.test(decoded)) return false;
+  if (punycodeEncode(decoded) !== label.slice(4)) return false;
+  const again = toAsciiHost(`${decoded}.invalid`);
+  return again !== null && again.split('.')[0] === label;
+}
+
 export function parseInput(raw) {
   const notes = [];
   if (typeof raw !== 'string') return fail('empty', 'Enter a domain name, for example example.com.');
   let text = raw.trim();
   if (!text) return fail('empty', 'Enter a domain name, for example example.com.');
   if (text.length > 2048) return fail('too_long', 'The input is too long to be a domain name.');
+  const hidden = hiddenCharacter(text);
+  if (hidden) return fail('hidden_characters', `The name contains an invisible character (${hidden}). Web browsers silently remove it, which would analyse a different name. Retype the name without it.`);
   if (/\s/.test(text)) return fail('whitespace', 'A domain name cannot contain spaces.');
 
   const scheme = text.match(/^([a-z][a-z0-9+.-]*):\/\//i);
@@ -155,7 +196,13 @@ export function parseInput(raw) {
   } else if (text.startsWith('//')) {
     text = text.slice(2);
   }
+  // Under the URL standard a backslash ends the host of a web address just like "/", so text
+  // such as "https://foo.com\\@ab.com/" names foo.com, not ab.com. A backslash before the first
+  // "/", "?" or "#" is ambiguous here and is refused before any user information is stripped;
+  // a backslash later in a path is ignored with the rest of the path.
   const cut = text.search(/[/?#]/);
+  const backslash = text.indexOf('\\');
+  if (backslash >= 0 && (cut < 0 || backslash < cut)) return fail('ambiguous_separator', 'The input contains a backslash ("\\") where the domain name should be, so it is not clear which domain is meant. Enter the domain on its own, for example example.com.');
   if (cut >= 0) { notes.push('Ignored the path, query or fragment after the host name.'); text = text.slice(0, cut); }
   if (text.includes('@')) {
     if (scheme) { text = text.slice(text.lastIndexOf('@') + 1); notes.push('Ignored user information before "@".'); }
@@ -163,8 +210,19 @@ export function parseInput(raw) {
   }
   if (text.startsWith('[')) return fail('ip_address', 'IP addresses are not domain names.');
   const port = text.match(/:(\d{1,5})$/);
-  if (port) { text = text.slice(0, -port[0].length); notes.push(`Ignored port ${port[1]}.`); }
+  if (port) {
+    if (Number(port[1]) > 65535) return fail('invalid_port', `Port ${port[1]} is not a valid port number.`);
+    text = text.slice(0, -port[0].length); notes.push(`Ignored port ${port[1]}.`);
+  }
   if (text.includes(':')) return fail('invalid_characters', 'The host name contains an unexpected ":".');
+  // Host integrity: a percent-encoded host ("a%E2%80%8Bb.com", "x%6e--a.com") would be
+  // decoded by the URL parser after the checks below, hiding invisible characters,
+  // malformed A-labels or dots. Encoded hosts are refused; encoding in a path, query or
+  // fragment has already been set aside above and is not affected.
+  if (text.includes('%')) return fail('percent_encoded', 'The host name is percent-encoded ("%"). Enter the domain itself in plain letters, for example café.fr or example.com.');
+  // IDNA treats the ideographic, full-width and half-width full stops as label separators.
+  // They are converted here, visibly, so every later check sees the same labels.
+  if (/[\u3002\uff0e\uff61]/.test(text)) { text = text.replace(/[\u3002\uff0e\uff61]/g, '.'); notes.push('Read full-width or ideographic full stops as dots.'); }
   if (text.endsWith('.')) { text = text.slice(0, -1); notes.push('Removed the trailing dot of a fully qualified name.'); }
   if (!text) return fail('empty', 'Enter a domain name, for example example.com.');
   if (/\.\./.test(text) || text.startsWith('.')) return fail('empty_label', 'The name contains an empty label (two dots in a row).');
@@ -173,8 +231,12 @@ export function parseInput(raw) {
 
   const lowered = text.toLowerCase();
   if (lowered !== text) notes.push('Converted to lower case.');
+  for (const label of lowered.split('.')) {
+    if (label.startsWith('xn--') && !validALabel(label)) return fail('invalid_punycode', `"${label}" is not valid Punycode.`);
+  }
   const ascii = toAsciiHost(text);
   if (!ascii) return fail('invalid_characters', 'The name contains characters that are not allowed in domain names.');
+  if (JOINERS.test(text) && !JOINERS.test(toUnicode(ascii))) return fail('hidden_characters', 'The name contains a zero-width joiner that is not allowed in this position. Retype the name without it.');
   if (ascii.length > MAX_NAME) return fail('name_too_long', `A domain name can have at most ${MAX_NAME} characters.`);
   const labels = ascii.split('.');
   for (const label of labels) {
@@ -186,12 +248,16 @@ export function parseInput(raw) {
     }
     if (label.slice(2, 4) === '--') {
       if (!label.startsWith('xn--')) return fail('reserved_hyphens', `"${label}" has hyphens in the third and fourth positions, which are reserved.`);
-      if (labelToUnicode(label) === null) return fail('invalid_punycode', `"${label}" is not valid Punycode.`);
+      // Checked again after IDNA processing, with the same strict round trip as above.
+      if (!validALabel(label)) return fail('invalid_punycode', `"${label}" is not valid Punycode.`);
     }
   }
   if (/^\d+$/.test(labels[labels.length - 1])) return fail('numeric_tld', 'An extension cannot be all digits.');
   const unicode = toUnicode(ascii);
-  if (unicode !== lowered && /[^\x00-\x7f]/.test(text)) notes.push('Converted the internationalised name to its Punycode (ASCII) form for lookups.');
+  if (/[^\x00-\x7f]/.test(text)) {
+    if (labels.some(l => l.startsWith('xn--'))) notes.push('Converted the internationalised name to its Punycode (ASCII) form for lookups.');
+    else notes.push('Converted full-width or compatibility characters to their standard form.');
+  }
   return { ok: true, input: raw, ascii, unicode, labels, notes };
 }
 
