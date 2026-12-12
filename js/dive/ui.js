@@ -25,7 +25,7 @@ const sourceText = src => (!src ? 'none' : typeof src === 'string' ? src
 
 const DISCLOSURE = {
   experimental: 'Experimental intelligence engine. Price accuracy has not yet been independently validated. No validated market price is shown: a figure, where given, is a provisional model estimate from stated assumptions and is labelled as such.',
-  lookup: 'Registry checks send this domain name from your browser directly to the public RDAP service of each registry, and, for other extensions and registries that cannot be queried, to Cloudflare DNS over HTTPS. The Internet Archive is asked for its earliest capture of the name. The name is not sent to SOHADOT, and the engine does not pass it to the site’s analytics or advertising scripts. Nothing is sent until you press the button.',
+  lookup: 'Registry checks send this domain name from your browser directly to the public RDAP service of each registry, and, for other extensions and registries that cannot be queried, to Cloudflare DNS over HTTPS. The Internet Archive is asked for its earliest capture of the name. The name is not sent to SOHADOT, and this page loads no analytics or advertising code. These services may log the request under their own policies. Nothing is sent until you press the button.',
 };
 
 let engine = null;

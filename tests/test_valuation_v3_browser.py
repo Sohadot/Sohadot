@@ -2,8 +2,9 @@
 
 Runs the page from a local server at phone and desktop widths. Every request
 that leaves the local server is intercepted: registry (RDAP) and DNS answers
-are mocked, and analytics, advertising and font requests are aborted, so the
-test sends nothing to any external service.
+are mocked and any other request is aborted, so the test sends nothing to any
+external service. The page itself loads no third-party code; its Content Security
+Policy is checked here in a real browser.
 """
 import functools
 import http.server
@@ -18,6 +19,11 @@ try:
     from playwright.sync_api import sync_playwright, expect
 except ImportError:
     sync_playwright = None
+
+# The CI browser gate sets VALUATION_BROWSER_REQUIRED=1: there a missing Playwright is a failure,
+# never a silent skip.
+if sync_playwright is None and os.environ.get("VALUATION_BROWSER_REQUIRED") == "1":
+    raise RuntimeError("VALUATION_BROWSER_REQUIRED=1 but Playwright is not installed")
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBES = ["voice.com", "healthpilot.com", "münchen.de", "foo.github.io", "2048.io", "аррӏе.com"]
@@ -115,7 +121,9 @@ class ValuationV3BrowserTest(unittest.TestCase):
     def analyse(self, page, name):
         page.locator("#domainInput").fill(name)
         page.locator("#valBtn").click()
-        page.wait_for_function("!document.getElementById('valBtn').disabled", timeout=60000)
+        # Locator waits run in Playwright's isolated world; string predicates would be refused
+        # by the page's Content Security Policy, which forbids evaluating strings as code.
+        expect(page.locator("#valBtn")).to_be_enabled(timeout=60000)
 
     def test_public_build_requests_no_comparable_package(self):
         context, page, _external, _errors = self.new_page(1280)
@@ -253,7 +261,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.analyse(page, "healthpilot.com")
         expect(page.locator(".dv-lookup")).to_contain_text("Nothing is sent until you press the button")
         page.locator("#dvLookupBtn").click()
-        page.wait_for_function("!document.querySelector('.dv-lookup')", timeout=60000)
+        expect(page.locator(".dv-lookup")).to_have_count(0, timeout=60000)
         self.assertIn("rdap", external)
         expect(page.locator("#dvRegBody")).to_contain_text("2003-04-01")
         # The default overview shows the registration start, expiry and registrar, escaped, and no raw objects.
@@ -287,6 +295,171 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.assertFalse(page.locator("#dvAdvanced").evaluate("e => e.open"))
         expect(page.locator("#dvAdvanced")).to_contain_text("Six separate dimensions of value")
         self.assertFalse(page.evaluate("document.documentElement.scrollWidth > window.innerWidth"), "no horizontal overflow on mobile")
+        self.assertEqual(errors, [])
+        context.close()
+
+    # Same-origin requests the page may make: its own code and static reference files, with only
+    # a version query. No request carries a complete domain in its address or body; a dictionary
+    # shard is named by two letters, so a permitted shard label may coincide with a two-letter name.
+    STATIC_PATH = re.compile(
+        r"^/(valuation\.html|favicon\.svg|assets/[A-Za-z0-9/_.-]+\.(png|svg|webp|jpg)"
+        r"|js/dive/[a-z]+\.js(\?v=[0-9.]+)?"
+        r"|data/dive/(wordnet/([a-z]{2}|index)|[a-z_]+)\.json\?v=[0-9.]+"
+        r"|data/[a-z_]+\.json\?v=[0-9.]+)$")
+
+    # The exact documented dictionary shard files (two letters each) shipped with the page.
+    SHARDS = frozenset(p.stem for p in (ROOT / "data/dive/wordnet").glob("*.json") if re.fullmatch(r"[a-z]{2}", p.stem))
+
+    def assert_same_origin_requests(self, label, local, names):
+        """Named assertions over every same-origin request recorded in one fresh context."""
+        shards = []
+        for method, path, body in local:
+            self.assertEqual(method, "GET", f"{label}: same-origin request is a GET: {path}")
+            self.assertIsNone(body, f"{label}: same-origin request has no body: {path}")
+            self.assertRegex(path, self.STATIC_PATH, f"{label}: path is an approved static file with only a version query")
+            shard = re.fullmatch(r"/data/dive/wordnet/([a-z]{2})\.json\?v=[0-9.]+", path)
+            if shard:
+                self.assertIn(shard.group(1), self.SHARDS, f"{label}: shard is one of the documented shard files: {path}")
+                shards.append(shard.group(1))
+            for n in names:
+                self.assertNotIn(n.lower(), path.lower(), f"{label}: no complete domain in a request address: {path}")
+                sld = n.split(".")[0].lower()
+                if len(sld) > 2:
+                    self.assertNotIn(sld, path.lower(), f"{label}: no analysed label in a request address: {path}")
+                elif sld in path.lower():
+                    # A two-letter label may appear only as the documented shard of the same name.
+                    self.assertTrue(shard and shard.group(1) == sld, f"{label}: two-letter label appears only as its shard path: {path}")
+        print(f"isolation[{label}]: same_origin={len(local)} shards={len(shards)} distinct_shards={len(set(shards))}")
+        return shards
+
+    def run_portfolio_and_exports(self, page, names):
+        page.locator("#dvPortfolioText").fill("\n".join(names))
+        page.locator("#dvPortfolioBtn").click()
+        expect(page.locator("#dvCsv")).to_be_visible(timeout=60000)
+        for button in ("#dvCsv", "#dvJson"):
+            with page.expect_download() as dl:
+                page.locator(button).click()
+            self.assertTrue(Path(dl.value.path()).read_text(encoding="utf-8"), f"{button} export is not empty")
+
+    def check_named_case(self, width, single, portfolio):
+        """A fresh context (cold cache): analyse one name, run a portfolio and both exports. Nothing
+        leaves the page's origin before an explicit lookup; same-origin requests pass the named checks."""
+        context, page, external, errors = self.new_page(width)
+        offsite, local = [], []
+        page.on("request", lambda r: local.append((r.method, r.url[len(self.origin):], r.post_data)) if r.url.startswith(self.origin)
+                else (None if r.url.startswith(("data:", "blob:")) else offsite.append(r.url)))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, single)
+        self.run_portfolio_and_exports(page, portfolio)
+        self.assertEqual(offsite, [], "no request leaves the page's origin before an explicit lookup")
+        self.assertEqual(external, [], "no external request was intercepted")
+        label = f"{single}@{width}"
+        shards = self.assert_same_origin_requests(label, local, [single, *portfolio])
+        self.assertTrue(shards, f"{label}: dictionary shards were loaded from the site itself")
+        self.assertEqual(errors, [], f"{label}: no page errors")
+        context.close()
+        return shards
+
+    def check_isolation(self, width):
+        """No third-party code; no request off the page's origin before an explicit lookup while
+        typing, analysing, using the menu, running a portfolio and exporting it; same-origin requests
+        are GETs of approved static files that carry no complete domain; the Content Security
+        Policy is enforced and the page's own code causes no violation."""
+        context, page, external, errors = self.new_page(width)
+        offsite, local = [], []
+
+        def on_request(r):
+            if r.url.startswith(self.origin):
+                local.append((r.method, r.url[len(self.origin):], r.post_data))
+            elif not r.url.startswith(("data:", "blob:")):
+                offsite.append(r.url)
+        page.on("request", on_request)
+        page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push([e.violatedDirective, e.blockedURI]));")
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        html = page.content().lower()
+        for marker in ("googletagmanager", "gtag(", "adsbygoogle", "googlesyndication", "fonts.googleapis", "fonts.gstatic"):
+            self.assertNotIn(marker, html, marker)
+        policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+        self.assertIn("default-src 'none'", policy)
+        self.assertNotIn("'unsafe-inline'", policy.split("script-src")[1].split(";")[0], "no inline script allowance")
+        # The navigation menu works under the policy (its inline script is allowed by hash).
+        if width < 961:
+            page.locator("label.sdn-toggle").click()
+        page.locator("summary.sdn-summary", has_text="Intelligence").click()
+        expect(page.locator("a.sdn-entry[href='/keywords.html']")).to_be_visible()
+        page.keyboard.press("Escape")
+        names = ["lanternhub.com", "quietmarket.com", "voice.com"]
+        self.analyse(page, names[0])
+        self.run_portfolio_and_exports(page, names[1:])
+        self.assertEqual(offsite, [], "no request leaves the page's origin before an explicit lookup")
+        self.assertEqual(external, [])
+        self.assertTrue(local)
+        self.assert_same_origin_requests(f"menu+portfolio@{width}", local, names)
+        self.assertEqual(page.evaluate("window.__csp"), [], "the page's own code causes no policy violation")
+        # The policy is enforced: a connection to a host outside the reviewed lookup services is
+        # refused by the browser before it is sent.
+        blocked = page.evaluate("fetch('https://example.org/collect?x=1').then(() => 'sent', () => 'blocked')")
+        self.assertEqual(blocked, "blocked")
+        self.assertEqual(offsite, [], "the refused connection never reached the network")
+        self.assertTrue(self.wait_violation(page, lambda v: v[0].startswith("connect-src")))
+        self.assertEqual(errors, [])
+        context.close()
+
+    @staticmethod
+    def wait_violation(page, pred, timeout_ms=5000):
+        # securitypolicyviolation events are dispatched asynchronously.
+        for _ in range(timeout_ms // 100):
+            if any(pred(v) for v in page.evaluate("window.__csp")):
+                return True
+            page.wait_for_timeout(100)
+        return False
+
+    def test_page_isolation_desktop(self):
+        self.check_isolation(1280)
+
+    def test_page_isolation_mobile(self):
+        self.check_isolation(390)
+
+    # Cold-cache cases on each width: a two-letter name whose label is also a shard name, and a
+    # compound name, each followed by a portfolio and both exports.
+    SHORT = ("go.io", ["go.io", "qz.com"])
+    COMPOUND = ("solarroofing.com", ["solarroofing.com", "petinsurance.net"])
+
+    def test_page_isolation_short_name_desktop(self):
+        shards = self.check_named_case(1280, *self.SHORT)
+        self.assertIn("go", shards, "the documented shard of a two-letter name is permitted, not rejected")
+
+    def test_page_isolation_short_name_mobile(self):
+        shards = self.check_named_case(390, *self.SHORT)
+        self.assertIn("go", shards, "the documented shard of a two-letter name is permitted, not rejected")
+
+    def test_page_isolation_compound_name_desktop(self):
+        self.check_named_case(1280, *self.COMPOUND)
+
+    def test_page_isolation_compound_name_mobile(self):
+        self.check_named_case(390, *self.COMPOUND)
+
+    def test_registry_redirect_to_another_host_is_refused_and_reported(self):
+        """A registry answer that redirects to a host outside the policy is refused by the browser;
+        the page reports an undetermined state and infers nothing. The archive answer is mocked."""
+        context, page, external, errors = self.new_page(1280)
+        page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push([e.violatedDirective, e.blockedURI]));")
+        followed = []
+        page.route(re.compile(r"https://redirect-target\.invalid/.*"), lambda r: (followed.append(r.request.url), r.abort()))
+        page.route(re.compile(r"https://[^/]*rdap[^/]*/.*domain/.*"), lambda r: r.fulfill(status=302, headers={"location": "https://redirect-target.invalid/domain/x", "access-control-allow-origin": "*"}, body=""))
+        page.route(re.compile(r"https://archive\.org/wayback/available.*"), lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
+                   body=json.dumps({"archived_snapshots": {"closest": {"available": True, "timestamp": "20050101000000", "url": "http://web.archive.org/web/2005/example"}}})))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, "healthpilot.com")
+        page.locator("#dvLookupBtn").click()
+        expect(page.locator(".dv-lookup")).to_have_count(0, timeout=60000)
+        self.assertEqual(followed, [], "the redirect target is never contacted")
+        # Browsers report a blocked redirect under the original URL, so only the directive is checked.
+        self.assertTrue(self.wait_violation(page, lambda v: v[0].startswith("connect-src")))
+        reg = page.locator("#dvRegBody").text_content().lower()
+        self.assertNotIn("2003-04-01", reg)
+        self.assertNotIn("[object object]", reg)
+        self.assertIn("lookup failed", reg)
         self.assertEqual(errors, [])
         context.close()
 
