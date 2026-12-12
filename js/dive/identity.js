@@ -196,7 +196,13 @@ export function parseInput(raw) {
   } else if (text.startsWith('//')) {
     text = text.slice(2);
   }
+  // Under the URL standard a backslash ends the host of a web address just like "/", so text
+  // such as "https://foo.com\\@ab.com/" names foo.com, not ab.com. A backslash before the first
+  // "/", "?" or "#" is ambiguous here and is refused before any user information is stripped;
+  // a backslash later in a path is ignored with the rest of the path.
   const cut = text.search(/[/?#]/);
+  const backslash = text.indexOf('\\');
+  if (backslash >= 0 && (cut < 0 || backslash < cut)) return fail('ambiguous_separator', 'The input contains a backslash ("\\") where the domain name should be, so it is not clear which domain is meant. Enter the domain on its own, for example example.com.');
   if (cut >= 0) { notes.push('Ignored the path, query or fragment after the host name.'); text = text.slice(0, cut); }
   if (text.includes('@')) {
     if (scheme) { text = text.slice(text.lastIndexOf('@') + 1); notes.push('Ignored user information before "@".'); }
@@ -204,7 +210,10 @@ export function parseInput(raw) {
   }
   if (text.startsWith('[')) return fail('ip_address', 'IP addresses are not domain names.');
   const port = text.match(/:(\d{1,5})$/);
-  if (port) { text = text.slice(0, -port[0].length); notes.push(`Ignored port ${port[1]}.`); }
+  if (port) {
+    if (Number(port[1]) > 65535) return fail('invalid_port', `Port ${port[1]} is not a valid port number.`);
+    text = text.slice(0, -port[0].length); notes.push(`Ignored port ${port[1]}.`);
+  }
   if (text.includes(':')) return fail('invalid_characters', 'The host name contains an unexpected ":".');
   // Host integrity: a percent-encoded host ("a%E2%80%8Bb.com", "x%6e--a.com") would be
   // decoded by the URL parser after the checks below, hiding invisible characters,

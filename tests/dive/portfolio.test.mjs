@@ -76,3 +76,20 @@ test('percent-encoded portfolio entries are listed as invalid', async () => {
     for (const x of r.invalid) assert.match(x.reason, /percent-encoded/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('a host hidden behind a backslash is never analysed or looked up', async () => {
+  const e = await engine();
+  const realFetch = globalThis.fetch;
+  const contacted = [];
+  globalThis.fetch = url => { contacted.push(String(url)); throw new Error('no network'); };
+  try {
+    const single = await e.analyze('https://foo.com\\@ab.com/', { now: NOW });
+    assert.equal(single.ok, false);
+    assert.equal(single.identity.error.code, 'ambiguous_separator');
+    const r = await analyzePortfolio(e, 'https://foo.com\\@ab.com/\npaint.com', { now: NOW });
+    assert.deepEqual(r.rows.map(x => x.ascii), ['paint.com']);
+    assert.equal(r.invalid.length, 1);
+    assert.match(r.invalid[0].reason, /backslash/);
+    assert.ok(!contacted.some(u => u.includes('ab.com') || u.includes('foo.com')), 'no lookup of either host');
+  } finally { globalThis.fetch = realFetch; }
+});

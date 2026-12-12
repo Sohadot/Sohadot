@@ -149,3 +149,48 @@ test('ideographic and full-width full stops are read as dots, visibly, before ev
   for (const input of ['xn--a。com', 'xn--zzzz．com', 'shop｡xn--zzzz']) assert.equal(parseInput(input).error?.code, 'invalid_punycode', input);
   assert.equal(parseInput('a。。com').error?.code, 'empty_label');
 });
+
+// A backslash ends the host of a web address under the URL standard, so text after it is
+// path, not user information: "https://foo.com\@ab.com/" names foo.com. A backslash before
+// the first "/", "?" or "#" is refused so no other host can be valued or looked up.
+test('host identity table: backslashes, user information, paths, ports, IDNs and A-labels', async () => {
+  const B = '\\';
+  const table = [
+    [`https://foo.com${B}@ab.com/`, 'ambiguous_separator'],
+    [`https://foo.com${B}path@ab.com`, 'ambiguous_separator'],
+    [`https://foo.com:443${B}@ab.com/`, 'ambiguous_separator'],
+    [`http://foo.com${B}${B}@ab.com`, 'ambiguous_separator'],
+    [`ab.com${B}other.com`, 'ambiguous_separator'],
+    [`ab.com${B}`, 'ambiguous_separator'],
+    [`https://foo.com${B}bar`, 'ambiguous_separator'],
+    [`${B}${B}foo.com`, 'ambiguous_separator'],
+    [`https://foo.com/path${B}@ab.com`, 'foo.com'],
+    [`https://foo.com/a${B}b?q=${B}#${B}`, 'foo.com'],
+    ['https://user:pw@foo.com/', 'foo.com'],
+    ['https://user@foo.com:8080/x?y#z', 'foo.com'],
+    ['https://foo.com:65535/', 'foo.com'],
+    ['https://foo.com:1/', 'foo.com'],
+    ['foo.com:0', 'foo.com'],
+    ['https://foo.com:65536/', 'invalid_port'],
+    ['https://foo.com:99999/', 'invalid_port'],
+    ['foo.com:70000', 'invalid_port'],
+    ['münchen.de', 'xn--mnchen-3ya.de'],
+    ['https://MÜNCHEN.de/x', 'xn--mnchen-3ya.de'],
+    ['a。b.com', 'a.b.com'],
+    ['xn--a.com', 'invalid_punycode'],
+    ['https://xn--zzzz.com/', 'invalid_punycode'],
+    ['a%2Eb.com', 'percent_encoded'],
+    ['a​b.com', 'hidden_characters'],
+  ];
+  for (const [input, expected] of table) {
+    const r = parseInput(input);
+    if (expected.includes('.')) {
+      assert.equal(r.ok, true, input);
+      assert.equal(r.ascii, expected, input);
+    } else {
+      assert.equal(r.ok, false, input);
+      assert.equal(r.error.code, expected, input);
+      assert.equal((await id(input)).registrable, undefined, `${input}: no substituted identity`);
+    }
+  }
+});
