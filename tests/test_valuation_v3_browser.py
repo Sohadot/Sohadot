@@ -2,8 +2,9 @@
 
 Runs the page from a local server at phone and desktop widths. Every request
 that leaves the local server is intercepted: registry (RDAP) and DNS answers
-are mocked, and analytics, advertising and font requests are aborted, so the
-test sends nothing to any external service.
+are mocked and any other request is aborted, so the test sends nothing to any
+external service. The page itself loads no third-party code; its Content Security
+Policy is checked here in a real browser.
 """
 import functools
 import http.server
@@ -115,7 +116,9 @@ class ValuationV3BrowserTest(unittest.TestCase):
     def analyse(self, page, name):
         page.locator("#domainInput").fill(name)
         page.locator("#valBtn").click()
-        page.wait_for_function("!document.getElementById('valBtn').disabled", timeout=60000)
+        # Locator waits run in Playwright's isolated world; string predicates would be refused
+        # by the page's Content Security Policy, which forbids evaluating strings as code.
+        expect(page.locator("#valBtn")).to_be_enabled(timeout=60000)
 
     def test_public_build_requests_no_comparable_package(self):
         context, page, _external, _errors = self.new_page(1280)
@@ -253,7 +256,7 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.analyse(page, "healthpilot.com")
         expect(page.locator(".dv-lookup")).to_contain_text("Nothing is sent until you press the button")
         page.locator("#dvLookupBtn").click()
-        page.wait_for_function("!document.querySelector('.dv-lookup')", timeout=60000)
+        expect(page.locator(".dv-lookup")).to_have_count(0, timeout=60000)
         self.assertIn("rdap", external)
         expect(page.locator("#dvRegBody")).to_contain_text("2003-04-01")
         # The default overview shows the registration start, expiry and registrar, escaped, and no raw objects.
@@ -287,6 +290,38 @@ class ValuationV3BrowserTest(unittest.TestCase):
         self.assertFalse(page.locator("#dvAdvanced").evaluate("e => e.open"))
         expect(page.locator("#dvAdvanced")).to_contain_text("Six separate dimensions of value")
         self.assertFalse(page.evaluate("document.documentElement.scrollWidth > window.innerWidth"), "no horizontal overflow on mobile")
+        self.assertEqual(errors, [])
+        context.close()
+
+    def test_page_loads_no_third_party_code_and_enforces_its_policy(self):
+        """The valuation page loads only its own files. Before any opt-in lookup it makes no
+        request off the page's origin, while typing, analysing or running a portfolio; its
+        Content Security Policy is enforced and blocks a connection to any other host."""
+        context, page, external, errors = self.new_page(1280)
+        offsite = []
+        page.on("request", lambda r: None if r.url.startswith(self.origin) or r.url.startswith("data:") or r.url.startswith("blob:") else offsite.append(r.url))
+        page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push([e.violatedDirective, e.blockedURI]));")
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        html = page.content().lower()
+        for marker in ("googletagmanager", "gtag(", "adsbygoogle", "googlesyndication", "fonts.googleapis", "fonts.gstatic"):
+            self.assertNotIn(marker, html, marker)
+        policy = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+        self.assertIn("default-src 'none'", policy)
+        self.assertNotIn("'unsafe-inline'", policy.split("script-src")[1].split(";")[0], "no inline script allowance")
+        self.analyse(page, "healthpilot.com")
+        page.locator("#dvPortfolioText").fill("voice.com\nhealthpilot.com")
+        page.locator("#dvPortfolioBtn").click()
+        expect(page.locator("#dvCsv")).to_be_visible(timeout=60000)
+        self.assertEqual(offsite, [], "no request leaves the page's origin before an explicit lookup")
+        self.assertEqual(external, [])
+        self.assertEqual(page.evaluate("window.__csp"), [], "the page's own code causes no policy violation")
+        # The policy is enforced: a connection to a host outside the reviewed lookup services is refused
+        # by the browser before it is sent.
+        blocked = page.evaluate("fetch('https://example.org/collect?x=1').then(() => 'sent', () => 'blocked')")
+        self.assertEqual(blocked, "blocked")
+        self.assertEqual(offsite, [], "the refused connection never reached the network")
+        self.assertTrue(any(v[0].startswith("connect-src") for v in page.evaluate("window.__csp")))
+        # Navigation menu script still runs under the policy (its hash is allowed).
         self.assertEqual(errors, [])
         context.close()
 

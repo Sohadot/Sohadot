@@ -30,9 +30,36 @@ evidence exports. Controls:
   not sent to SOHADOT.
 - Opt-in lookups go from the browser to the registry's RDAP server and to
   Cloudflare DNS over HTTPS. The page says so before the button is pressed.
-- Analysed names are not written into the page address, so they do not reach
-  the page-view analytics used across sohadot.com. The analytics and
-  advertising scripts on the page are unchanged by this work.
+- Opt-in history lookups ask the Internet Archive availability API for the
+  earliest capture of the name.
+- Analysed names are not written into the page address.
+- `valuation.html` loads no third-party code: no tag manager, analytics or
+  advertising scripts (they remain on other sohadot.com pages) and no web-font
+  service (system font fallbacks are used).
+
+## Content Security Policy (valuation.html)
+
+GitHub Pages cannot send response headers and the root `_headers` file is not
+applied, so the policy is a `<meta http-equiv="Content-Security-Policy">`
+element placed before any script. `scripts/dive/valuation_csp.mjs` derives it
+and CI fails if the page differs (`--check`; rewrite with `--write`).
+
+- `default-src 'none'`; scripts only from the page's own origin plus the
+  SHA-256 hash of each inline script (the navigation menu). No
+  `'unsafe-inline'` or `'unsafe-eval'` for scripts; no wildcards.
+- `connect-src`: the page's own origin, Cloudflare DNS over HTTPS, the
+  Internet Archive, and each registry RDAP server listed in the bundled IANA
+  bootstrap and RDAP supplement. Nothing is contacted until the visitor asks.
+- The usage-probe endpoint is not in the policy; activating it requires a
+  reviewed policy change (the generator refuses a configured endpoint).
+- `style-src` keeps `'unsafe-inline'` for CSS only (style attributes in the
+  page and the rendered report); it does not permit script.
+- Limits: a meta policy cannot set `frame-ancestors`, `report-uri` or
+  `sandbox`; those need a response header (for example a Cloudflare rule).
+  A policy does not stop code it allows from reading the page; this is why the
+  page allows no third-party code at all.
+- If the navigation block changes (`scripts/sync_navigation.py`), rerun the
+  generator so the inline-script hash matches.
 - RDAP registrant entities are never read or shown.
 
 ## Prepared usage-probe Worker (not deployed)
