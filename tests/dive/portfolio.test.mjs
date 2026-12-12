@@ -50,3 +50,46 @@ test('evidence labels: every kind has a label and an explanation, and the page m
   const { EVIDENCE_KINDS } = await import('../../js/dive/ui.js').catch(() => ({}));
   if (EVIDENCE_KINDS) for (const [label, why] of Object.values(EVIDENCE_KINDS)) assert.ok(label && why.length > 20);
 });
+
+test('portfolio entries with invisible characters are listed as invalid, never valued as another name', async () => {
+  const e = await engine();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('no network'); };
+  try {
+    const r = await analyzePortfolio(e, 'a​b.com\nq­z.com\npaint.com', { now: NOW });
+    assert.equal(r.total, 1);
+    assert.deepEqual(r.rows.map(x => x.ascii), ['paint.com']);
+    assert.equal(r.invalid.length, 2);
+    for (const x of r.invalid) assert.match(x.reason, /invisible character/);
+    assert.ok(!portfolioCsv(r).includes('ab.com') && !portfolioCsv(r).includes('qz.com'));
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('percent-encoded portfolio entries are listed as invalid', async () => {
+  const e = await engine();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('no network'); };
+  try {
+    const r = await analyzePortfolio(e, 'a%E2%80%8Bb.com\nx%6e--a.com\npaint.com', { now: NOW });
+    assert.deepEqual(r.rows.map(x => x.ascii), ['paint.com']);
+    assert.equal(r.invalid.length, 2);
+    for (const x of r.invalid) assert.match(x.reason, /percent-encoded/);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('a host hidden behind a backslash is never analysed or looked up', async () => {
+  const e = await engine();
+  const realFetch = globalThis.fetch;
+  const contacted = [];
+  globalThis.fetch = url => { contacted.push(String(url)); throw new Error('no network'); };
+  try {
+    const single = await e.analyze('https://foo.com\\@ab.com/', { now: NOW });
+    assert.equal(single.ok, false);
+    assert.equal(single.identity.error.code, 'ambiguous_separator');
+    const r = await analyzePortfolio(e, 'https://foo.com\\@ab.com/\npaint.com', { now: NOW });
+    assert.deepEqual(r.rows.map(x => x.ascii), ['paint.com']);
+    assert.equal(r.invalid.length, 1);
+    assert.match(r.invalid[0].reason, /backslash/);
+    assert.ok(!contacted.some(u => u.includes('ab.com') || u.includes('foo.com')), 'no lookup of either host');
+  } finally { globalThis.fetch = realFetch; }
+});
