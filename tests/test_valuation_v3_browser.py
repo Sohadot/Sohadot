@@ -20,6 +20,11 @@ try:
 except ImportError:
     sync_playwright = None
 
+# The CI browser gate sets VALUATION_BROWSER_REQUIRED=1: there a missing Playwright is a failure,
+# never a silent skip.
+if sync_playwright is None and os.environ.get("VALUATION_BROWSER_REQUIRED") == "1":
+    raise RuntimeError("VALUATION_BROWSER_REQUIRED=1 but Playwright is not installed")
+
 ROOT = Path(__file__).resolve().parents[1]
 PROBES = ["voice.com", "healthpilot.com", "münchen.de", "foo.github.io", "2048.io", "аррӏе.com"]
 # Probes that the provisional model does not price: foo.github.io is analysed as github.io (a

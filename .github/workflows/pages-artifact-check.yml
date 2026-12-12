@@ -40,5 +40,22 @@ jobs:
       - name: TopSight acquisition browser acceptance (mocked delivery)
         run: python3 -m unittest tests.test_topsight_acquisition_browser -v
 
-      - name: Valuation engine V3 browser gate
-        run: python3 -m unittest tests.test_valuation_v3_browser -v
+      - name: Valuation engine V3 browser gate (mandatory, no skips)
+        env:
+          VALUATION_BROWSER_REQUIRED: "1"
+        run: |
+          python3 - <<'PY'
+          import os, sys, unittest
+          from importlib.metadata import version
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(headless=True)
+              print(f"head={os.environ.get('GITHUB_SHA')} playwright={version('playwright')} chromium={browser.version}")
+              browser.close()
+          suite = unittest.defaultTestLoader.loadTestsFromName("tests.test_valuation_v3_browser")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          skipped = len(result.skipped) + len(result.expectedFailures)
+          print(f"browser gate: ran={result.testsRun} skipped={skipped} failures={len(result.failures)} errors={len(result.errors)}")
+          if not result.wasSuccessful() or skipped or result.testsRun < 14:
+              sys.exit("valuation browser gate failed: every required browser test must run and pass")
+          PY

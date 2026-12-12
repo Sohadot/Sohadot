@@ -26,18 +26,22 @@ evidence exports. Controls:
 
 ## Privacy of user queries
 
-- Single-domain analysis and portfolio analysis run in the browser; names are
-  not sent to SOHADOT.
+- Single-domain analysis and portfolio analysis run in the browser. The page
+  code does not upload or log complete analysed names, and does not write them
+  into the page address.
 - Opt-in lookups go from the browser to the registry's RDAP server and to
   Cloudflare DNS over HTTPS. The page says so before the button is pressed.
 - Opt-in history lookups ask the Internet Archive availability API for the
   earliest capture of the name.
-- Analysed names are not written into the page address, uploaded or logged.
+- Those optional services receive the name when the visitor asks for a lookup
+  and may log it under their own policies; SOHADOT does not control their logs.
+- No off-origin analysis request is made until the visitor explicitly asks for
+  a lookup. Static same-origin reference files do load before that (below).
 - The engine loads static reference files from the site itself (a version
   query only). WordNet dictionary shards are chosen by the first two letters
-  of candidate words, so the hosting provider's request log shows which
-  two-letter shards were fetched — not the name, though a shard name can equal
-  a two-letter label. A browser test checks every same-origin request against
+  of candidate words, so the hosting provider's request logs may reveal which
+  two-letter shards were fetched (a shard pattern) — not the complete name,
+  though a shard name can equal a two-letter label. A browser test checks every same-origin request against
   an allowlist of static paths and that none carries an analysed name.
 - `valuation.html` loads no third-party code: no tag manager, analytics or
   advertising scripts (they remain on other sohadot.com pages) and no web-font
@@ -57,7 +61,8 @@ and CI fails if the page differs (`--check`; rewrite with `--write`).
   Internet Archive, and each registry RDAP server listed in the bundled IANA
   bootstrap and RDAP supplement (380 origins at this version). A registry
   redirect to any other host is refused by the browser and reported as a
-  failed lookup. Nothing is contacted until the visitor asks.
+  failed lookup. No off-origin host is contacted until the visitor asks for a
+  lookup; same-origin static files load as described above.
 - The usage-probe endpoint is not in the policy; activating it requires a
   reviewed policy change (the generator refuses a configured endpoint).
 - `style-src` keeps `'unsafe-inline'` for CSS only (style attributes in the
@@ -99,7 +104,7 @@ and CI fails if the page differs (`--check`; rewrite with `--write`).
   accounts or keys, so the address is the only available key and the limit
   is set generously (20 per minute). Limits are approximate per Cloudflare
   location.
-- **Privacy**: queried domains are not logged. The Cache API holds the
+- **Privacy**: the Worker code does not log queried domains. The Cache API holds the
   result for each checked domain (not the visitor's address) for 6 hours.
 - **Before activation**: confirm that the Rate Limiting binding carries no
   charge on the account's plan (Cloudflare's documentation does not state
