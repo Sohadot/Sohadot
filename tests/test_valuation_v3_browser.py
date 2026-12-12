@@ -299,17 +299,71 @@ class ValuationV3BrowserTest(unittest.TestCase):
         context.close()
 
     # Same-origin requests the page may make: its own code and static reference files, with only
-    # a version query. Dictionary shards are named by two letters, never by the analysed name.
+    # a version query. No request carries a complete domain in its address or body; a dictionary
+    # shard is named by two letters, so a permitted shard label may coincide with a two-letter name.
     STATIC_PATH = re.compile(
         r"^/(valuation\.html|favicon\.svg|assets/[A-Za-z0-9/_.-]+\.(png|svg|webp|jpg)"
         r"|js/dive/[a-z]+\.js(\?v=[0-9.]+)?"
         r"|data/dive/(wordnet/([a-z]{2}|index)|[a-z_]+)\.json\?v=[0-9.]+"
         r"|data/[a-z_]+\.json\?v=[0-9.]+)$")
 
+    # The exact documented dictionary shard files (two letters each) shipped with the page.
+    SHARDS = frozenset(p.stem for p in (ROOT / "data/dive/wordnet").glob("*.json") if re.fullmatch(r"[a-z]{2}", p.stem))
+
+    def assert_same_origin_requests(self, label, local, names):
+        """Named assertions over every same-origin request recorded in one fresh context."""
+        shards = []
+        for method, path, body in local:
+            self.assertEqual(method, "GET", f"{label}: same-origin request is a GET: {path}")
+            self.assertIsNone(body, f"{label}: same-origin request has no body: {path}")
+            self.assertRegex(path, self.STATIC_PATH, f"{label}: path is an approved static file with only a version query")
+            shard = re.fullmatch(r"/data/dive/wordnet/([a-z]{2})\.json\?v=[0-9.]+", path)
+            if shard:
+                self.assertIn(shard.group(1), self.SHARDS, f"{label}: shard is one of the documented shard files: {path}")
+                shards.append(shard.group(1))
+            for n in names:
+                self.assertNotIn(n.lower(), path.lower(), f"{label}: no complete domain in a request address: {path}")
+                sld = n.split(".")[0].lower()
+                if len(sld) > 2:
+                    self.assertNotIn(sld, path.lower(), f"{label}: no analysed label in a request address: {path}")
+                elif sld in path.lower():
+                    # A two-letter label may appear only as the documented shard of the same name.
+                    self.assertTrue(shard and shard.group(1) == sld, f"{label}: two-letter label appears only as its shard path: {path}")
+        print(f"isolation[{label}]: same_origin={len(local)} shards={len(shards)} distinct_shards={len(set(shards))}")
+        return shards
+
+    def run_portfolio_and_exports(self, page, names):
+        page.locator("#dvPortfolioText").fill("\n".join(names))
+        page.locator("#dvPortfolioBtn").click()
+        expect(page.locator("#dvCsv")).to_be_visible(timeout=60000)
+        for button in ("#dvCsv", "#dvJson"):
+            with page.expect_download() as dl:
+                page.locator(button).click()
+            self.assertTrue(Path(dl.value.path()).read_text(encoding="utf-8"), f"{button} export is not empty")
+
+    def check_named_case(self, width, single, portfolio):
+        """A fresh context (cold cache): analyse one name, run a portfolio and both exports. Nothing
+        leaves the page's origin before an explicit lookup; same-origin requests pass the named checks."""
+        context, page, external, errors = self.new_page(width)
+        offsite, local = [], []
+        page.on("request", lambda r: local.append((r.method, r.url[len(self.origin):], r.post_data)) if r.url.startswith(self.origin)
+                else (None if r.url.startswith(("data:", "blob:")) else offsite.append(r.url)))
+        page.goto(self.origin + "/valuation.html", wait_until="load")
+        self.analyse(page, single)
+        self.run_portfolio_and_exports(page, portfolio)
+        self.assertEqual(offsite, [], "no request leaves the page's origin before an explicit lookup")
+        self.assertEqual(external, [], "no external request was intercepted")
+        label = f"{single}@{width}"
+        shards = self.assert_same_origin_requests(label, local, [single, *portfolio])
+        self.assertTrue(shards, f"{label}: dictionary shards were loaded from the site itself")
+        self.assertEqual(errors, [], f"{label}: no page errors")
+        context.close()
+        return shards
+
     def check_isolation(self, width):
         """No third-party code; no request off the page's origin before an explicit lookup while
         typing, analysing, using the menu, running a portfolio and exporting it; same-origin requests
-        are GETs of approved static files that never carry the analysed names; the Content Security
+        are GETs of approved static files that carry no complete domain; the Content Security
         Policy is enforced and the page's own code causes no violation."""
         context, page, external, errors = self.new_page(width)
         offsite, local = [], []
@@ -336,22 +390,11 @@ class ValuationV3BrowserTest(unittest.TestCase):
         page.keyboard.press("Escape")
         names = ["lanternhub.com", "quietmarket.com", "voice.com"]
         self.analyse(page, names[0])
-        page.locator("#dvPortfolioText").fill("\n".join(names[1:]))
-        page.locator("#dvPortfolioBtn").click()
-        expect(page.locator("#dvCsv")).to_be_visible(timeout=60000)
-        for button in ("#dvCsv", "#dvJson"):
-            with page.expect_download() as dl:
-                page.locator(button).click()
-            self.assertTrue(Path(dl.value.path()).read_text(encoding="utf-8"))
+        self.run_portfolio_and_exports(page, names[1:])
         self.assertEqual(offsite, [], "no request leaves the page's origin before an explicit lookup")
         self.assertEqual(external, [])
         self.assertTrue(local)
-        for method, path, body in local:
-            self.assertEqual(method, "GET", path)
-            self.assertIsNone(body, path)
-            self.assertRegex(path, self.STATIC_PATH)
-            for n in names:
-                self.assertNotIn(n.split(".")[0], path.lower(), f"{path} carries an analysed name")
+        self.assert_same_origin_requests(f"menu+portfolio@{width}", local, names)
         self.assertEqual(page.evaluate("window.__csp"), [], "the page's own code causes no policy violation")
         # The policy is enforced: a connection to a host outside the reviewed lookup services is
         # refused by the browser before it is sent.
@@ -376,6 +419,25 @@ class ValuationV3BrowserTest(unittest.TestCase):
 
     def test_page_isolation_mobile(self):
         self.check_isolation(390)
+
+    # Cold-cache cases on each width: a two-letter name whose label is also a shard name, and a
+    # compound name, each followed by a portfolio and both exports.
+    SHORT = ("go.io", ["go.io", "qz.com"])
+    COMPOUND = ("solarroofing.com", ["solarroofing.com", "petinsurance.net"])
+
+    def test_page_isolation_short_name_desktop(self):
+        shards = self.check_named_case(1280, *self.SHORT)
+        self.assertIn("go", shards, "the documented shard of a two-letter name is permitted, not rejected")
+
+    def test_page_isolation_short_name_mobile(self):
+        shards = self.check_named_case(390, *self.SHORT)
+        self.assertIn("go", shards, "the documented shard of a two-letter name is permitted, not rejected")
+
+    def test_page_isolation_compound_name_desktop(self):
+        self.check_named_case(1280, *self.COMPOUND)
+
+    def test_page_isolation_compound_name_mobile(self):
+        self.check_named_case(390, *self.COMPOUND)
 
     def test_registry_redirect_to_another_host_is_refused_and_reported(self):
         """A registry answer that redirects to a host outside the policy is refused by the browser;

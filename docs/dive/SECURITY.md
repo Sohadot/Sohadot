@@ -42,7 +42,9 @@ evidence exports. Controls:
   of candidate words, so the hosting provider's request logs may reveal which
   two-letter shards were fetched (a shard pattern) — not the complete name,
   though a shard name can equal a two-letter label. A browser test checks every same-origin request against
-  an allowlist of static paths and that none carries an analysed name.
+  an allowlist of static paths: no request carries a complete domain in its
+  address or body, and a permitted shard label may coincide with a two-letter
+  name (tested with a two-letter and a compound name on desktop and mobile).
 - `valuation.html` loads no third-party code: no tag manager, analytics or
   advertising scripts (they remain on other sohadot.com pages) and no web-font
   service (system font fallbacks are used).

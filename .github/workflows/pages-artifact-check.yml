@@ -44,6 +44,7 @@ jobs:
         env:
           VALUATION_BROWSER_REQUIRED: "1"
           GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          GATE_BASE: ${{ github.event.pull_request.base.sha || '' }}
         run: |
           python3 - <<'PY'
           import os, sys, unittest
@@ -51,12 +52,12 @@ jobs:
           from playwright.sync_api import sync_playwright
           with sync_playwright() as pw:
               browser = pw.chromium.launch(headless=True)
-              print(f"head={os.environ.get('GATE_HEAD')} tested_commit={os.environ.get('GITHUB_SHA')} playwright={version('playwright')} chromium={browser.version}")
+              print(f"head={os.environ.get('GATE_HEAD')} tested_commit={os.environ.get('GITHUB_SHA')} base={os.environ.get('GATE_BASE')} playwright={version('playwright')} chromium={browser.version}")
               browser.close()
           suite = unittest.defaultTestLoader.loadTestsFromName("tests.test_valuation_v3_browser")
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           skipped = len(result.skipped) + len(result.expectedFailures)
           print(f"browser gate: ran={result.testsRun} skipped={skipped} failures={len(result.failures)} errors={len(result.errors)}")
-          if not result.wasSuccessful() or skipped or result.testsRun < 14:
+          if not result.wasSuccessful() or skipped or result.testsRun < 18:
               sys.exit("valuation browser gate failed: every required browser test must run and pass")
           PY
