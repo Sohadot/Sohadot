@@ -206,6 +206,14 @@ export function parseInput(raw) {
   const port = text.match(/:(\d{1,5})$/);
   if (port) { text = text.slice(0, -port[0].length); notes.push(`Ignored port ${port[1]}.`); }
   if (text.includes(':')) return fail('invalid_characters', 'The host name contains an unexpected ":".');
+  // Host integrity: a percent-encoded host ("a%E2%80%8Bb.com", "x%6e--a.com") would be
+  // decoded by the URL parser after the checks below, hiding invisible characters,
+  // malformed A-labels or dots. Encoded hosts are refused; encoding in a path, query or
+  // fragment has already been set aside above and is not affected.
+  if (text.includes('%')) return fail('percent_encoded', 'The host name is percent-encoded ("%"). Enter the domain itself in plain letters, for example café.fr or example.com.');
+  // IDNA treats the ideographic, full-width and half-width full stops as label separators.
+  // They are converted here, visibly, so every later check sees the same labels.
+  if (/[\u3002\uff0e\uff61]/.test(text)) { text = text.replace(/[\u3002\uff0e\uff61]/g, '.'); notes.push('Read full-width or ideographic full stops as dots.'); }
   if (text.endsWith('.')) { text = text.slice(0, -1); notes.push('Removed the trailing dot of a fully qualified name.'); }
   if (!text) return fail('empty', 'Enter a domain name, for example example.com.');
   if (/\.\./.test(text) || text.startsWith('.')) return fail('empty_label', 'The name contains an empty label (two dots in a row).');
@@ -231,7 +239,8 @@ export function parseInput(raw) {
     }
     if (label.slice(2, 4) === '--') {
       if (!label.startsWith('xn--')) return fail('reserved_hyphens', `"${label}" has hyphens in the third and fourth positions, which are reserved.`);
-      if (labelToUnicode(label) === null) return fail('invalid_punycode', `"${label}" is not valid Punycode.`);
+      // Checked again after IDNA processing, with the same strict round trip as above.
+      if (!validALabel(label)) return fail('invalid_punycode', `"${label}" is not valid Punycode.`);
     }
   }
   if (/^\d+$/.test(labels[labels.length - 1])) return fail('numeric_tld', 'An extension cannot be all digits.');

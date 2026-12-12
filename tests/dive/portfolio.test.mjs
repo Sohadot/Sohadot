@@ -64,3 +64,15 @@ test('portfolio entries with invisible characters are listed as invalid, never v
     assert.ok(!portfolioCsv(r).includes('ab.com') && !portfolioCsv(r).includes('qz.com'));
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('percent-encoded portfolio entries are listed as invalid', async () => {
+  const e = await engine();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('no network'); };
+  try {
+    const r = await analyzePortfolio(e, 'a%E2%80%8Bb.com\nx%6e--a.com\npaint.com', { now: NOW });
+    assert.deepEqual(r.rows.map(x => x.ascii), ['paint.com']);
+    assert.equal(r.invalid.length, 2);
+    for (const x of r.invalid) assert.match(x.reason, /percent-encoded/);
+  } finally { globalThis.fetch = realFetch; }
+});

@@ -120,3 +120,32 @@ test('legitimate Unicode names keep their identity and an accurate conversion no
   // ASCII input gets no conversion note.
   assert.ok(!parseInput('ab.com').notes.some(n => /Punycode|full-width/.test(n)));
 });
+
+// A percent-encoded host would be decoded by the URL parser after the integrity checks,
+// so it is refused; percent-encoding in a path, query or user information is unaffected.
+test('percent-encoded hosts are refused before any decoding', async () => {
+  const encoded = ['a%E2%80%8Bb.com', 'https://a%E2%80%8Bb.com/', 'https://a%C2%ADb.com', 'a%EF%B8%8Fb.com', 'https://a%CD%8Fb.com',
+    'x%6e--a.com', '%78%6e--a.com', 'a%62.com', 'a%2Eb.com', 'a%2eb.com', 'a%252Eb.com', 'a%zz.com', 'a%.com', 'caf%C3%A9.fr', 'caf%c3%a9.fr', 'https://caf%C3%A9.fr:443/x'];
+  for (const input of encoded) {
+    const r = parseInput(input);
+    assert.equal(r.ok, false, input);
+    assert.equal(r.error.code, 'percent_encoded', input);
+    assert.match(r.error.message, /plain letters/);
+    assert.equal((await id(input)).registrable, undefined, `${input}: no substituted identity`);
+  }
+  // The plain forms are accepted, with an accurate note.
+  assert.equal(parseInput('café.fr').ascii, 'xn--caf-dma.fr');
+  for (const input of ['https://example.com/p%E2%80%8Bq?x=%41', 'https://example.com/caf%C3%A9#%2E', 'https://user%40x:pw@example.com/']) {
+    assert.equal(parseInput(input).ascii, 'example.com', input);
+  }
+});
+
+test('ideographic and full-width full stops are read as dots, visibly, before every check', () => {
+  const r = parseInput('a。b.com');
+  assert.equal(r.ascii, 'a.b.com');
+  assert.ok(r.notes.some(n => /full stops as dots/.test(n)));
+  assert.equal(parseInput('ａ．com').ascii, 'a.com');
+  assert.equal(parseInput('ab｡com').ascii, 'ab.com');
+  for (const input of ['xn--a。com', 'xn--zzzz．com', 'shop｡xn--zzzz']) assert.equal(parseInput(input).error?.code, 'invalid_punycode', input);
+  assert.equal(parseInput('a。。com').error?.code, 'empty_label');
+});
